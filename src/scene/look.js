@@ -83,7 +83,6 @@ void main(){
 vec3 c=vCol;
 ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? 'AL' : '1.'});}`,
   });
-  m.userData.shared = true;
   return m;
 }
 export const LOOK_COLS = [

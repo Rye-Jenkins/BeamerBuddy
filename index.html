@@ -2442,7 +2442,6 @@ textarea.notes {
   var FAR = 7;
   var figOpt = { off: false };
   var figMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  figMat.userData.shared = true;
   function figureFor(h) {
     const pose = POSE[h.type];
     if (!pose || figOpt.off) return null;
@@ -10650,12 +10649,40 @@ textarea.notes {
   function disposeGroup(g) {
     g.traverse((o) => {
       if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-      const ms = [].concat(o.material || [], o.userData.mat0 || []);
-      ms.forEach((m) => {
-        if (!m.userData.shared) m.dispose();
-      });
     });
     while (g.children.length) g.remove(g.children[0]);
+  }
+  var RUN = 16;
+  function gridRaycast(nu, nv, P) {
+    let rows = null;
+    const build = () => {
+      rows = [];
+      for (let j = 0; j < nv - 1; j++) {
+        const row = { box: new THREE.Box3(), runs: [] };
+        for (let i = 0; i < nu - 1; i += RUN) {
+          const n = Math.min(RUN, nu - 1 - i), a = (j * nu + i) * 3, b = a + nu * 3, len = (n + 1) * 3;
+          const box = new THREE.Box3().setFromArray(P.subarray(a, a + len));
+          box.union(new THREE.Box3().setFromArray(P.subarray(b, b + len)));
+          box.expandByScalar(1e-3);
+          row.box.union(box);
+          row.runs.push({ box, start: (j * (nu - 1) + i) * 6, count: n * 6 });
+        }
+        rows.push(row);
+      }
+    };
+    return function(rc, hits) {
+      if (!rows) build();
+      const g = this.geometry;
+      for (const row of rows) {
+        if (!rc.ray.intersectsBox(row.box)) continue;
+        for (const r of row.runs) {
+          if (!rc.ray.intersectsBox(r.box)) continue;
+          g.setDrawRange(r.start, r.count);
+          THREE.Mesh.prototype.raycast.call(this, rc, hits);
+        }
+      }
+      g.setDrawRange(0, Infinity);
+    };
   }
   function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick2) {
     const N = nu * nv, P = new Float32Array(N * 3), Nn = new Float32Array(N * 3);
@@ -10692,6 +10719,7 @@ textarea.notes {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.userData.surfKey = key;
+    mesh.raycast = gridRaycast(nu, nv, P);
     if (pick2) {
       mesh.userData.pick = pick2;
       pickables.push(mesh);
@@ -18828,7 +18856,6 @@ void main(){
 vec3 c=vCol;
 ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
     });
-    m.userData.shared = true;
     return m;
   }
   var LOOK_COLS = [

@@ -7,7 +7,6 @@ export const FAR = 7;
 // the SketchUp export keeps the simple shapes: one colour per figure and a small file even with hundreds of people
 export const figOpt = { off: false };
 export const figMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-figMat.userData.shared = true;
 
 /* the same person keeps the same look across redraws */
 export function figureFor(h) {

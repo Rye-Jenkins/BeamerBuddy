@@ -19,15 +19,52 @@ import { buildModelSurfaces } from './model.js';
 import { buildOccluders, buildTheatre } from './venue.js';
 import { S, pickables, setPickables, setSurfaces, surfaces } from '../state/live.js';
 /* ---------- surfaces (sampled grids) ---------- */
+/* materials are left to the garbage collector: disposing the last one of a kind deletes its GPU shader program, and
+   groups are rebuilt every frame of a drag, so the shaders would be compiled again each time */
 export function disposeGroup(g) {
   g.traverse((o) => {
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-    const ms = [].concat(o.material || [], o.userData.mat0 || []);
-    ms.forEach((m) => {
-      if (!m.userData.shared) m.dispose();
-    });
   });
   while (g.children.length) g.remove(g.children[0]);
+}
+/* a sampled grid's raycast: three.js tests every triangle of the grid for every ray, so first find the rows whose box the
+   ray crosses, then the short runs of cells in them (a row of a 360° screen boxes in the whole room), and test only
+   those. Same hits as three.js's own, in the same order. Grid points are world positions (no mesh transform) */
+const RUN = 16;
+function gridRaycast(nu, nv, P) {
+  let rows = null;
+  const build = () => {
+    rows = [];
+    for (let j = 0; j < nv - 1; j++) {
+      const row = { box: new THREE.Box3(), runs: [] };
+      for (let i = 0; i < nu - 1; i += RUN) {
+        const n = Math.min(RUN, nu - 1 - i),
+          a = (j * nu + i) * 3,
+          b = a + nu * 3,
+          len = (n + 1) * 3;
+        const box = new THREE.Box3().setFromArray(P.subarray(a, a + len));
+        box.union(new THREE.Box3().setFromArray(P.subarray(b, b + len)));
+        /* padded: a flat grid's box has no thickness, and rounding must not lose a hit on its edge */
+        box.expandByScalar(1e-3);
+        row.box.union(box);
+        row.runs.push({ box, start: (j * (nu - 1) + i) * 6, count: n * 6 });
+      }
+      rows.push(row);
+    }
+  };
+  return function (rc, hits) {
+    if (!rows) build();
+    const g = this.geometry;
+    for (const row of rows) {
+      if (!rc.ray.intersectsBox(row.box)) continue;
+      for (const r of row.runs) {
+        if (!rc.ray.intersectsBox(r.box)) continue;
+        g.setDrawRange(r.start, r.count);
+        THREE.Mesh.prototype.raycast.call(this, rc, hits);
+      }
+    }
+    g.setDrawRange(0, Infinity);
+  };
 }
 export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick) {
   const N = nu * nv,
@@ -71,6 +108,7 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.userData.surfKey = key;
+  mesh.raycast = gridRaycast(nu, nv, P);
   if (pick) {
     mesh.userData.pick = pick;
     pickables.push(mesh);
