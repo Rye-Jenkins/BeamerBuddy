@@ -1,12 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  area,
   bounds,
   castPlan,
   clampToShape,
   clipToShape,
   cornersToWalls,
   edges,
+  floorParts,
+  gridOnShape,
   inShape,
   shapeCorners,
   shapeHit,
@@ -100,4 +103,48 @@ test('a drawn room keeps the direction of its first wall', () => {
       [-1, 7],
     ],
   );
+});
+
+test('the floor grid covers a drawn room exactly, with no triangle outside it', () => {
+  const rooms = {
+    L: [{ len: 9 }, { len: 12, ang: 90 }, { len: 4, ang: 90 }, { len: 6, ang: 90 }, { len: 5, ang: 270 }],
+    U: [
+      { len: 12 },
+      { len: 9, ang: 90 },
+      { len: 4, ang: 90 },
+      { len: 5, ang: 90 },
+      { len: 4, ang: 270 },
+      { len: 5, ang: 270 },
+      { len: 4, ang: 90 },
+    ],
+    slanted: [
+      { len: 8, dir: 20 },
+      { len: 7, ang: 80 },
+      { len: 4, ang: 100 },
+      { len: 3, ang: 60 },
+    ],
+  };
+  for (const [name, walls] of Object.entries(rooms)) {
+    const { pts, err } = shapeCorners(walls);
+    assert.equal(err, null, name);
+    const { W, L } = bounds(pts),
+      [nu, nv] = [23, 31],
+      { cells, extra } = gridOnShape(pts, W, L, nu, nv);
+    assert.equal(cells.length, (nu - 1) * (nv - 1));
+    const at = (k) =>
+      k < nu * nv ? [((k % nu) / (nu - 1)) * W, (Math.floor(k / nu) / (nv - 1)) * L] : extra[k - nu * nv];
+    let sum = 0;
+    for (const c of cells)
+      for (let i = 0; i < c.length; i += 3) {
+        const t = [at(c[i]), at(c[i + 1]), at(c[i + 2])],
+          a = area(t);
+        assert.ok(a > -1e-9, `${name}: triangle turned over`);
+        sum += a;
+        const [x, z] = [0, 1].map((k) => (t[0][k] + t[1][k] + t[2][k]) / 3);
+        if (a > 1e-6) assert.ok(inShape(pts, x, z), `${name}: triangle outside at ${x}, ${z}`);
+      }
+    const room = Math.abs(area(pts));
+    assert.ok(Math.abs(sum - room) < 1e-3, `${name}: ${sum} of ${room} m²`);
+    assert.ok(Math.abs(floorParts(pts).reduce((s, p) => s + area(p), 0) - room) < 1e-6, name);
+  }
 });

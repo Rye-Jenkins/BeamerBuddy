@@ -184,7 +184,7 @@ export function compute() {
       keystone: key2,
       hit,
       back,
-      cov: tgt && a ? a.n / (tgt.N - (tgt.holeN || 0)) : 0,
+      cov: tgt && a ? a.n / (tgt.N - (tgt.holeN || 0) - (tgt.edgeN || 0)) : 0,
     };
   });
   rayEnd(meshes);

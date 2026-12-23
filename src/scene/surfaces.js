@@ -1,7 +1,7 @@
 // Sampled surface grids built from the scene: every point where brightness is worked out.
 import { D2R, clamp } from '../core/units.js';
 import { gridLines, inHole, leafOf } from '../core/openings.js';
-import { clampToShape, clipToShape, inShape } from '../core/outline.js';
+import { clampToShape, clipToShape, floorParts, gridOnShape, inShape } from '../core/outline.js';
 import { openingsNow, roomWalls } from './doors.js';
 import {
   V,
@@ -32,9 +32,10 @@ export function disposeGroup(g) {
 }
 /* a sampled grid's raycast: three.js tests every triangle of the grid for every ray, so first find the rows whose box the
    ray crosses, then the short runs of cells in them (a row of a 360° screen boxes in the whole room), and test only
-   those. Same hits as three.js's own, in the same order. Grid points are world positions (no mesh transform) */
+   those. Same hits as three.js's own, in the same order. Grid points are world positions (no mesh transform). starts:
+   where each cell begins in the index, for a grid cut to a drawn room */
 const RUN = 16;
-function gridRaycast(nu, nv, P) {
+function gridRaycast(nu, nv, P, idx, starts) {
   let rows = null;
   const build = () => {
     rows = [];
@@ -44,13 +45,20 @@ function gridRaycast(nu, nv, P) {
         const n = Math.min(RUN, nu - 1 - i),
           a = (j * nu + i) * 3,
           b = a + nu * 3,
-          len = (n + 1) * 3;
-        const box = new THREE.Box3().setFromArray(P.subarray(a, a + len));
-        box.union(new THREE.Box3().setFromArray(P.subarray(b, b + len)));
+          len = (n + 1) * 3,
+          cell = j * (nu - 1) + i,
+          start = starts ? starts[cell] : cell * 6,
+          count = starts ? starts[cell + n] - start : n * 6;
+        const box = new THREE.Box3();
+        if (starts) for (let k = start; k < start + count; k++) box.expandByPoint(V().fromArray(P, idx[k] * 3));
+        else {
+          box.setFromArray(P.subarray(a, a + len));
+          box.union(new THREE.Box3().setFromArray(P.subarray(b, b + len)));
+        }
         /* padded: a flat grid's box has no thickness, and rounding must not lose a hit on its edge */
         box.expandByScalar(1e-3);
         row.box.union(box);
-        row.runs.push({ box, start: (j * (nu - 1) + i) * 6, count: n * 6 });
+        row.runs.push({ box, start, count });
       }
       rows.push(row);
     }
@@ -69,8 +77,10 @@ function gridRaycast(nu, nv, P) {
     g.setDrawRange(0, Infinity);
   };
 }
-/* holes: { len, H, list } for a wall with openings: its grid gets lines exactly on their edges and no cells inside them */
-export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick, holes) {
+/* holes: { len, H, list } for a wall with openings: its grid gets lines exactly on their edges and no cells inside them.
+   plan: { W, L, parts, cells, extra } for a drawn room's floor or ceiling (gridOnShape): the points along the walls
+   follow the grid's own, and are left out of the figures (edgeN of them), as are those outside the room (out) */
+export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick, holes, plan) {
   let at = null,
     hole = null,
     holeN = 0;
@@ -94,20 +104,21 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
     hole = new Uint8Array(nu * nv);
     for (let k = 0; k < nu * nv; k++) if (inHole(list, at.x[k % nu], at.y[Math.floor(k / nu)])) holeN += hole[k] = 1;
   }
-  const N = nu * nv,
+  const N = nu * nv + (plan ? plan.extra.length : 0),
     P = new Float32Array(N * 3),
     Nn = new Float32Array(N * 3);
+  const put = (k, r) => {
+    P[k * 3] = r.p.x;
+    P[k * 3 + 1] = r.p.y;
+    P[k * 3 + 2] = r.p.z;
+    Nn[k * 3] = r.n.x;
+    Nn[k * 3 + 1] = r.n.y;
+    Nn[k * 3 + 2] = r.n.z;
+  };
   for (let j = 0; j < nv; j++)
-    for (let i = 0; i < nu; i++) {
-      const k = j * nu + i;
-      const r = at ? fn(at.x[i] / holes.len, at.y[j] / holes.H) : fn(i / (nu - 1), j / (nv - 1));
-      P[k * 3] = r.p.x;
-      P[k * 3 + 1] = r.p.y;
-      P[k * 3 + 2] = r.p.z;
-      Nn[k * 3] = r.n.x;
-      Nn[k * 3 + 1] = r.n.y;
-      Nn[k * 3 + 2] = r.n.z;
-    }
+    for (let i = 0; i < nu; i++)
+      put(j * nu + i, at ? fn(at.x[i] / holes.len, at.y[j] / holes.H) : fn(i / (nu - 1), j / (nv - 1)));
+  if (plan) plan.extra.forEach(([x, z], i) => put(nu * nv + i, fn(x / plan.W, z / plan.L)));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   const col = new Float32Array(N * 3);
@@ -117,9 +128,16 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
     a2 = V(P[nu * 3], P[nu * 3 + 1], P[nu * 3 + 2]);
   const gn = a1.clone().sub(a0).cross(a2.clone().sub(a0));
   const n0 = V(Nn[0], Nn[1], Nn[2]);
-  const flip = gn.dot(n0) < 0;
-  const idx = [];
-  for (let j = 0; j < nv - 1; j++)
+  /* a drawn room's first grid points may all sit on one corner, so its floor goes by its normal */
+  const flip = plan ? n0.y > 0 : gn.dot(n0) < 0;
+  const idx = [],
+    starts = plan && [0];
+  if (plan)
+    for (const c of plan.cells) {
+      for (let i = 0; i < c.length; i += 3) idx.push(c[i], c[i + (flip ? 2 : 1)], c[i + (flip ? 1 : 2)]);
+      starts.push(idx.length);
+    }
+  for (let j = 0; !plan && j < nv - 1; j++)
     for (let i = 0; i < nu - 1; i++) {
       const a = j * nu + i,
         b = a + 1,
@@ -137,7 +155,7 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.userData.surfKey = key;
-  mesh.raycast = gridRaycast(nu, nv, P);
+  mesh.raycast = gridRaycast(nu, nv, P, idx, starts);
   if (pick) {
     mesh.userData.pick = pick;
     pickables.push(mesh);
@@ -165,6 +183,8 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
     at,
     hole,
     holeN,
+    plan,
+    edgeN: N - nu * nv,
   };
 }
 /* a door's leaf: two faces that take light, one for each side, standing open or closed in its doorway */
@@ -253,7 +273,7 @@ export function buildSurfaces() {
       pts = roomPts();
     const R = S.room;
     const n = (a) => clamp(Math.round(a / rs), 8, 90);
-    const mk = (k, lab, a, b, fn, g, list = []) => {
+    const mk = (k, lab, a, b, fn, g, list = [], plan) => {
       const cut = list.length > 0;
       const sf = makeSurface(
         k,
@@ -267,12 +287,14 @@ export function buildSurfaces() {
         cut ? k : null,
         null,
         cut && { len: a, H: b, list },
+        plan,
       );
       surfaces.push(sf);
       return sf;
     };
-    /* floor and ceiling: a grid over the bounding rectangle, its points outside a drawn room pulled onto the nearest
-       wall, so the edge follows the walls exactly; those points are left out of the figures (out) */
+    /* floor and ceiling: a grid over the bounding rectangle. In a drawn room its points outside are pulled onto the
+       nearest wall and left out of the figures (out), and its cells are cut along the walls */
+    const plan = pts && { W, L, parts: floorParts(pts), ...gridOnShape(pts, W, L, n(W), n(L)) };
     const plane = (k, lab, y, ny, g) => {
       const sf = mk(
         k,
@@ -284,9 +306,11 @@ export function buildSurfaces() {
           return { p: V(x, y, z), n: V(0, ny, 0) };
         },
         g,
+        [],
+        plan,
       );
       if (pts) {
-        sf.out = new Uint8Array(sf.N);
+        sf.out = new Uint8Array(sf.N).fill(1);
         for (let j = 0; j < sf.nv; j++)
           for (let i = 0; i < sf.nu; i++)
             sf.out[j * sf.nu + i] = inShape(pts, (i / (sf.nu - 1)) * W, (j / (sf.nv - 1)) * L) ? 0 : 1;

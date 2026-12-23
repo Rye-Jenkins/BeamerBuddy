@@ -84,6 +84,83 @@ export function clampToShape(pts, x, z) {
   }
   return best;
 }
+/* the shape cut into convex pieces: a four-cornered slice between each pair of corner depths (z), each going round the
+   same way (positive area) */
+export function floorParts(pts) {
+  const zs = [...new Set(pts.map((p) => p[1]))].sort((p, q) => p - q),
+    at = ({ a, b }, z) => a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]),
+    out = [];
+  for (let i = 0; i + 1 < zs.length; i++) {
+    const [z0, z1] = [zs[i], zs[i + 1]],
+      m = (z0 + z1) / 2;
+    const E = edges(pts)
+      .filter(({ a, b }) => a[1] > m !== b[1] > m)
+      .sort((p, q) => at(p, m) - at(q, m));
+    for (let k = 0; k + 1 < E.length; k += 2) {
+      const [l, r] = [E[k], E[k + 1]];
+      out.push([
+        [at(l, z0), z0],
+        [at(r, z0), z0],
+        [at(r, z1), z1],
+        [at(l, z1), z1],
+      ]);
+    }
+  }
+  return out;
+}
+/* a convex piece cut to the side of a grid line where s * (p[ax] - v) >= 0 */
+function cutAt(poly, ax, v, s) {
+  const out = [];
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length],
+      dp = s * (p[ax] - v),
+      dq = s * (q[ax] - v);
+    if (dp >= 0) out.push(p);
+    if (dp * dq < 0) {
+      const t = dp / (dp - dq);
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+    }
+  });
+  return out;
+}
+/* the triangles of an nu × nv grid over the W × L bounding rectangle, cut to the shape. cells: each grid cell's point
+   numbers, row by row, three to a triangle (none for a cell outside); numbers from nu * nv up are the extra points
+   [x, z] along the walls */
+export function gridOnShape(pts, W, L, nu, nv) {
+  const parts = floorParts(pts),
+    dx = W / (nu - 1),
+    dz = L / (nv - 1),
+    cells = [],
+    extra = [],
+    ids = new Map();
+  const id = ([x, z]) => {
+    const i = Math.round(x / dx),
+      j = Math.round(z / dz);
+    if (Math.abs(x - i * dx) < 1e-6 && Math.abs(z - j * dz) < 1e-6) return j * nu + i;
+    const k = x.toFixed(5) + ',' + z.toFixed(5);
+    if (!ids.has(k)) ids.set(k, nu * nv + extra.push([x, z]) - 1);
+    return ids.get(k);
+  };
+  for (let j = 0; j < nv - 1; j++) {
+    const row = parts.map((p) => cutAt(cutAt(p, 1, j * dz, 1), 1, (j + 1) * dz, -1));
+    for (let i = 0; i < nu - 1; i++) {
+      const a = j * nu + i,
+        c = a + nu,
+        polys = row.map((p) => cutAt(cutAt(p, 0, i * dx, 1), 0, (i + 1) * dx, -1));
+      if (polys.reduce((t, p) => t + area(p), 0) > dx * dz - 1e-7) {
+        cells.push([a, a + 1, c + 1, a, c + 1, c]);
+        continue;
+      }
+      const tri = [];
+      for (const p of polys) {
+        const q = p.map(id).filter((v, k, all) => v !== all[(k + 1) % all.length]);
+        for (let k = 1; k + 1 < q.length; k++) tri.push(q[0], q[k], q[k + 1]);
+      }
+      cells.push(tri);
+    }
+  }
+  return { cells, extra };
+}
 /* where the plan segment p→q first crosses segment a→b: the fraction along p→q, or null */
 function cross(p, q, a, b) {
   const rx = q[0] - p[0],

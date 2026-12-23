@@ -263,5 +263,5 @@ export function updateReadouts() {
   updateDoors();
   if (tab === 'rep') buildReportTables();
   $('#perf').textContent =
-    `${surfaces.reduce((a, s) => a + s.N, 0).toLocaleString()} sample points · ${stats.ms ? stats.ms.toFixed(0) : 0} ms`;
+    `${surfaces.reduce((a, s) => a + s.N - (s.edgeN || 0), 0).toLocaleString()} sample points · ${stats.ms ? stats.ms.toFixed(0) : 0} ms`;
 }
