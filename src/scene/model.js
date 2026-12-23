@@ -1,4 +1,5 @@
 // Imported venue models (SketchUp .dae, .obj, .stl, .glb): reading, scaling, the ray-tracing index (BVH) and the floor height-field.
+import { averageColour, faceClass, materialColour, rgbHex, twinFaces } from '../core/colour.js';
 import { D2R, PI, clamp } from '../core/units.js';
 import { V } from './geometry.js';
 import { applyLook } from './look.js';
@@ -42,8 +43,19 @@ export function rebuildModel() {
   outer.add(root);
   outer.rotation.y = (+M.rot || 0) * D2R;
   outer.updateMatrixWorld(true);
-  const groups = {};
+  const groups = {},
+    paints = {}; // paints: each triangle's material number × 2, + 1 in a mirrored part (its corners run the other way)
   const order = [];
+  const mats = [],
+    matNo = new Map();
+  const matOf = (m) => {
+    if (!matNo.has(m)) {
+      const f = (m && m.userData.flat) || { c: null, a: 1 };
+      matNo.set(m, mats.length);
+      mats.push({ ...f, name: (m && m.name) || (f.c ? 'Unnamed ' + rgbHex(f.c) : 'Unpainted'), area: 0 });
+    }
+    return matNo.get(m);
+  };
   const tmp = V(),
     tmp2 = V(),
     tmp3 = V();
@@ -55,6 +67,7 @@ export function rebuildModel() {
     nm = nm.replace(/[_-]+/g, ' ').trim() || 'Model surface';
     if (!groups[nm]) {
       groups[nm] = [];
+      paints[nm] = [];
       order.push(nm);
     }
     const g = o.geometry,
@@ -63,7 +76,11 @@ export function rebuildModel() {
     const mw = o.matrixWorld;
     const arr = groups[nm];
     const n = idx ? idx.count : pos.count;
+    const parts = Array.isArray(o.material) ? g.groups : [],
+      flip = mw.determinant() < 0 ? 1 : 0;
     for (let i = 0; i + 2 < n; i += 3) {
+      const part = parts.find((p) => i >= p.start && i < p.start + p.count);
+      paints[nm].push(matOf(part ? o.material[part.materialIndex] : mat) * 2 + flip);
       const ia = idx ? idx.getX(i) : i,
         ib = idx ? idx.getX(i + 1) : i + 1,
         ic = idx ? idx.getX(i + 2) : i + 2;
@@ -77,10 +94,15 @@ export function rebuildModel() {
   let names = order.filter((n) => groups[n].length);
   names.sort((a, b) => groups[b].length - groups[a].length);
   if (names.length > 40) {
-    const rest = [];
-    names.slice(39).forEach((n) => rest.push(...groups[n]));
+    const rest = [],
+      restPaints = [];
+    names.slice(39).forEach((n) => {
+      rest.push(...groups[n]);
+      restPaints.push(...paints[n]);
+    });
     names = names.slice(0, 39);
     groups['Other model surfaces'] = rest;
+    paints['Other model surfaces'] = restPaints;
     names.push('Other model surfaces');
   }
   let total = 0;
@@ -90,7 +112,9 @@ export function rebuildModel() {
     return;
   }
   const tris = new Float32Array(total * 9),
-    tg = new Int32Array(total);
+    tg = new Int32Array(total),
+    slot = new Uint16Array(total),
+    flips = new Uint8Array(total);
   let k = 0;
   const mn = [1e9, 1e9, 1e9],
     mx = [-1e9, -1e9, -1e9];
@@ -99,6 +123,8 @@ export function rebuildModel() {
     for (let i = 0; i < a.length; i += 9) {
       tris.set(a.slice(i, i + 9), k * 9);
       tg[k] = gi;
+      slot[k] = (paints[n][i / 9] >> 1) * 3;
+      flips[k] = paints[n][i / 9] & 1;
       k++;
     }
     for (let i = 0; i < a.length; i += 3) {
@@ -113,8 +139,31 @@ export function rebuildModel() {
     tris[i + 1] -= mn[1];
     tris[i + 2] -= mn[2];
   }
-  MODELGEO = { tris, tg, names, mn, size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], count: total };
+  const side = twinFaces(tris),
+    H = mx[1] - mn[1];
+  /* slot: which colour (material × 3 + wall, floor or ceiling). side: 0 seen from both sides, 1 from its front only,
+     2 the same in a mirrored part, 3 a lone flat sheet (a deck): floor from above, ceiling from below */
+  MODELGEO = { tris, tg, names, mn, size: [mx[0] - mn[0], H, mx[2] - mn[2]], count: total, mats, slot, side };
   BVH = buildBVH(tris, tg);
+  for (let i = 0; i < total; i++) {
+    if (side[i]) side[i] += flips[i];
+    const t = i * 9;
+    tmp.set(tris[t + 3] - tris[t], tris[t + 4] - tris[t + 1], tris[t + 5] - tris[t + 2]);
+    tmp2.set(tris[t + 6] - tris[t], tris[t + 7] - tris[t + 1], tris[t + 8] - tris[t + 2]);
+    const a = tmp.cross(tmp2).length();
+    mats[slot[i] / 3].area += a;
+    if (!a) continue;
+    const [x, y, z] = [0, 1, 2].map((c) => (tris[t + c] + tris[t + 3 + c] + tris[t + 6 + c]) / 3);
+    let ny = tmp.y / a;
+    if (Math.abs(ny) >= 0.98) {
+      /* a slab's top has the rest of the slab close below it, whichever way the face points; its underside, close above */
+      const above = bvhTrace(x, y, z, 0, 1, 0, 0.01, 0.6, true),
+        below = bvhTrace(x, y, z, 0, -1, 0, 0.01, 0.6, true);
+      if (above !== below) ny = above ? -1 : 1;
+      else if (!side[i] && y / H > 0.1 && y / H < 0.9) side[i] = 3;
+    }
+    slot[i] += faceClass(ny, y / H);
+  }
   buildHF();
   setMODELMSG('');
 }
@@ -299,9 +348,13 @@ export function modelGround(x, z) {
     return 0;
   return HF.data[j * HF.nx + i];
 }
-/* sample mesh: subdivide to a target edge length, merge shared vertices, keep hard edges */
-export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
-  const out = [];
+/* sample mesh: subdivide to a target edge length, merge shared vertices, keep hard edges. tri: each triangle's number in
+   MODELGEO, for its colour. Where two colours meet at a sample, the mesh gets a copy of that point for drawing only
+   (dup: which sample each copy follows), so colours stay crisp and the samples stay as they were */
+export function makeMeshSurface(key, label, tris, gain, twoSided, target, tri) {
+  const out = [],
+    from = [];
+  let cur = 0;
   const L2 = target * target;
   const sub = (a, b, c, dp) => {
     const ab = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2,
@@ -310,6 +363,7 @@ export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
     const m = Math.max(ab, bc, ca);
     if (m <= L2 || dp > 14) {
       out.push(a, b, c);
+      from.push(cur);
       return;
     }
     const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
@@ -327,17 +381,34 @@ export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
       sub(d, b, c, dp + 1);
     }
   };
-  for (let i = 0; i < tris.length; i += 9)
+  for (let i = 0; i < tris.length; i += 9) {
+    cur = tri[i / 9];
     sub(
       [tris[i], tris[i + 1], tris[i + 2]],
       [tris[i + 3], tris[i + 4], tris[i + 5]],
       [tris[i + 6], tris[i + 7], tris[i + 8]],
       0,
     );
-  const map = new Map();
+  }
+  const map = new Map(),
+    copies = new Map();
   const P = [],
     Nn = [],
-    ind = [];
+    slots = [],
+    dup = [],
+    dupSlots = [],
+    ind = [[], [], []]; // drawn from both sides, from the front only, see-through
+  /* the mesh point for sample id in colour s: the sample itself, or its copy */
+  const point = (id, s) => {
+    if (slots[id] === s) return id;
+    const ck = id * 65536 + s;
+    if (!copies.has(ck)) {
+      copies.set(ck, -1 - dup.length);
+      dup.push(id);
+      dupSlots.push(s);
+    }
+    return copies.get(ck);
+  };
   for (let i = 0; i < out.length; i += 3) {
     const a = out[i],
       b = out[i + 1],
@@ -345,6 +416,10 @@ export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
     const n = V(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(V(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
     if (n.lengthSq() < 1e-14) continue;
     n.normalize();
+    const t = from[i / 3],
+      s = MODELGEO.slot[t],
+      side = MODELGEO.side[t],
+      face = [];
     const nk = `${Math.round(n.x * 3)},${Math.round(n.y * 3)},${Math.round(n.z * 3)}`;
     for (const p of [a, b, c]) {
       const k = `${Math.round(p[0] * 500)},${Math.round(p[1] * 500)},${Math.round(p[2] * 500)},${nk}`;
@@ -354,19 +429,33 @@ export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
         map.set(k, id);
         P.push(p[0], p[1], p[2]);
         Nn.push(n.x, n.y, n.z);
+        slots.push(s);
       }
-      ind.push(id);
+      face.push(id);
     }
+    const drawn = face.map((id) => point(id, s));
+    if (side === 2) drawn.reverse();
+    if (side === 3) ind[1].push(...face.map((id) => point(id, s % 3 === 1 ? s + 1 : s - 1)).reverse());
+    ind[MODELGEO.mats[Math.floor(s / 3)].a < 1 ? 2 : side ? 1 : 0].push(...drawn);
   }
   const N = P.length / 3;
   if (!N) return null;
   const geo = new THREE.BufferGeometry();
   const PA = new Float32Array(P),
     NA = new Float32Array(Nn);
-  geo.setAttribute('position', new THREE.BufferAttribute(PA, 3));
-  const col = new Float32Array(N * 3);
+  const draw = N + dup.length;
+  dup.forEach((j) => P.push(P[j * 3], P[j * 3 + 1], P[j * 3 + 2]));
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  const col = new Float32Array(draw * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(ind);
+  if (ind[2].length) geo.setAttribute('clear', new THREE.BufferAttribute(new Float32Array(draw), 1));
+  /* copies are numbered after the samples */
+  geo.setIndex(ind.flat().map((i) => (i < 0 ? N - 1 - i : i)));
+  let start = 0;
+  ind.forEach((l, i) => {
+    if (l.length) geo.addGroup(start, l.length, i);
+    start += l.length;
+  });
   const cut = modelCutPlanes();
   const mesh = new THREE.Mesh(
     geo,
@@ -395,6 +484,8 @@ export function makeMeshSurface(key, label, tris, gain, twoSided, target) {
     N,
     P: PA,
     N3: NA,
+    slots: [...slots, ...dupSlots],
+    dup,
     col,
     mesh,
     gain,
@@ -426,10 +517,14 @@ export function buildModelSurfaces(q) {
   if (est > cap) target *= Math.sqrt(est / cap);
   MODELGEO.target = target;
   MODELGEO.names.forEach((nm, gi) => {
-    const parts = [];
+    const parts = [],
+      tri = [];
     for (let i = 0; i < MODELGEO.count; i++)
-      if (MODELGEO.tg[i] === gi) for (let c = 0; c < 9; c++) parts.push(T[i * 9 + c]);
-    const sf = makeMeshSurface('md:' + gi, nm, parts, M.gain, M.twoSided, target);
+      if (MODELGEO.tg[i] === gi) {
+        for (let c = 0; c < 9; c++) parts.push(T[i * 9 + c]);
+        tri.push(i);
+      }
+    const sf = makeMeshSurface('md:' + gi, nm, parts, M.gain, M.twoSided, target, tri);
     if (sf) surfaces.push(sf);
   });
   if (M.ground) {
@@ -453,11 +548,37 @@ export function buildModelSurfaces(q) {
   }
 }
 /* ---- reading files ---- */
+/* a picture's average colour, or null when it isn't in the file */
+function pictureColour(tex) {
+  const im = tex && tex.image;
+  if (!im || !(im.width > 1)) return null;
+  const x = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }).getContext('2d');
+  x.drawImage(im, 0, 0, 16, 16);
+  return averageColour(x.getImageData(0, 0, 16, 16).data);
+}
+/* boil each material down to one colour (userData.flat) and let its pictures go */
 export async function parseModelFile(name, ext, data) {
+  /* a glTF file can carry its pictures; if one can't be read, open the model without them */
+  const root = await readModelFile(name, ext, data, true).catch(() => readModelFile(name, ext, data, false));
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (m.userData.flat) continue;
+      m.userData.flat = materialColour(m, ext, pictureColour(m.map));
+      if (m.map) {
+        m.map.dispose();
+        m.map = null;
+      }
+    }
+  });
+  return root;
+}
+async function readModelFile(name, ext, data, pictures) {
   const mgr = new THREE.LoadingManager();
-  mgr.setURLModifier(
-    () =>
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  mgr.setURLModifier((url) =>
+    (pictures ? /^(blob|data):/ : /^data:(?!image)/).test(url)
+      ? url
+      : 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   );
   if (ext === 'dae') {
     if (!THREE.ColladaLoader)
@@ -542,6 +663,7 @@ export async function loadModelData(name, ext, data, fresh) {
     }
     if (ext === 'stl') S.model.units = 'in';
     S.mode = 'model';
+    S.look.mats = {}; // colours picked for the last model's materials
     idbPut({ name, ext, data }).catch(() => {});
   }
   MODELFILE = { name, ext };
@@ -592,7 +714,7 @@ export function renderModel() {
     el(
       'p',
       'note',
-      'From SketchUp: File → Export → 3D Model → COLLADA (.dae) is best: it keeps units, orientation and group names. OBJ, STL and .glb also work. The native .skp format can’t be read in a browser. The model file stays in this browser; on another device, import it again.',
+      'From SketchUp: File → Export → 3D Model → COLLADA (.dae) is best: it keeps units, orientation, group names and colours (a material with a picture comes in plain grey). OBJ, STL and .glb also work, but of these only .glb brings its colours. The native .skp format can’t be read in a browser. The model file stays in this browser; on another device, import it again.',
     ),
   );
   panel.append(a);

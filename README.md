@@ -18,7 +18,9 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
   when a person, furniture, riser or screen stands in the doorway or the door's swing (a planning aid, not a code check)
 - Gallery furniture: benches with or without a back, bean bags, ottomans, stools, lounge chairs and plinths. Place, turn,
   resize, name and group them; each blocks projector light at its real height, and you can seat people on them
-- Venue display: draw the room or imported model in a different colour, shaded by face direction, with a grid or
+- Surface colours: an imported .dae or .glb keeps its own material colours (glass stays see-through), or pick colours for
+  the walls, floor and ceiling, or for one material; a work light slider sets how bright unlit surfaces are drawn
+- Venue display: shade the room or imported model by face direction, draw it in one colour, with a grid or
   checker pattern, see-through, or as lines only, so beams, screens and equipment stand out (display only; light
   readings don't change). Presets: Plain, Clay, Blueprint, See-through, Lines only
 - Brightness heatmaps in nits, foot-lamberts or lux, image-edge coverage view, blend overlap

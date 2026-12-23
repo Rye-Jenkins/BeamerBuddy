@@ -1,8 +1,10 @@
 // Content preview: each projector's artwork image projected onto every surface. Images stay in this browser.
+import { FACES, NEUTRAL, faceClass, faceShade, hexRGB, toned } from '../core/colour.js';
 import { D2R, PI } from '../core/units.js';
 import { PJ } from './compute.js';
 import { V } from './geometry.js';
-import { CMAT, VMAT, applyLook, isVenueSurf, ramp, tFor } from './look.js';
+import { CMAT, VMAT, applyLook, isDark, isVenueSurf, ramp, tFor } from './look.js';
+import { MODELGEO } from './model.js';
 import { TC, renderer } from './three.js';
 import { uid } from '../state/plan.js';
 import { idbDel, idbGet, idbPut } from '../state/storage.js';
@@ -66,7 +68,14 @@ export function contentAttrs(sf) {
     ['cw1', sf.W1],
   ]) {
     const at = g.attributes[n];
-    if (at && at.array === a) at.needsUpdate = true;
+    if (sf.dup && sf.dup.length) {
+      /* the points drawn twice, for two colours, take their sample's light */
+      const all = at || new THREE.BufferAttribute(new Float32Array((sf.N + sf.dup.length) * 4), 4);
+      all.array.set(a);
+      sf.dup.forEach((j, k) => all.array.set(a.subarray(j * 4, j * 4 + 4), (sf.N + k) * 4));
+      all.needsUpdate = true;
+      if (!at) g.setAttribute(n, all);
+    } else if (at && at.array === a) at.needsUpdate = true;
     else g.setAttribute(n, new THREE.BufferAttribute(a, 4));
   }
 }
@@ -143,27 +152,47 @@ export async function loadContent() {
   }
 }
 export let PCOL = [];
-export const LCOL = new THREE.Color();
+const SCREEN = new THREE.Color(); // an unlit screen in the dark theme: white under the work light, like the walls
 export const OVC = [null, [0.36, 0.52, 0.72], [0.95, 0.62, 0.2], [0.88, 0.28, 0.25], [0.75, 0.3, 0.8]];
+/* the colour a venue surface is drawn in where no light lands: face is 0 wall, 1 floor, 2 ceiling; mat a model material.
+   Where colours stand for figures the venue's own are faded, so an orange wall isn't taken for a bright one */
+function venueColour(face, mat) {
+  const L = S.look,
+    one = hexRGB(L.col);
+  const c =
+    one ||
+    (mat && hexRGB(L.mats[mat.name])) ||
+    (L.col === 'own' && hexRGB(L[FACES[face]])) ||
+    (mat && mat.c) ||
+    NEUTRAL;
+  return toned(c, +L.light, isDark(), ['lum', 'overlap', 'source'].includes(S.view) ? 0.45 : 0);
+}
 export function paint() {
   PCOL = S.projectors.map((p) => new THREE.Color(p.color));
+  const slotCols = MODELGEO && MODELGEO.mats.flatMap((m) => FACES.map((_, f) => venueColour(f, m)));
   for (const sf of surfaces) {
     const base =
       sf.kind === 'screen'
-        ? TC['--screen-base']
+        ? isDark()
+          ? SCREEN.setRGB(...toned([1, 1, 1], +S.look.light, true))
+          : TC['--screen-base']
         : sf.kind === 'riser' || sf.kind === 'stage'
           ? TC['--riser-base']
           : (sf.owner || '').startsWith('op:')
             ? TC['--prop']
-            : S.look.col !== 'theme'
-              ? LCOL.set(S.look.col)
-              : TC['--wall-base'];
-    const br = base.r,
-      bg = base.g,
-      bb = base.b;
-    const col = sf.col;
+            : null;
+    const flat = base ? [base.r, base.g, base.b] : venueColour(faceClass(sf.N3[1]));
+    const col = sf.col,
+      clear = sf.mesh.geometry.attributes.clear,
+      shade = S.look.shade && isVenueSurf(sf);
     const g = sf.gain / PI;
-    for (let i = 0; i < sf.N; i++) {
+    for (let v = 0; v < col.length / 3; v++) {
+      const i = v < sf.N ? v : sf.dup[v - sf.N],
+        own = sf.slots ? slotCols[sf.slots[v]] : flat,
+        k = shade ? faceShade(sf.N3[i * 3], sf.N3[i * 3 + 1], sf.N3[i * 3 + 2]) : 1,
+        br = own[0] * k,
+        bg = own[1] * k,
+        bb = own[2] * k;
       let r = br,
         gg = bg,
         b = bb;
@@ -221,17 +250,23 @@ export function paint() {
           b = bb * 0.5;
         }
       }
-      col[i * 3] = r;
-      col[i * 3 + 1] = gg;
-      col[i * 3 + 2] = b;
+      col[v * 3] = r;
+      col[v * 3 + 1] = gg;
+      col[v * 3 + 2] = b;
+      /* glass is solid where light lands, so its colour there still matches the scale */
+      if (clear) clear.array[v] = c > 0 ? 0 : 1 - MODELGEO.mats[Math.floor(sf.slots[v] / 3)].a;
     }
+    if (clear) clear.needsUpdate = true;
     sf.mesh.geometry.attributes.color.needsUpdate = true;
     const mesh = sf.mesh;
     if (!mesh.userData.mat0) mesh.userData.mat0 = mesh.material;
     const two = mesh.userData.mat0.side === THREE.DoubleSide,
       cv = S.view === 'content' && sf.W0;
+    const vm = (n) => VMAT[(cv ? 'c' : '') + n];
     mesh.material = isVenueSurf(sf)
-      ? VMAT[(cv ? 'c' : '') + (two ? 'double' : 'front')]
+      ? sf.isModel
+        ? [vm('double'), vm('front'), vm('glass')]
+        : vm(two ? 'double' : 'front')
       : cv
         ? two
           ? CMAT.double
