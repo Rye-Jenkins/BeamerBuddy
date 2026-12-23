@@ -7,7 +7,7 @@ import { buildObjects } from '../scene/objects.js';
 import { buildSurfaces } from '../scene/surfaces.js';
 import { G, controls, labelsEl, renderer, scene } from '../scene/three.js';
 import { S, camera, draft } from '../state/live.js';
-import { camMode, drag, fastCam, personCam, updatePOV } from './camera.js';
+import { camMode, drag, fastCam, updatePOV } from './camera.js';
 import { distLines, updateDistances } from './dimensions.js';
 import { placeCard } from './card.js';
 import { handleDrag, placeHandles } from './handles.js';
@@ -15,6 +15,7 @@ import { $ } from './dom.js';
 import { updateLabels } from './labels.js';
 import { refreshBound } from './panel.js';
 import { updateReadouts } from './readouts.js';
+import { walkStep } from './walk.js';
 export let lastT, FULL_PR;
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initLoop() {
@@ -22,7 +23,7 @@ export function initLoop() {
   window.addEventListener('keydown', (e) => {
     if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if ('wasdqe'.includes(k) && k.length === 1) {
+    if (('wasdqe'.includes(k) && k.length === 1) || (camMode === 'person' && /^arrow/.test(k))) {
       KEYS.add(k);
       e.preventDefault();
     }
@@ -48,6 +49,10 @@ export const typing = (e) => {
 };
 export function walk(dt) {
   if (!KEYS.size || camMode === 'pov' || !$('#modal').hidden) return;
+  if (camMode === 'person') {
+    walkStep(dt);
+    return;
+  }
   const fw = (KEYS.has('w') ? 1 : 0) - (KEYS.has('s') ? 1 : 0),
     rt = (KEYS.has('d') ? 1 : 0) - (KEYS.has('a') ? 1 : 0),
     up = (KEYS.has('e') ? 1 : 0) - (KEYS.has('q') ? 1 : 0);
@@ -62,18 +67,13 @@ export function walk(dt) {
   f.normalize();
   const r = V(-f.z, 0, f.x);
   const { W, L } = siteDims();
-  const sp = clamp(Math.max(W, L) * 0.22, 1.5, 25) * (KEYS.has('shift') ? 3 : 1) * (camMode === 'person' ? 0.35 : 1);
+  const sp = clamp(Math.max(W, L) * 0.22, 1.5, 25) * (KEYS.has('shift') ? 3 : 1);
   const mv = f.multiplyScalar(fw).add(r.multiplyScalar(rt));
   if (mv.lengthSq() > 0) mv.normalize();
   mv.y = up;
   mv.multiplyScalar(sp * dt);
-  if (camMode === 'person' && personCam) {
-    personCam.eye.add(mv);
-    personCam.look.add(mv);
-  } else {
-    camera.position.add(mv);
-    controls.target.add(mv);
-  }
+  camera.position.add(mv);
+  controls.target.add(mv);
 }
 export let lastCam = new THREE.Matrix4();
 export let camMoving = false,
@@ -81,7 +81,8 @@ export let camMoving = false,
 export function setLite(on) {
   camMoving = on;
   renderer.setPixelRatio(on ? Math.min(1, FULL_PR) : FULL_PR);
-  G.beams.visible = G.outl.visible = !on;
+  G.outl.visible = !on;
+  G.beams.visible = !on && camMode !== 'person';
   G.aux.children.forEach((o) => {
     if (o.userData.model) o.visible = !on;
   });

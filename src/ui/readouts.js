@@ -7,9 +7,10 @@ import { MODELGEO } from '../scene/model.js';
 import { fmtL, fmtLen, lensOf, modelOf } from '../state/bound.js';
 import { MODELMSG, S, surfaces, tab } from '../state/live.js';
 import { dimsFor } from './dimensions.js';
-import { $, esc } from './dom.js';
+import { $, el, esc } from './dom.js';
 import { projVerdict, screenVerdict } from './help.js';
-import { projCenter } from './mounting.js';
+import { projCenter, wrap180 } from './mounting.js';
+import { btn, changed, render } from './panel.js';
 import { crowdOf, shadowGroups, shadowText } from './panels/crowds.js';
 import { lensSuggest, targetScreen } from './panels/projectors.js';
 import { buildReportTables, projWarnings } from './panels/report.js';
@@ -75,6 +76,38 @@ export function updateShiftAlert() {
     }
   }
 }
+export const backText = (p, x) => `${p.name} is hitting the back of ${x.name}, so its picture doesn’t show.`;
+/* over the 3D view, while a projector lands on the back of a screen: what's wrong, with the two ways to put it right */
+let backKey = '';
+function updateBackAlert() {
+  const box = $('#backAlert'),
+    hits = S.projectors.map((p) => ({ p, x: (stats.proj[p.id] || {}).back })).filter((h) => h.x);
+  /* rebuilt only when it changes, so a button keeps its focus */
+  const key = hits.map((h) => h.p.id + h.p.name + h.x.id + h.x.name).join('|');
+  if (key === backKey) return;
+  backKey = key;
+  box.hidden = !hits.length;
+  box.replaceChildren(
+    ...hits.slice(0, 3).map(({ p, x }) => {
+      const d = el('div', 'row', `<span>${esc(backText(p, x))}</span>`);
+      d.append(
+        btn(`Turn ${x.name} around`, () => {
+          /* the same plane, facing the other way */
+          x.yaw = wrap180(x.yaw + 180);
+          x.tilt = -x.tilt;
+          changed('surf');
+          render();
+        }),
+        btn('It’s rear projection', () => {
+          x.rear = true;
+          changed('surf');
+          render();
+        }),
+      );
+      return d;
+    }),
+  );
+}
 export function shiftMeter(p) {
   const st = shiftState(p);
   if (!st) return '';
@@ -91,6 +124,7 @@ export function shiftMeter(p) {
 }
 export function updateReadouts() {
   updateShiftAlert();
+  updateBackAlert();
   S.projectors.forEach((p) => {
     const st = stats.proj[p.id];
     if (!st) return;

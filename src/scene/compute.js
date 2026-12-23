@@ -159,6 +159,11 @@ export function compute() {
         key = s2.key;
       }
     }
+    /* chosen to light one screen but really lighting another: report the one it lights */
+    if (hit && key !== hit.key && hit.key.startsWith('scr:') && !pAcc[k][key].n && pAcc[k][hit.key].n) {
+      key = hit.key;
+      tgt = surfaces.find((s) => s.key === key);
+    }
     const a = key ? pAcc[k][key] : null;
     let avg = projectorAverage(a, tgt);
     let key2 = null;
@@ -166,7 +171,10 @@ export function compute() {
       const n = hit.n;
       key2 = Math.acos(clamp(Math.abs(n.dot(q.f)), 0, 1)) / D2R;
     }
-    stats.proj[q.p.id] = { q, tgt, dist, avg, keystone: key2, hit, cov: tgt && a ? a.n / tgt.N : 0 };
+    /* the screen whose back it lands on, so no picture shows there */
+    const hs = hit && q.on && hit.key.startsWith('scr:') ? surfaces.find((s) => s.key === hit.key) : null;
+    const back = hs && !hs.rear && !pAcc[k][hs.key].n && hit.n.dot(q.f) > 0 ? hs.ref : null;
+    stats.proj[q.p.id] = { q, tgt, dist, avg, keystone: key2, hit, back, cov: tgt && a ? a.n / tgt.N : 0 };
   });
   rayEnd(meshes);
   // eye-in-beam

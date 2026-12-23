@@ -291,6 +291,7 @@ export function withDefaults(o) {
   o.guides = o.guides.filter((g, i) => !o.guides.slice(0, i).some((x) => sameGuide(x, g)));
   if (!Array.isArray(o.measures)) o.measures = [];
   if (!Array.isArray(o.crowds)) o.crowds = [];
+  if (o.groups && !(Array.isArray(o.groups) && o.groups.every((g) => g && Array.isArray(g.ids)))) delete o.groups;
   if (!o.dimsV) {
     o.dist = 'sel';
     o.dimsV = 1;

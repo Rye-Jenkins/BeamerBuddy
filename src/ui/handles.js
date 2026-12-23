@@ -14,6 +14,7 @@ import { S, camera, setDraft, surfaces } from '../state/live.js';
 import { camMode, ray, setMouse, slideTo } from './camera.js';
 import { fmtLen } from '../state/bound.js';
 import { $, el, toast } from './dom.js';
+import { grabGroup, sitePad } from './groups.js';
 import { guideTool } from './guides.js';
 import { dirty } from './loop.js';
 import { measTool } from './measure.js';
@@ -247,7 +248,14 @@ function grabHeight(e) {
   setMouse(e);
   const y0 = readHeight(p);
   const { btn, tag } = arrows.height;
-  hold(btn, e, { kind: 'height', p, h: p.h, grab: y0 == null ? 0 : lensPos(p).y - y0, moved: false });
+  hold(btn, e, {
+    kind: 'height',
+    p,
+    h: p.h,
+    grab: y0 == null ? 0 : lensPos(p).y - y0,
+    grp: grabGroup(p),
+    moved: false,
+  });
   tag.textContent = fmtLen(p.h);
   tag.hidden = false;
 }
@@ -260,14 +268,23 @@ function moveHeight(e) {
   const base = baseAt(h.p.x, h.p.z, h.p.lvl),
     top = ceilAt(),
     hi = Number.isFinite(top) ? Math.max(0, top - base - CEIL_GAP) : Infinity;
-  const nh = Math.round(Math.min(Math.max(y + h.grab - base, 0), hi) * 1000) / 1000;
+  let nh = Math.min(Math.max(y + h.grab - base, 0), hi);
+  if (h.grp) nh = h.grp.limitY(nh);
+  nh = Math.round(nh * 1000) / 1000;
   arrows.height.tag.textContent = fmtLen(nh);
   if (nh === h.p.h) return;
   h.p.h = nh;
   h.moved = true;
   setDraft(true);
+  followed(h);
   dirty.objs = true;
   dirty.compute = true;
+}
+/* the rest of the group catches up with the held projector */
+function followed(h) {
+  if (!h.grp) return;
+  h.grp.follow();
+  if (h.grp.surf) dirty.surf = true;
 }
 /* where the pointer reads along the held X or Z arrow's axis (through the lens as it was when grabbed), or null */
 function readAxis(L, k) {
@@ -281,7 +298,16 @@ function grabAxis(k, e) {
   const L = lensPos(p).clone(),
     t0 = readAxis(L, k);
   const { btn, tag } = arrows[k];
-  hold(btn, e, { kind: k, p, x: p.x, z: p.z, L, t0: t0 ?? 0, walls: !p.pastWalls && !startsInside(p, 'proj') });
+  hold(btn, e, {
+    kind: k,
+    p,
+    x: p.x,
+    z: p.z,
+    L,
+    t0: t0 ?? 0,
+    walls: !p.pastWalls && !startsInside(p, 'proj'),
+    grp: grabGroup(p),
+  });
   tag.textContent = `${k.toUpperCase()} ${fmtLen(p[k])}`;
   tag.hidden = false;
 }
@@ -293,17 +319,18 @@ function moveAxis(e) {
   if (t == null) return;
   /* as the body drag: inside the room, a little past the site outdoors or in a model */
   const { W, L } = siteDims(),
-    pad = S.mode === 'outdoor' ? 50 : S.mode === 'model' ? 20 : 0;
+    pad = sitePad();
   const v = h[h.kind] + t - h.t0,
     nx = h.kind === 'x' ? clamp(v, -pad, W + pad) : h.p.x,
     nz = h.kind === 'z' ? clamp(v, -pad, L + pad) : h.p.z;
   const bx = h.p.x,
     bz = h.p.z;
-  slideTo(h.p, 'proj', h.walls, nx, nz);
+  slideTo(h.p, 'proj', h.walls, nx, nz, h.grp);
   arrows[h.kind].tag.textContent = `${h.kind.toUpperCase()} ${fmtLen(h.p[h.kind])}`;
   if (h.p.x === bx && h.p.z === bz) return;
   h.moved = true;
   setDraft(true);
+  followed(h);
   dirty.objs = true;
   dirty.compute = true;
 }
@@ -384,12 +411,13 @@ function release(cancel) {
         p.x = h.x;
         p.z = h.z;
       }
+      followed(h);
       dirty.objs = true;
       dirty.compute = true;
       return;
     }
     if (p.autoMount) applyAutoMount(p);
-    changed('obj');
+    changed(h.grp && h.grp.surf ? 'surf' : 'obj');
     render();
     return;
   }

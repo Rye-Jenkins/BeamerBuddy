@@ -14,6 +14,7 @@ import { endName, endPos, measInfo } from '../measure.js';
 import { MOUNTS, isPortrait, mountOf, wrap180 } from '../mounting.js';
 import { btn, panel, render, sec } from '../panel.js';
 import { wallWarning } from '../../scene/collide.js';
+import { backText } from '../readouts.js';
 import { shadowGroups, shadowText } from './crowds.js';
 import { compareCols, compareHTML, renderOptions, renderProposal, venueText } from './options.js';
 /* ---------- Report ---------- */
@@ -133,6 +134,7 @@ export function projWarnings(p) {
     return out;
   }
   if (!st.hit) out.push({ lvl: 'bad', t: `${p.name}: the beam centre hits nothing. Aim it at a surface.` });
+  if (st.back) out.push({ lvl: 'bad', t: backText(p, st.back) });
   const ww = wallWarning(p, 'proj');
   if (ww) out.push({ lvl: 'warn', t: ww });
   const kq = q.ks;

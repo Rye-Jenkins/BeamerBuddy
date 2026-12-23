@@ -62,7 +62,7 @@
         <div class="viewbtns">
           <div class="vgrp">
             <div class="seg" id="dispSeg" role="group" aria-label="Surface display"><button data-v="lum">Luminance</button><button data-v="edges">Image edges</button><button data-v="content">Content</button></div>
-            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit">Orbit</button><button data-v="top">Top</button><button data-v="pov">Lens view</button></div>
+            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit">Orbit</button><button data-v="top">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
           </div>
           <div class="vgrp">
             <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
@@ -77,7 +77,7 @@
             </details>
           </div>
         </div>
-        <div class="hud"><div class="ghelp" id="guideHelp" hidden><b>Guide tool on</b><dl>
+        <div class="hud"><div id="backAlert" role="status" aria-live="polite" hidden></div><div class="ghelp" id="guideHelp" hidden><b>Guide tool on</b><dl>
         <dt>Click + drag</dt><dd>From a wall or screen into the room; on the floor, measures from the nearest wall</dd>
         <dt>Click, move, click</dt><dd>Same, without holding the button</dd>
         <dt><kbd>0–9</kbd> <kbd>Enter</kbd></dt><dd>Type an exact distance while placing</dd>
@@ -90,8 +90,18 @@
       </div>
       <div id="shiftAlert" role="status" aria-live="polite" hidden></div>
       <div class="viewbot">
+        <div id="walkBar" role="group" aria-label="Walk in the venue" hidden>
+          <div class="seg" id="walkEye" role="group" aria-label="Eye height"></div>
+          <div class="row">
+            <button class="btn" data-k="arrowleft" aria-label="Turn left" title="Turn left (hold)">↺</button>
+            <button class="btn" data-k="arrowup" aria-label="Walk forward" title="Walk forward (hold)">▲</button>
+            <button class="btn" data-k="arrowdown" aria-label="Walk back" title="Walk back (hold)">▼</button>
+            <button class="btn" data-k="arrowright" aria-label="Turn right" title="Turn right (hold)">↻</button>
+            <button class="btn" id="walkEnd">Leave</button>
+          </div>
+        </div>
         <div id="legend"></div>
-        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space to orbit · click empty space to deselect · WASD to walk, Q/E down/up, Shift for faster</div><div class="chip" id="perf"></div></div>
+        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space to orbit · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
       </div>
     </section>
     <aside>

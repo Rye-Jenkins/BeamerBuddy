@@ -51,7 +51,8 @@ export function updateLabels() {
       d._bw = 0;
     }
     const v = it.pos.clone().project(camera);
-    const vis = v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && camMode !== 'pov';
+    const vis =
+      v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && camMode !== 'pov' && camMode !== 'person';
     if (d.hidden !== !vis) d.hidden = !vis;
     if (!vis) return;
     /* whole pixels only: sub-pixel creep while the camera settles makes text shimmer */

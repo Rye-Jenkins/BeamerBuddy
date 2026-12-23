@@ -5,11 +5,15 @@ import { disposeGroup } from './surfaces.js';
 import { FAR, figMat, figureFor } from './figures.js';
 import { G, TC } from './three.js';
 import { PT } from '../state/plan.js';
+import { groupOf } from '../state/groups.js';
 import { S, pickables, setPickables } from '../state/live.js';
 import { projBody } from '../ui/dimensions.js';
 import { buildGuides } from '../ui/guides.js';
 /* ---------- objects (projectors, people) ---------- */
 export function buildObjects() {
+  /* the selected object, and what it moves with */
+  const grp = S.sel && groupOf(S.sel.id),
+    marked = (o) => !!S.sel && (S.sel.id === o.id || (!!grp && grp.ids.includes(o.id)));
   disposeGroup(G.objs);
   setPickables(pickables.filter((m) => m.userData.surfKey));
   buildGuides();
@@ -44,13 +48,12 @@ export function buildObjects() {
       ).computeLineDistances(),
     );
     G.objs.add(g);
-    if (S.sel && S.sel.id === p.id) {
+    if (marked(p)) {
       g.updateMatrixWorld(true);
       G.objs.add(new THREE.BoxHelper(body, TC['--accent']));
     }
   }
-  const ss = S.sel && S.sel.kind === 'scr' && S.screens.find((s) => s.id === S.sel.id);
-  if (ss) {
+  for (const ss of S.screens.filter(marked)) {
     const M = screenMatrix(ss);
     const pts = [];
     const K = arcOf(ss) ? 64 : 1,
@@ -68,8 +71,7 @@ export function buildObjects() {
       ),
     );
   }
-  const sr = S.sel && S.sel.kind === 'rsr' && (S.risers || []).find((r) => r.id === S.sel.id);
-  if (sr) {
+  for (const sr of (S.risers || []).filter(marked)) {
     const bx = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(sr.w + 0.02, sr.h + 0.02, sr.d + 0.02)),
       new THREE.LineBasicMaterial({ color: TC['--accent'] }),
@@ -83,7 +85,7 @@ export function buildObjects() {
     const H = personH(h);
     const r = t.r;
     const g = new THREE.Group();
-    const selP = S.sel && S.sel.id === h.id;
+    const selP = marked(h);
     const mat = new THREE.MeshLambertMaterial({ color: selP ? TC['--accent'] : TC['--person'] });
     const pmat = new THREE.MeshLambertMaterial({ color: TC['--prop'] });
     const smat = new THREE.MeshLambertMaterial({ color: TC['--edge'] });

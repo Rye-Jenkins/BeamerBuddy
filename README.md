@@ -36,7 +36,11 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 - Export to SketchUp as COLLADA (.dae): venue, screens, risers, projectors, beams and people as named groups,
   optionally with the brightness map painted on as textures. With an imported model, the export uses that
   model's own coordinates so it drops back into the original .skp in place
-- WASD camera movement, lens view and eye-level view
+- Walk: see the show at eye level as someone in the audience (standing, seated, wheelchair or child height). Drag to
+  look around; walk with the arrow keys, WASD or the buttons in the view
+- Groups: Shift-click a second object (or use Group in the side panel) and they move as one. Untick "Move together"
+  to move one on its own, or take it out of the group
+- WASD camera movement and lens view
 - Edit right in the 3D view: click a projector or screen and a small card appears beside it with its everyday
   settings, plus buttons to aim it, fill the screen and place it at a good level. On a selected projector, drag the
   dot at the middle of the beam to point it at a screen (or anywhere else), and drag the arrow above it to raise or

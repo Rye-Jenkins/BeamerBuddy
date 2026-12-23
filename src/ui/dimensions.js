@@ -7,9 +7,11 @@ import { BVH, bvhRay } from '../scene/model.js';
 import { TC, labelsEl, scene } from '../scene/three.js';
 import { fmtLen, fromD, modelOf, toD } from '../state/bound.js';
 import { save } from '../state/storage.js';
+import { groupOf } from '../state/groups.js';
 import { S } from '../state/live.js';
 import { camMode } from './camera.js';
 import { $, el, esc, toast } from './dom.js';
+import { grabGroup } from './groups.js';
 import { measSegs } from './measure.js';
 import { drawSegs } from './roomdraw.js';
 import { applyAutoMount, projCenter } from './mounting.js';
@@ -263,7 +265,10 @@ export function applyDim(dim, part, v) {
   const hit = objById(dim.id);
   if (!hit) return;
   const { kind, o } = hit,
-    ref = () => refOf(kind, o);
+    ref = () => refOf(kind, o),
+    held = grabGroup(o),
+    /* a distance to a screen in the same group can only change by moving the object alone */
+    grp = held && !(dim.e.s && groupOf(o.id).ids.includes(dim.e.s.id)) ? held : null;
   if (dim.e.t === 'y') {
     const p = ref(),
       cur = p.y - floorY(p.x, p.z);
@@ -307,8 +312,9 @@ export function applyDim(dim, part, v) {
     o.x = +o.x.toFixed(4);
     o.z = +o.z.toFixed(4);
   }
+  if (grp) grp.follow();
   if (kind === 'proj' && o.autoMount) applyAutoMount(o, true);
-  changed(kind === 'scr' || kind === 'rsr' ? 'surf' : 'obj');
+  changed(kind === 'scr' || kind === 'rsr' || (grp && grp.surf) ? 'surf' : 'obj');
   render();
 }
 export function editDim(tag, b, dim, part) {
@@ -349,7 +355,7 @@ export function editDim(tag, b, dim, part) {
   inp.addEventListener('blur', () => done(false));
 }
 export function distPairs() {
-  if (S.dist === 'off' || camMode === 'pov' || !S.sel) return [];
+  if (S.dist === 'off' || camMode === 'pov' || camMode === 'person' || !S.sel) return [];
   const a = dimPoints().find((o) => o.id === S.sel.id);
   return a ? liveDims(a).map((d) => ({ ...d, id: a.id })) : [];
 }

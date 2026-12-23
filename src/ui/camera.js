@@ -1,15 +1,15 @@
 // Camera modes, picking and dragging objects in the 3D view, and the view toolbar buttons.
 import { D2R, clamp } from '../core/units.js';
-import { PJ, personLabel } from '../scene/compute.js';
-import { V, baseAt, groundY, personBase, screenWorld, siteDims, slope } from '../scene/geometry.js';
+import { PJ } from '../scene/compute.js';
+import { V, baseAt, groundY, personBase, siteDims, slope } from '../scene/geometry.js';
 import { MODELGEO } from '../scene/model.js';
 import { sweep } from '../core/collide.js';
 import { PROJ_CLR, SCR_CLR, dragPoints, startsInside, venueHit } from '../scene/collide.js';
-import { personH } from '../scene/objects.js';
-import { OCAM, PCAM, controls, fitCam, renderer, viewAspect } from '../scene/three.js';
+import { G, OCAM, PCAM, controls, fitCam, renderer, viewAspect } from '../scene/three.js';
 import { save } from '../state/storage.js';
 import { S, camera, pickables, setCamera, setDraft, setGuideSnap } from '../state/live.js';
 import { $, VIEW_HINT, toast } from './dom.js';
+import { grabGroup, sitePad, toggleGrouped } from './groups.js';
 import { guideDown, guideMove, guideTool, guideUp, setGuideTool, snapToGuides } from './guides.js';
 import { handleDrag } from './handles.js';
 import { dirty } from './loop.js';
@@ -17,6 +17,7 @@ import { measDown, measMove, measTool, measUp } from './measure.js';
 import { drawDown, drawMove, drawTool, drawUp } from './roomdraw.js';
 import { applyAutoMount } from './mounting.js';
 import { changed, render, select } from './panel.js';
+import { enterWalk, leaveWalk, placeWalk } from './walk.js';
 import { crowdDown, crowdMove, crowdTool, crowdUp } from './panels/crowds.js';
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initCamera() {
@@ -54,11 +55,25 @@ export function initCamera() {
     if (!obj) return;
     const by =
       pk.kind === 'proj' ? baseAt(obj.x, obj.z, obj.lvl) : pk.kind === 'ppl' ? personBase(obj) : groundY(obj.x, obj.z);
+    if (e.shiftKey && S.sel && S.sel.id !== obj.id) {
+      toggleGrouped(pk);
+      return;
+    }
     const plane = S.mode === 'outdoor' ? groundPlane() : new THREE.Plane(V(0, 1, 0), -by);
     const gp = V();
     if (!ray.ray.intersectPlane(plane, gp)) return;
     const walls = (pk.kind === 'proj' || pk.kind === 'scr') && !obj.pastWalls && !startsInside(obj, pk.kind);
-    drag = { plane, pk, obj, ox: obj.x - gp.x, oz: obj.z - gp.z, moved: false, id: e.pointerId, walls };
+    drag = {
+      plane,
+      pk,
+      obj,
+      ox: obj.x - gp.x,
+      oz: obj.z - gp.z,
+      moved: false,
+      id: e.pointerId,
+      walls,
+      grp: grabGroup(obj),
+    };
     controls.enabled = false;
     renderer.domElement.setPointerCapture(e.pointerId);
     if (!S.sel || S.sel.id !== obj.id) select(pk.kind, obj.id);
@@ -76,13 +91,13 @@ export function initCamera() {
     const gp = V();
     if (!ray.ray.intersectPlane(drag.plane, gp)) return;
     const { W, L } = siteDims();
-    const pad = S.mode === 'outdoor' ? 50 : S.mode === 'model' ? 20 : 0;
+    const pad = sitePad();
     moveTo(clamp(gp.x + drag.ox, -pad, W + pad), clamp(gp.z + drag.oz, -pad, L + pad));
     const bx = drag.obj.x,
       bz = drag.obj.z;
     snapToGuides(drag.pk.kind, drag.obj, e.altKey);
     /* a guide snap can't jump a wall either */
-    if (drag.walls && (drag.obj.x !== bx || drag.obj.z !== bz)) {
+    if ((drag.walls || drag.grp) && (drag.obj.x !== bx || drag.obj.z !== bz)) {
       const sx = drag.obj.x,
         sz = drag.obj.z;
       drag.obj.x = bx;
@@ -91,7 +106,8 @@ export function initCamera() {
     }
     drag.moved = true;
     setDraft(true);
-    if (drag.pk.kind === 'scr' || drag.pk.kind === 'rsr') {
+    if (drag.grp) drag.grp.follow();
+    if (drag.pk.kind === 'scr' || drag.pk.kind === 'rsr' || (drag.grp && drag.grp.surf)) {
       dirty.surf = true;
     }
     dirty.objs = true;
@@ -169,8 +185,11 @@ export function frameScene(top, aspect = viewAspect()) {
   }
   if (controls.object === camera) controls.update();
 }
-export function setCam(m) {
+/* from: with 'person' (Walk), the person to start from */
+export function setCam(m, from) {
+  leaveWalk();
   camMode = m;
+  G.beams.visible = m !== 'person';
   document
     .querySelectorAll('#camSeg button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === m ? 'true' : 'false'));
@@ -195,19 +214,10 @@ export function setCam(m) {
     }
     povId = p.id;
     $('#hint').textContent = `Looking through ${p.name}’s lens · choose Orbit to leave`;
-  } else if (m !== 'person') $('#hint').textContent = VIEW_HINT;
+  } else if (m === 'person') enterWalk(from);
+  else $('#hint').textContent = VIEW_HINT;
 }
-export let povId = null,
-  personCam = null;
-export function personView(h) {
-  const H = personH(h);
-  const eye = V(h.x, personBase(h) + H - 0.11, h.z);
-  const s = S.screens[0];
-  const look = s ? screenWorld(s, 0.5, 0.5).p : V(h.x, eye.y, 0);
-  personCam = { eye, look };
-  setCam('person');
-  $('#hint').textContent = `Eye-level view from ${personLabel(h, S.people.indexOf(h))} · choose Orbit to leave`;
-}
+export let povId = null;
 export function updatePOV() {
   if (camMode === 'pov') {
     const q = PJ.find((x) => x.p.id === povId);
@@ -224,13 +234,7 @@ export function updatePOV() {
     camera.fov = clamp((2 * Math.atan(need * 1.12)) / D2R, 5, 150);
     camera.updateProjectionMatrix();
   }
-  if (camMode === 'person' && personCam) {
-    camera.position.copy(personCam.eye);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(personCam.look);
-    camera.fov = 62;
-    camera.updateProjectionMatrix();
-  }
+  if (camMode === 'person') placeWalk();
 }
 export const ray = new THREE.Raycaster(),
   mouse = new THREE.Vector2();
@@ -251,11 +255,11 @@ export let drag = null;
 let emptyDown = null;
 /* move the dragged object toward (x, z); a projector or screen stops at walls and slides along them */
 function moveTo(x, z) {
-  slideTo(drag.obj, drag.pk.kind, drag.walls, x, z);
+  slideTo(drag.obj, drag.pk.kind, drag.walls, x, z, drag.grp);
 }
 /* move o (of kind k) toward (x, z), stopping at walls and sliding along them when walls is set; the handles' X and Z
-   arrows use it too */
-export function slideTo(o, k, walls, x, z) {
+   arrows use it too. With grp (from grabGroup) the whole group moves, as far as all of it can go */
+export function slideTo(o, k, walls, x, z, grp) {
   const hit = walls && venueHit(k === 'proj' ? PROJ_CLR : SCR_CLR);
   if (hit) {
     const { y, pts } = dragPoints(o, k);
@@ -263,8 +267,10 @@ export function slideTo(o, k, walls, x, z) {
     x = r.x;
     z = r.z;
   }
+  if (grp) ({ x, z } = grp.limit(x, z));
   o.x = +x.toFixed(3);
   o.z = +z.toFixed(3);
+  if (grp) grp.follow();
 }
 export const endDrag = () => {
   guideUp();
@@ -276,7 +282,7 @@ export const endDrag = () => {
   setDraft(false);
   if (was.moved) {
     if (was.pk.kind === 'proj' && was.obj.autoMount) applyAutoMount(was.obj);
-    changed(was.pk.kind === 'scr' || was.pk.kind === 'rsr' ? 'surf' : 'obj');
+    changed(was.pk.kind === 'scr' || was.pk.kind === 'rsr' || (was.grp && was.grp.surf) ? 'surf' : 'obj');
     render();
   }
 };

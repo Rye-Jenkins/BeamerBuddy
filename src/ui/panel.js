@@ -6,6 +6,7 @@ import { scrubValue } from '../core/scrub.js';
 import { S, setDraft, setTabValue, tab } from '../state/live.js';
 import { buildCard } from './card.js';
 import { $, el } from './dom.js';
+import { grabGroup } from './groups.js';
 import { HELP_BY_LABEL, help } from './help.js';
 import { dirty } from './loop.js';
 import { renderCatalog } from './panels/catalog.js';
@@ -78,10 +79,13 @@ export function num(obj, key, { kind = 'len', step, min, max, id, on = 'obj', af
     const raw = mv;
     if (min != null) mv = Math.max(min, mv);
     if (max != null) mv = Math.min(max, mv);
+    /* a new position takes the object's group along */
+    const grp = ['x', 'z', 'h', 'elev'].includes(key) ? grabGroup(obj) : null;
     obj[key] = mv;
+    if (grp) grp.follow();
     if (mv !== raw && onClamp) onClamp();
     after && after();
-    changed(on);
+    changed(grp && grp.surf ? 'surf' : on);
   });
   i.addEventListener('change', () => {
     i.value = i._read();

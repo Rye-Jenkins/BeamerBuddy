@@ -26,6 +26,7 @@ import { LIB, S } from '../../state/live.js';
 import { el, esc, toast } from '../dom.js';
 import { MOUNTS, applyAutoMount, mountOK, mountOf, setMount } from '../mounting.js';
 import { btn, changed, chk, fld, num, panel, render, sec, sel, select } from '../panel.js';
+import { groupSec } from '../groups.js';
 import { costIn } from './options.js';
 import { flashShift } from '../readouts.js';
 /* ---------- Projectors ---------- */
@@ -146,6 +147,7 @@ export function renderProj() {
       const c = JSON.parse(JSON.stringify(p));
       c.id = uid('p');
       c.name = p.name + 'b';
+      c.target = 'auto'; /* the copy lights what it lands on, not the original's screen */
       c.x += 1;
       c.color = COLORS[S.projectors.length % COLORS.length];
       S.projectors.push(c);
@@ -591,7 +593,7 @@ export function renderProj() {
       'Keystone correction is digital: it squeezes the picture on the chip so it lands square, which costs pixels, and it can’t fix the far side being dimmer. Lens shift moves the picture without losing anything, so level the projector and use shift first where the lens allows it.',
     ),
   );
-  panel.append(e, pos, kss, ct, fit, dm);
+  panel.append(e, groupSec('proj', p), pos, kss, ct, fit, dm);
 }
 /* ---------- lens and projector suggestions for where the projector stands now ---------- */
 /* fill ratio for a body: content-area fraction of the raster (as in prep) sets how wide the image must be */

@@ -26,6 +26,7 @@ import { initPanel, render, setTab } from './ui/panel.js';
 import { initCrowds } from './ui/panels/crowds.js';
 import { initOptionsPanel, saveOption } from './ui/panels/options.js';
 import { closeSheet, initProposal, openSheet } from './ui/panels/proposal.js';
+import { initWalk } from './ui/walk.js';
 import { initWizard, openWizard } from './ui/wizard.js';
 import { loadFigures } from './scene/figures.js';
 
@@ -46,6 +47,7 @@ initGuides();
 initMeasure();
 initRoomDraw();
 initLoop(); // keyboard walking
+initWalk(); // the Walk view
 initZip();
 initCollada(); // Export to SketchUp button
 initHelp(); // the ? pop-up

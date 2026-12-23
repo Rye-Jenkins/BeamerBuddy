@@ -6,6 +6,7 @@ import { newScreen, uid } from '../../state/plan.js';
 import { S } from '../../state/live.js';
 import { $, el, esc } from '../dom.js';
 import { btn, changed, chk, fld, num, panel, render, sec, sel, select } from '../panel.js';
+import { groupSec } from '../groups.js';
 import { costIn } from './options.js';
 /* ---------- Screens ---------- */
 export const ASPECTS = [
@@ -273,7 +274,7 @@ export function renderScr() {
   const w = el('ul', 'msgs');
   w.dataset.ro = 'swarn';
   pos.append(w);
-  panel.append(e, pos);
+  panel.append(e, groupSec('scr', x), pos);
 }
 export function addScreen(type) {
   const { W } = siteDims();

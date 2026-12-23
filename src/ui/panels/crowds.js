@@ -9,8 +9,9 @@ import { fmtLen } from '../../state/bound.js';
 import { PT, RISER_H, RISER_SIZES, newPerson, uid } from '../../state/plan.js';
 import { save } from '../../state/storage.js';
 import { S, surfaces, tab } from '../../state/live.js';
-import { camMode, groundPlane, personView, ray, setMouse } from '../camera.js';
+import { camMode, groundPlane, ray, setCam, setMouse } from '../camera.js';
 import { $, VIEW_HINT, el, esc, toast } from '../dom.js';
+import { groupSec } from '../groups.js';
 import { guideTool, setGuideTool, wallNames } from '../guides.js';
 import { typing } from '../loop.js';
 import { measTool, setMeasTool } from '../measure.js';
@@ -546,7 +547,7 @@ export function renderPpl() {
   const h = S.sel && S.sel.kind === 'ppl' && S.people.find((a) => a.id === S.sel.id);
   if (h) {
     const e = sec(personLabel(h, S.people.indexOf(h)), [
-      btn('View from here', () => personView(h)),
+      btn('Walk from here', () => setCam('person', h)),
       btn('Duplicate', () => {
         const c = { ...h, id: uid('h'), x: h.x + 0.8 };
         S.people.push(c);
@@ -619,6 +620,7 @@ export function renderPpl() {
       ),
     );
     panel.append(e);
+    if (!crowdOf(h)) panel.append(groupSec('ppl', h));
   }
   const rs = sec('Stage risers', [
     btn('+ Add riser', () => {
@@ -755,6 +757,6 @@ export function renderPpl() {
           : 'Nobody is standing on this riser.',
       ),
     );
-    panel.append(e);
+    panel.append(e, groupSec('rsr', r));
   }
 }

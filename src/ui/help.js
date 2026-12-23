@@ -4,7 +4,7 @@ import { stats } from '../scene/compute.js';
 import { S } from '../state/live.js';
 import { el, esc } from './dom.js';
 import { projWarnings } from './panels/report.js';
-import { shiftState } from './readouts.js';
+import { backText, shiftState } from './readouts.js';
 export let helpPop;
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initHelp() {
@@ -187,6 +187,7 @@ export function projVerdict(p) {
   if (!st) return '';
   if (!st.q.on) return '<span class="muted">Switched off.</span>';
   if (!st.tgt) return '<span class="bad">Not hitting a surface yet.</span> Use “Aim at target”.';
+  if (st.back) return `<span class="bad">No picture.</span> ${esc(backText(p, st.back))}`;
   const k = st.avg / S.target,
     b =
       k >= 1
@@ -211,7 +212,12 @@ export function projVerdict(p) {
 export function screenVerdict(x) {
   const st = stats.scr[x.id];
   if (!st) return '';
-  if (!st.cov) return '<span class="warn">No projection reaches it yet.</span>';
+  if (!st.cov) {
+    const p = S.projectors.find((q) => stats.proj[q.id] && stats.proj[q.id].back === x);
+    return p
+      ? `<span class="bad">No picture.</span> ${esc(backText(p, x))}`
+      : '<span class="warn">No projection reaches it yet.</span>';
+  }
   const k = st.avg / S.target,
     u = st.mn > 0 ? st.mx / st.mn : Infinity;
   const b =
