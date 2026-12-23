@@ -232,7 +232,7 @@ export function updateReadouts() {
       .map((p) => p.name);
     setRO(
       'sread',
-      `<dt>Area</dt><dd>${S.units === 'ft' ? (x.w * x.h * FT * FT).toFixed(1) + ' ft²' : (x.w * x.h).toFixed(1) + ' m²'}</dd><dt>Chord width</dt><dd>${fmtLen(chordOf(x))}</dd>${arcVOf(x) ? `<dt>Chord height</dt><dd>${fmtLen(chordHOf(x))}</dd>` : ''}<dt>Covered</dt><dd>${pct(st.cov)}</dd><dt>Average</dt><dd>${fmtL(st.avg, x.gain)}</dd><dt>Min – max</dt><dd>${fmtL(st.mn, x.gain)} – ${fmtL(st.mx, x.gain)}</dd><dt>Uniformity</dt><dd>${pct(u)}</dd><dt>Blend overlap</dt><dd>${pct(st.ov)}</dd><dt>Shadowed by people</dt><dd>${pct(st.shd)}</dd><dt>Contrast at ${S.ambient} lx</dt><dd>${isFinite(st.contrast) ? st.contrast.toFixed(0) + ':1' : '∞'}</dd><dt>Aimed here</dt><dd>${hitters.length ? esc(hitters.join(', ')) : '—'}</dd>`,
+      `<dt>Area</dt><dd>${S.units === 'ft' ? (x.w * x.h * FT * FT).toFixed(1) + ' ft²' : (x.w * x.h).toFixed(1) + ' m²'}</dd><dt>Chord width</dt><dd>${fmtLen(chordOf(x))}</dd>${arcVOf(x) ? `<dt>Chord height</dt><dd>${fmtLen(chordHOf(x))}</dd>` : ''}<dt>Covered</dt><dd>${pct(st.cov)}</dd><dt>Average</dt><dd>${fmtL(st.avg, x.gain)}</dd><dt>Min – max</dt><dd>${fmtL(st.mn, x.gain)} – ${fmtL(st.mx, x.gain)}</dd><dt>Uniformity</dt><dd>${pct(u)}</dd><dt>Blend overlap</dt><dd>${pct(st.ov)}</dd><dt>Shadowed by people${S.furniture ? ' and furniture' : ''}</dt><dd>${pct(st.shd)}</dd><dt>Contrast at ${S.ambient} lx</dt><dd>${isFinite(st.contrast) ? st.contrast.toFixed(0) + ':1' : '∞'}</dd><dt>Aimed here</dt><dd>${hitters.length ? esc(hitters.join(', ')) : '—'}</dd>`,
     );
     const ws = shadowGroups(st).map((g) => ({ lvl: 'bad', t: shadowText(g, x, st.sf.N) }));
     const ww = wallWarning(x, 'scr');

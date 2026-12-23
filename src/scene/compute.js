@@ -1,12 +1,13 @@
 // Runs the brightness calculation over the scene: builds the plain data core/light.js needs and stores the results.
 import { applyKeystone, ksSpecText } from '../core/keystone.js';
 import { illuminate, projectorAverage, screenStats } from '../core/light.js';
+import { furnitureCap } from '../core/furniture.js';
 import { buildCapsules } from '../core/occlusion.js';
 import { projectorOptics } from '../core/optics.js';
 import { D2R, clamp, pct } from '../core/units.js';
 import { buildBeams, buildOutlines, castRay, rayBegin, rayEnd } from './beams.js';
 import { CMAX, CUNI, contentAttrs, contentUniforms, paint } from './content.js';
-import { V, aspectVal, lensPos, personBase, projBasis } from './geometry.js';
+import { V, aspectVal, floorBase, lensPos, personBase, projBasis } from './geometry.js';
 import { BVH, bvhTrace } from './model.js';
 import { personH } from './objects.js';
 import { fmtLen, lensOf, lensRange, modelOf } from '../state/bound.js';
@@ -33,9 +34,10 @@ export function prep() {
   );
 }
 export let CAPS = [];
-/* every person (and their instrument) becomes capsules in world space (core/occlusion.js) */
+/* every person (and their instrument) becomes capsules in world space (core/occlusion.js); furniture follows them */
 export function buildCaps() {
   CAPS = buildCapsules(S.people, { PT, personH, personBase });
+  (S.furniture || []).forEach((f, i) => CAPS.push(furnitureCap(f, S.people.length + i, floorBase(f))));
 }
 /* ---------- keystone correction: digital, so it reshapes the picture on the chip instead of moving the lens ---------- */
 /* The picture is squeezed into a quad K on the chip so it lands as an upright rectangle on the flat surface under its centre. q.K holds
@@ -120,7 +122,7 @@ export function compute() {
     surfaces,
     PJ,
     { quads, caps: CAPS, bvhTrace: BVH && S.mode === 'model' ? bvhTrace : null },
-    { target: S.target, peopleCount: S.people.length, slotOf, contentView: cview },
+    { target: S.target, peopleCount: CAPS.length, slotOf, contentView: cview },
     cview ? contentAttrs : null,
   );
 

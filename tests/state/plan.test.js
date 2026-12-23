@@ -1,7 +1,7 @@
 // The plan's defaults: what an old or partial saved plan is filled in with when it loads, and what a new plan keeps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withDefaults, freshState, thDefaults, modelDefaults } from '../../src/state/plan.js';
+import { withDefaults, freshState, thDefaults, modelDefaults, newFurniture } from '../../src/state/plan.js';
 import { setS } from '../../src/state/live.js';
 
 test('a plan missing the theatre, model, look and risers gets the defaults', () => {
@@ -82,4 +82,13 @@ test('a plan saved before doors loads with none; saved doors are kept and broken
   const o = withDefaults({ room: { W: 9, L: 12, H: 4, openings: [d, null, { id: 'd2', w: 'wide' }] } });
   assert.equal(o.room.openings.length, 1);
   assert.equal(o.room.openings[0].wall, 'wB');
+});
+
+test('a plan saved before furniture loads with none; saved pieces are kept and broken ones dropped', () => {
+  setS(undefined);
+  assert.equal('furniture' in withDefaults({}), false);
+  assert.equal('furniture' in withDefaults({ furniture: [{ id: 'f9', kind: 'sofa' }] }), false);
+  const f = newFurniture('bench', { x: 2 });
+  assert.equal(f.name, 'Bench 1');
+  assert.deepEqual(withDefaults({ furniture: [f, null] }).furniture, [f]);
 });

@@ -112,7 +112,7 @@ export function drawMove(e) {
 /* every object, guide, crowd and measured point moves with the room, so the drawn room stays where it was drawn
    (a room's least corner is always at X = 0, Z = 0) */
 function shiftPlan(dx, dz) {
-  for (const a of [S.projectors, S.screens, S.people, S.risers, S.guides])
+  for (const a of [S.projectors, S.screens, S.people, S.furniture, S.risers, S.guides])
     for (const o of a || []) {
       o.x = +(o.x + dx).toFixed(4);
       o.z = +(o.z + dz).toFixed(4);

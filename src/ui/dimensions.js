@@ -4,7 +4,7 @@ import { personLabel } from '../scene/compute.js';
 import { onWall } from '../core/openings.js';
 import { castPlan } from '../core/outline.js';
 import { openingsNow } from '../scene/doors.js';
-import { V, arcOf, groundY, personBase, roomPts, screenLocal, screenWorld, thG } from '../scene/geometry.js';
+import { V, arcOf, groundY, personBase, roomPts, screenLocal, screenWorld, thG, floorBase } from '../scene/geometry.js';
 import { BVH, bvhRay } from '../scene/model.js';
 import { TC, labelsEl, scene } from '../scene/three.js';
 import { fmtLen, fromD, modelOf, toD } from '../state/bound.js';
@@ -42,7 +42,7 @@ export function initDimensions() {
   $('#dimBtn').addEventListener('click', () => setDist(S.dist === 'off' ? 'sel' : 'off'));
 }
 /* ---------- dimensions: floor-plan distances (square to screen faces, to walls) and height above the floor ---------- */
-/* reference points: projector = centre of the body, screen = centre of its bottom edge, riser = top centre, person = feet */
+/* reference points: projector = centre of the body, screen = centre of its bottom edge, riser and furniture = top centre, person = feet */
 export function projBody(p) {
   return modelOf(p).lm >= 20000 ? [0.75, 0.42, 1.0] : [0.5, 0.22, 0.55];
 }
@@ -61,7 +61,7 @@ export function refOf(kind, o) {
       ? screenWorld(o, 0.5, 0).p
       : kind === 'rsr'
         ? V(o.x, groundY(o.x, o.z) + o.h, o.z)
-        : V(o.x, personBase(o), o.z);
+        : V(o.x, kind === 'frn' ? floorBase(o) + o.h : personBase(o), o.z);
 }
 export function objById(id) {
   for (const [kind, a] of [
@@ -69,6 +69,7 @@ export function objById(id) {
     ['scr', S.screens],
     ['rsr', S.risers || []],
     ['ppl', S.people],
+    ['frn', S.furniture || []],
   ]) {
     const o = a.find((x) => x.id === id);
     if (o) return { kind, o };
@@ -83,6 +84,7 @@ export function dimPoints() {
   S.people.forEach((h, i) =>
     out.push({ id: h.id, t: personLabel(h, i), kind: 'ppl', obj: h, pos: refOf('ppl', h), ppl: true }),
   );
+  (S.furniture || []).forEach((f) => out.push({ id: f.id, t: f.name, kind: 'frn', obj: f, pos: refOf('frn', f) }));
   return out;
 }
 /* plan view of a screen (its mid-height line, tilt ignored): d = distance square to the face (+ in front), lat = offset from its centre line (+ right when facing it) */

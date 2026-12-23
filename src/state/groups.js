@@ -8,6 +8,7 @@ const LISTS = [
   ['scr', 'screens'],
   ['rsr', 'risers'],
   ['ppl', 'people'],
+  ['frn', 'furniture'],
 ];
 /* everything that can be grouped, as { kind, o }. People placed by a crowd area belong to that area instead */
 export function groupables() {

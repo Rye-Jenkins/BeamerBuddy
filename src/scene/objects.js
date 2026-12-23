@@ -1,6 +1,19 @@
-// 3D objects for projectors, people and risers.
+// 3D objects for projectors, people, furniture and risers.
 import { D2R, PI } from '../core/units.js';
-import { V, arcOf, arcVOf, groundY, lensPos, personBase, riserMatrix, screenMatrix, screenWorld } from './geometry.js';
+import {
+  V,
+  arcOf,
+  arcVOf,
+  floorBase,
+  groundY,
+  lensPos,
+  seatUnder,
+  personBase,
+  riserMatrix,
+  screenMatrix,
+  screenWorld,
+} from './geometry.js';
+import { FURN } from '../core/furniture.js';
 import { isDoorway, leafOf, onWall } from '../core/openings.js';
 import { openingsNow } from './doors.js';
 import { disposeGroup } from './surfaces.js';
@@ -58,6 +71,47 @@ function buildOpening({ o, p, wall }, sel) {
     ),
   );
 }
+/* a cylinder with softened edges, standing on y = 0 */
+function softCyl(sx, sy, sz) {
+  const R = sx / 2,
+    r = Math.min(0.06, R * 0.4, sy * 0.3),
+    pts = [new THREE.Vector2(0, 0)];
+  for (let i = 0; i <= 5; i++) {
+    const a = (i / 5) * (PI / 2);
+    pts.push(new THREE.Vector2(R - r + r * Math.sin(a), r - r * Math.cos(a)));
+  }
+  for (let i = 0; i <= 5; i++) {
+    const a = (i / 5) * (PI / 2);
+    pts.push(new THREE.Vector2(R - r + r * Math.cos(a), sy - r + r * Math.sin(a)));
+  }
+  pts.push(new THREE.Vector2(0, sy));
+  return new THREE.LatheGeometry(pts, 32).scale(1, 1, sz / sx);
+}
+/* a piece of furniture from the same shapes that block its light (core/furniture.js) */
+function buildFurniture(f, sel) {
+  const g = new THREE.Group(),
+    mat = new THREE.MeshLambertMaterial({ color: sel ? TC['--accent'] : TC['--prop'] });
+  for (const [shape, cx, cy, cz, sx, sy, sz] of FURN[f.kind].parts) {
+    const [w, h, d] = [sx * f.w, sy * f.h, sz * f.d];
+    const geo =
+      shape === 'cyl'
+        ? softCyl(w, h, d).translate(0, -h / 2, 0)
+        : shape === 'ball'
+          ? new THREE.SphereGeometry(0.5, 32, 20).scale(w, h, d)
+          : new THREE.BoxGeometry(w, h, d);
+    geo.translate(cx * f.w, cy * f.h, cz * f.d);
+    /* a bean bag lies flat on the floor */
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.userData.pick = { kind: 'frn', id: f.id };
+    pickables.push(m);
+    g.add(m);
+  }
+  g.position.set(f.x, floorBase(f), f.z);
+  g.rotation.y = (f.yaw || 0) * D2R;
+  G.objs.add(g);
+}
 /* ---------- objects (projectors, people) ---------- */
 export function buildObjects() {
   /* the selected object, and what it moves with */
@@ -67,6 +121,7 @@ export function buildObjects() {
   setPickables(pickables.filter((m) => m.userData.surfKey));
   buildGuides();
   for (const x of openingsNow()) if (x.p) buildOpening(x, marked(x.o));
+  for (const f of S.furniture || []) buildFurniture(f, marked(f));
   for (const p of S.projectors) {
     const g = new THREE.Group();
     const [bw, bh, bd] = projBody(p);
@@ -163,7 +218,7 @@ export function buildObjects() {
       nose.position.set(0, H - headR * 1.05, headR * 1.35);
       g.add(nose);
     }
-    if (t.seat === 'chair') {
+    if (t.seat === 'chair' && !seatUnder(h)) {
       const c = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), smat);
       c.position.set(0, 0.225, -0.12);
       g.add(c);

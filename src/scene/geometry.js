@@ -1,5 +1,6 @@
 // Venue geometry helpers: slopes, the theatre's dimensions, screen and riser frames, curved-screen maths. Uses three.js vectors.
 import { D2R, PI, clamp } from '../core/units.js';
+import { seatOf, standsOn } from '../core/furniture.js';
 import { bounds, shapeCorners } from '../core/outline.js';
 import { MODELGEO, modelGround } from './model.js';
 import { S } from '../state/live.js';
@@ -161,7 +162,19 @@ export function riserTopAt(x, z) {
   }
   return best;
 }
+/* the seat under someone sitting on a piece of furniture rather than on their own chair, or null */
+export function seatUnder(h) {
+  if (!S.furniture || (h.type !== 'chair' && h.type !== 'floor')) return null;
+  return S.furniture.find((f) => seatOf(f) != null && standsOn(f, h.x, h.z)) || null;
+}
+/* where someone's figure starts. On furniture it is raised or lowered so they sit at that seat's height: a chair
+   sitter's figure includes their legs, so it starts 0.45 m (its own chair) below the seat */
 export function personBase(h) {
+  const f = seatUnder(h);
+  return f ? floorBase(f) + seatOf(f) - (h.type === 'chair' ? 0.45 : 0) : floorBase(h);
+}
+/* the floor, stage deck, balcony or riser top something stands on */
+export function floorBase(h) {
   return Math.max(baseAt(h.x, h.z, h.lvl), onBalcony(h.x, h.z, h.lvl) ? -Infinity : riserTopAt(h.x, h.z));
 }
 /* riser faces: local box x∈[-w/2,w/2], y∈[0,h], z∈[-d/2,d/2]; outward normals */

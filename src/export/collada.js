@@ -28,13 +28,14 @@ export function initCollada() {
         proj: true,
         beams: true,
         ppl: true,
+        frn: true,
         bake: false,
       };
       b.append(
         el(
           'p',
           'note',
-          'Downloads a COLLADA (.dae) file of the layout. In SketchUp Pro / Studio on desktop: File → Import…, set the file type to COLLADA (*.dae), then pick the file. Each item comes in as a named group, sorted into Venue, Screens, Risers, Projectors, Beams and People.',
+          'Downloads a COLLADA (.dae) file of the layout. In SketchUp Pro / Studio on desktop: File → Import…, set the file type to COLLADA (*.dae), then pick the file. Each item comes in as a named group, sorted into Venue, Screens, Risers, Projectors, Beams, People and Furniture.',
         ),
       );
       if (isM)
@@ -76,6 +77,7 @@ export function initCollada() {
         ck('proj', 'Projectors'),
         ck('beams', 'Projector beams (translucent)'),
         ck('ppl', 'People & instruments'),
+        ck('frn', 'Furniture'),
       );
       if (isM) g.append(ck('model', 'Imported model geometry (leave off when importing back into the original file)'));
       b.append(g);
@@ -293,7 +295,7 @@ export function collectExport(opt) {
         });
     });
   }
-  if (opt.proj || opt.ppl) {
+  if (opt.proj || opt.ppl || opt.frn) {
     const keep = S.sel;
     S.sel = null;
     figOpt.off = true;
@@ -309,13 +311,16 @@ export function collectExport(opt) {
         if (!pk && o.userData.pick) pk = o.userData.pick;
       });
       if (!pk) return;
-      if ((pk.kind === 'proj' && !opt.proj) || (pk.kind === 'ppl' && !opt.ppl)) return;
+      if (!opt[pk.kind]) return;
       let name, cat;
       if (pk.kind === 'proj') {
         const p = S.projectors.find((x) => x.id === pk.id);
         if (!p) return;
         name = `${p.name} (${modelOf(p).name})`;
         cat = 'Projectors';
+      } else if (pk.kind === 'frn') {
+        name = (S.furniture.find((x) => x.id === pk.id) || {}).name;
+        cat = 'Furniture';
       } else {
         const i = S.people.findIndex((x) => x.id === pk.id);
         if (i < 0) return;
@@ -331,7 +336,7 @@ export function collectExport(opt) {
           pos: meshTris(o),
           mat: mat(
             'c-' + c.getHexString() + '-' + a,
-            (pk.kind === 'proj' ? 'Projector ' : 'Figure ') + '#' + c.getHexString(),
+            ({ proj: 'Projector ', frn: 'Furniture ' }[pk.kind] || 'Figure ') + '#' + c.getHexString(),
             c,
             a,
           ),

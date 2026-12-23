@@ -1,7 +1,7 @@
 // Tape-measure guides: dotted floor lines at a set distance, snapping, and the Venue → Guides panel.
 import { FT, clamp } from '../core/units.js';
 import { castRay } from '../scene/beams.js';
-import { V, groundY, lensPos, personBase, siteDims, thG } from '../scene/geometry.js';
+import { V, groundY, lensPos, personBase, siteDims, thG, floorBase } from '../scene/geometry.js';
 import { MODELGEO } from '../scene/model.js';
 import { personH } from '../scene/objects.js';
 import { disposeGroup } from '../scene/surfaces.js';
@@ -451,6 +451,10 @@ export function objSpan(kind, o) {
   }
   if (kind === 'rsr') {
     const b = groundY(o.x, o.z);
+    return [b, b + o.h];
+  }
+  if (kind === 'frn') {
+    const b = floorBase(o);
     return [b, b + o.h];
   }
   const b = personBase(o);

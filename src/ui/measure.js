@@ -1,7 +1,7 @@
 // The Measure tool: distance between any two points.
 import { castRay } from '../scene/beams.js';
 import { personLabel } from '../scene/compute.js';
-import { V, lensPos, personBase, riserMatrix, screenWorld } from '../scene/geometry.js';
+import { V, lensPos, personBase, riserMatrix, screenWorld, floorBase } from '../scene/geometry.js';
 import { personH } from '../scene/objects.js';
 import { TC, labelsEl, renderer } from '../scene/three.js';
 import { fmtLen } from '../state/bound.js';
@@ -78,6 +78,10 @@ export function endPos(e) {
     const h = f(S.people);
     return h ? V(h.x, personBase(h) + (e.pt === 'eyes' ? personH(h) - 0.11 : 0), h.z) : null;
   }
+  if (e.k === 'frn') {
+    const q = f(S.furniture);
+    return q ? V(q.x, floorBase(q) + (e.pt === 'top' ? q.h : 0), q.z) : null;
+  }
   return V(e.x, e.y, e.z);
 }
 export function endName(e) {
@@ -99,6 +103,10 @@ export function endName(e) {
     const i = S.people.findIndex((o) => o.id === e.id);
     return i < 0 ? '' : `${personLabel(S.people[i], i)} ${e.pt === 'eyes' ? 'eyes' : 'feet'}`;
   }
+  if (e.k === 'frn') {
+    const q = f(S.furniture);
+    return q ? `${q.name} ${e.pt === 'top' ? 'top' : 'centre on the floor'}` : '';
+  }
   return e.t || 'point';
 }
 export function measAnchors() {
@@ -110,6 +118,9 @@ export function measAnchors() {
   (S.risers || []).forEach((r) => RSR_PTS.forEach((q, c) => out.push({ k: 'rsr', id: r.id, c })));
   S.people.forEach((h) => {
     out.push({ k: 'ppl', id: h.id, pt: 'feet' }, { k: 'ppl', id: h.id, pt: 'eyes' });
+  });
+  (S.furniture || []).forEach((f) => {
+    out.push({ k: 'frn', id: f.id, pt: 'floor' }, { k: 'frn', id: f.id, pt: 'top' });
   });
   return out;
 }
@@ -221,7 +232,7 @@ export function measLabels(items) {
   });
 }
 export const MEAS_HINT =
-  'Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, risers · Esc to stop';
+  'Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, furniture, risers · Esc to stop';
 export function setMeasTool(on) {
   measTool = on;
   if (on && crowdTool) setCrowdTool(null);

@@ -558,7 +558,7 @@ export async function loadModelData(name, ext, data, fresh) {
         moved++;
       }
     };
-    [...S.projectors, ...S.screens, ...S.people, ...(S.risers || [])].forEach(fit);
+    [...S.projectors, ...S.screens, ...S.people, ...(S.risers || []), ...(S.furniture || [])].forEach(fit);
     if (moved) setTimeout(() => toast(`Moved ${moved} item${moved > 1 ? 's' : ''} inside the model's footprint.`), 900);
   }
   if (fresh && MODELGEO) {

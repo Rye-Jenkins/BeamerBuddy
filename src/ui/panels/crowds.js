@@ -2,7 +2,16 @@
 import { D2R, FT, clamp, pct } from '../../core/units.js';
 import { castRay } from '../../scene/beams.js';
 import { personLabel } from '../../scene/compute.js';
-import { V, groundY, onBalcony, personBase, screenWorld, siteDims } from '../../scene/geometry.js';
+import {
+  V,
+  groundY,
+  onBalcony,
+  personBase,
+  screenWorld,
+  siteDims,
+  floorBase,
+  seatUnder,
+} from '../../scene/geometry.js';
 import { personH } from '../../scene/objects.js';
 import { TC, controls, labelsEl, renderer } from '../../scene/three.js';
 import { fmtLen } from '../../state/bound.js';
@@ -17,6 +26,7 @@ import { typing } from '../loop.js';
 import { measTool, setMeasTool } from '../measure.js';
 import { drawTool, setDrawTool } from '../roomdraw.js';
 import { btn, changed, fld, num, panel, render, sec, sel, select, setTab } from '../panel.js';
+import { renderFurniture } from './furniture.js';
 import { addBand, newRiser, stageAnchor, stagePt, typeOptions } from './people.js';
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initCrowds() {
@@ -326,6 +336,10 @@ export function shadowGroups(st) {
     g.n += n;
     g.k++;
   });
+  (S.furniture || []).forEach((f, i) => {
+    const n = st.shadowBy[S.people.length + i];
+    if (n) out.push({ t: f.name, n, k: 0 });
+  });
   return out.concat(Object.values(by));
 }
 export function shadowText(g, x, N) {
@@ -522,7 +536,8 @@ export function renderPpl() {
     it.setAttribute('aria-current', S.sel && S.sel.id === h.id ? 'true' : 'false');
     const d = el('span', 'dot');
     d.style.background = PT[h.type] && PT[h.type].g === 'Musicians' ? 'var(--prop)' : 'var(--person)';
-    const up = personBase(h) - groundY(h.x, h.z);
+    const up = personBase(h) - groundY(h.x, h.z),
+      on = seatUnder(h);
     const mid = el('div');
     mid.style.minWidth = '0';
     mid.append(
@@ -530,7 +545,7 @@ export function renderPpl() {
       el(
         'div',
         'sub',
-        `X ${fmtLen(h.x, 1)} · Z ${fmtLen(h.z, 1)} · ${fmtLen(personH(h), 2)} tall${up > 0.01 ? ` · on riser +${fmtLen(up, 2)}` : ''}`,
+        `X ${fmtLen(h.x, 1)} · Z ${fmtLen(h.z, 1)} · ${fmtLen(personH(h), 2)} tall${on ? ` · on ${esc(on.name)}` : up > 0.01 ? ` · on riser +${fmtLen(up, 2)}` : ''}`,
       ),
     );
     const ro = el('div', 'ro');
@@ -622,6 +637,7 @@ export function renderPpl() {
     panel.append(e);
     if (!crowdOf(h)) panel.append(groupSec('ppl', h));
   }
+  renderFurniture();
   const rs = sec('Stage risers', [
     btn('+ Add riser', () => {
       const A = stageAnchor();
@@ -746,7 +762,7 @@ export function renderPpl() {
     );
     e.append(g3);
     const on = S.people.filter(
-      (h) => personBase(h) - groundY(h.x, h.z) > 0.01 && Math.abs(personBase(h) - (groundY(r.x, r.z) + r.h)) < 0.005,
+      (h) => floorBase(h) - groundY(h.x, h.z) > 0.01 && Math.abs(floorBase(h) - (groundY(r.x, r.z) + r.h)) < 0.005,
     );
     e.append(
       el(

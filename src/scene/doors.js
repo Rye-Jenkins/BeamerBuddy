@@ -1,5 +1,6 @@
 // The live room's doors and openings (S.room.openings, absent until the first is made; indoor rooms only): where they
 // sit, and what the plan's own objects do to them. The maths is core/openings.js.
+import { footprint } from '../core/furniture.js';
 import { D2R } from '../core/units.js';
 import {
   clearWidth,
@@ -14,7 +15,18 @@ import {
 import { S } from '../state/live.js';
 import { fmtLen } from '../state/bound.js';
 import { PT } from '../state/plan.js';
-import { arcOf, groundY, personBase, riserMatrix, roomPts, screenMatrix, screenWorld, segsOf, V } from './geometry.js';
+import {
+  arcOf,
+  groundY,
+  personBase,
+  riserMatrix,
+  roomPts,
+  screenMatrix,
+  screenWorld,
+  segsOf,
+  V,
+  floorBase,
+} from './geometry.js';
 import { personLabel } from './compute.js';
 import { personH } from './objects.js';
 
@@ -91,6 +103,10 @@ function things() {
     ]);
     out.push({ name: personLabel(h, i), y0, y1: y0 + personH(h), shapes: [ring] });
   });
+  for (const f of S.furniture || []) {
+    const y0 = floorBase(f);
+    out.push({ name: f.name, y0, y1: y0 + f.h, shapes: [footprint(f)] });
+  }
   return out;
 }
 const list = (a) => new Intl.ListFormat('en').format(a.length > 4 ? [...a.slice(0, 3), `${a.length - 3} more`] : a);

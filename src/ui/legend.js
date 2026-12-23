@@ -103,6 +103,6 @@ export function drawLegend() {
   }
   const sh = el('div', 'note');
   sh.style.marginTop = '4px';
-  sh.textContent = 'Darkened patches = people shadows';
+  sh.textContent = `Darkened patches = ${S.furniture ? 'shadows of people and furniture' : 'people shadows'}`;
   lg.append(sh);
 }

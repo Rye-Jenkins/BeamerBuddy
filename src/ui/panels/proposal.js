@@ -2,6 +2,7 @@
 import { kitName } from '../../core/stats.js';
 import { NITS_PER_FL, pct } from '../../core/units.js';
 import { stats } from '../../scene/compute.js';
+import { furnitureLines } from './furniture.js';
 import { openingText, openingsNow } from '../../scene/doors.js';
 import { IMGS, fitCanvas } from '../../scene/content.js';
 import { RAMP, scaleRange, tFor } from '../../scene/look.js';
@@ -119,7 +120,7 @@ export function sheetHTML() {
 <figure class="sh-hero"><img src="${hero}" alt="3D view of the plan"><figcaption>${VIEW_CAP[v1] || ''}</figcaption></figure>
 <div class="sh-two"><figure><img src="${img2}" alt=""><figcaption>${VIEW_CAP[v2]}</figcaption></figure><figure><img src="${img3}" alt=""><figcaption>Plan view from above, brightness</figcaption></figure></div>
 ${lumBar()}
-<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join('')}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ''}</section>
+<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join('')}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ''}${S.furniture ? `<p>Furniture: ${esc(furnitureLines().join('; '))}.</p>` : ''}</section>
 ${S.projectors.length ? `<section><h2>Artwork</h2><div class="sh-art">${art}</div></section>` : ''}
 <section><h2>Equipment</h2><div class="sh-tbl"><table><thead><tr><th>Qty</th><th>Item</th><th>Detail</th><th>Cost</th></tr></thead><tbody>${eq || '<tr><td colspan="4">No equipment in this plan.</td></tr>'}</tbody></table></div></section>
 ${S.screens.length ? `<section><h2>How it performs</h2><div class="sh-tbl"><table><thead><tr><th>Screen</th><th>Average</th><th>Against target</th><th>Covered</th><th>Uniformity</th><th>Contrast</th></tr></thead><tbody>${perf}</tbody></table></div>${sum.pix ? `<p class="sh-small">Largest projected pixel about ${fmtPix(sum.pix)} across (measured on the lens axis).</p>` : ''}</section>` : ''}

@@ -1,5 +1,5 @@
 // What blocks light between a lens and a surface: people and their instruments as capsules, screens and risers as
-// quads. Pure geometry on plain numbers; the shadows it finds feed brightness figures that are planning estimates.
+// quads, furniture as boxes, cylinders and ellipsoids. Pure geometry on plain numbers; the shadows it finds feed brightness figures that are planning estimates.
 import { clamp, D2R } from './units.js';
 
 /* every person (and their instrument) becomes a list of capsules in world space; result[i] = {i, parts, box} */
@@ -104,8 +104,56 @@ export function segBox(Lx, Ly, Lz, dx, dy, dz, b) {
   }
   return true;
 }
+/* one of a piece of furniture's shapes (core/furniture.js furnitureCap), met strictly between the lens and the point */
+export function segSolid(Lx, Ly, Lz, dx, dy, dz, q) {
+  const { c, s, at, size } = q,
+    rx = Lx - q.x,
+    rz = Lz - q.z;
+  /* the ray in the shape's own axes, where it is 2 units across */
+  const o = [
+      (rx * c - rz * s - at[0]) / (size[0] / 2),
+      (Ly - q.y - at[1]) / (size[1] / 2),
+      (rx * s + rz * c - at[2]) / (size[2] / 2),
+    ],
+    d = [(dx * c - dz * s) / (size[0] / 2), dy / (size[1] / 2), (dx * s + dz * c) / (size[2] / 2)];
+  let t0 = 1e-4,
+    t1 = 0.999;
+  const flat = q.shape === 'box' ? [0, 1, 2] : q.shape === 'cyl' ? [1] : [],
+    round = q.shape === 'cyl' ? [0, 2] : q.shape === 'ball' ? [0, 1, 2] : null;
+  for (const k of flat) {
+    if (Math.abs(d[k]) < 1e-12) {
+      if (Math.abs(o[k]) > 1) return false;
+      continue;
+    }
+    const a = (-1 - o[k]) / d[k],
+      b = (1 - o[k]) / d[k];
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  if (round) {
+    let A = 0,
+      B = 0,
+      C = -1;
+    for (const k of round) {
+      A += d[k] * d[k];
+      B += o[k] * d[k];
+      C += o[k] * o[k];
+    }
+    if (A < 1e-12) {
+      if (C > 0) return false;
+    } else {
+      const D = B * B - A * C;
+      if (D <= 0) return false;
+      const r = Math.sqrt(D);
+      t0 = Math.max(t0, (-B - r) / A);
+      t1 = Math.min(t1, (-B + r) / A);
+    }
+  }
+  return t0 < t1;
+}
 export function segCap(Lx, Ly, Lz, dx, dy, dz, c) {
   if (!segBox(Lx, Ly, Lz, dx, dy, dz, c.box)) return false;
   for (const p of c.parts) if (segSeg(Lx, Ly, Lz, dx, dy, dz, p)) return true;
+  if (c.solids) for (const q of c.solids) if (segSolid(Lx, Ly, Lz, dx, dy, dz, q)) return true;
   return false;
 }

@@ -15,7 +15,9 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 - Indoor gallery, theatre (proscenium, stage, apron, raked house, balcony), outdoor sloped site, or an imported SketchUp export (.dae / .obj / .stl / .glb)
 - Doors and openings in the walls of an indoor gallery, rectangular or drawn to any shape: real holes you can see, walk
   and project through. Doors open or close, and a closed one blocks light. Each shows its clear width, and you are told
-  when a person, riser or screen stands in the doorway or the door's swing (a planning aid, not a code check)
+  when a person, furniture, riser or screen stands in the doorway or the door's swing (a planning aid, not a code check)
+- Gallery furniture: benches with or without a back, bean bags, ottomans, stools, lounge chairs and plinths. Place, turn,
+  resize, name and group them; each blocks projector light at its real height, and you can seat people on them
 - Venue display: draw the room or imported model in a different colour, shaded by face direction, with a grid or
   checker pattern, see-through, or as lines only, so beams, screens and equipment stand out (display only; light
   readings don't change). Presets: Plain, Clay, Blueprint, See-through, Lines only
@@ -34,9 +36,9 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
   centre). Click a number and type a distance (12, 12' 6", 3.8 m) to move the object exactly there. Projector
   measurements are taken from the center of the projector body
 - Measure tool: click any two points to get the distance, with the floor and height parts. Ends snap to lenses,
-  screen corners and edges, people and risers, and measurements follow those objects when they move
+  screen corners and edges, people, furniture and risers, and measurements follow those objects when they move
 - Top view is a true plan (no perspective), like a drafted floor plan
-- Export to SketchUp as COLLADA (.dae): venue, screens, risers, projectors, beams and people as named groups,
+- Export to SketchUp as COLLADA (.dae): venue, screens, risers, projectors, beams, people and furniture as named groups,
   optionally with the brightness map painted on as textures. With an imported model, the export uses that
   model's own coordinates so it drops back into the original .skp in place
 - Walk: see the show at eye level as someone in the audience (standing, seated, wheelchair or child height). Drag to

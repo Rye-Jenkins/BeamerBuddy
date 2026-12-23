@@ -3,7 +3,7 @@ import { D2R, clamp } from '../core/units.js';
 import { PJ } from '../scene/compute.js';
 import { onWall } from '../core/openings.js';
 import { openingsNow } from '../scene/doors.js';
-import { V, baseAt, groundY, personBase, siteDims, slope } from '../scene/geometry.js';
+import { V, baseAt, groundY, personBase, siteDims, slope, floorBase } from '../scene/geometry.js';
 import { MODELGEO } from '../scene/model.js';
 import { sweep } from '../core/collide.js';
 import { PROJ_CLR, SCR_CLR, dragPoints, startsInside, venueHit } from '../scene/collide.js';
@@ -60,11 +60,25 @@ export function initCamera() {
       return;
     }
     const arr =
-      pk.kind === 'proj' ? S.projectors : pk.kind === 'scr' ? S.screens : pk.kind === 'rsr' ? S.risers : S.people;
+      pk.kind === 'proj'
+        ? S.projectors
+        : pk.kind === 'scr'
+          ? S.screens
+          : pk.kind === 'rsr'
+            ? S.risers
+            : pk.kind === 'frn'
+              ? S.furniture
+              : S.people;
     const obj = arr.find((o) => o.id === pk.id);
     if (!obj) return;
     const by =
-      pk.kind === 'proj' ? baseAt(obj.x, obj.z, obj.lvl) : pk.kind === 'ppl' ? personBase(obj) : groundY(obj.x, obj.z);
+      pk.kind === 'proj'
+        ? baseAt(obj.x, obj.z, obj.lvl)
+        : pk.kind === 'ppl'
+          ? personBase(obj)
+          : pk.kind === 'frn'
+            ? floorBase(obj)
+            : groundY(obj.x, obj.z);
     if (e.shiftKey && S.sel && S.sel.id !== obj.id) {
       toggleGrouped(pk);
       return;

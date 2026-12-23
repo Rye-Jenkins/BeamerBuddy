@@ -2,6 +2,7 @@
 // Reads the live plan S only where the original did (numbering new items, keeping options in a fresh plan).
 import { FT } from '../core/units.js';
 import { MODEL } from '../core/catalog/projectors.js';
+import { FURN } from '../core/furniture.js';
 import { restShift } from '../core/catalog/shift.js';
 import { S } from './live.js';
 import { defaultLens, lensesFor } from './bound.js';
@@ -166,6 +167,12 @@ export function newScreen(over = {}) {
 export function newPerson(over = {}) {
   return Object.assign({ id: uid('h'), type: 'standing', x: 5, z: 6, hh: null, yaw: 0, lvl: 'floor' }, over);
 }
+/* a piece of gallery furniture (S.furniture, absent until the first is made; see core/furniture.js) */
+export function newFurniture(kind, over = {}) {
+  const { label, w, d, h } = FURN[kind],
+    n = ((S && S.furniture) || []).filter((f) => f.kind === kind).length + 1;
+  return Object.assign({ id: uid('f'), kind, name: `${label} ${n}`, x: 5, z: 6, yaw: 0, w, d, h }, over);
+}
 /* a door or an opening in an indoor room's wall (S.room.openings; see core/openings.js). It isn't on a wall yet */
 export function newOpening(kind, over = {}) {
   const ft = S && S.units === 'ft',
@@ -305,11 +312,18 @@ export function withDefaults(o) {
   o.model = Object.assign(modelDefaults(), o.model || {});
   o.look = Object.assign(lookDefaults(), o.look || {});
   if (!Array.isArray(o.risers)) o.risers = [];
-  /* doors are left out of a plan until the first is made, so older plans stay exactly as saved */
+  /* doors and furniture are left out of a plan until the first is made, so older plans stay exactly as saved */
   if (o.room && o.room.openings) {
     const ok = [].concat(o.room.openings).filter((x) => x && x.id && [x.at, x.w, x.h, x.sill].every(Number.isFinite));
     if (ok.length) o.room.openings = ok;
     else delete o.room.openings;
+  }
+  if (o.furniture) {
+    const ok = []
+      .concat(o.furniture)
+      .filter((f) => f && f.id && FURN[f.kind] && [f.x, f.z, f.w, f.d, f.h].every(Number.isFinite));
+    if (ok.length) o.furniture = ok;
+    else delete o.furniture;
   }
   if (!Array.isArray(o.guides)) o.guides = [];
   o.guides.forEach((g) => {

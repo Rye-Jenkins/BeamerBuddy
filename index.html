@@ -1862,7 +1862,7 @@ textarea.notes {
           </div>
           <div class="vgrp">
             <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
-            <button class="btn sm" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
+            <button class="btn sm" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, furniture, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
             <button class="btn sm" id="guideBtn" aria-pressed="false" title="Tape-measure guides: click a wall, screen or the floor and drag out a dotted floor line at a distance from the wall. Type a number while dragging for an exact distance, V for a vertical line, Esc to cancel.">Guide</button>
             <details class="vmenu" id="viewMenu">
               <summary class="btn sm">View options</summary>
@@ -2980,9 +2980,49 @@ textarea.notes {
     }
     return true;
   }
+  function segSolid(Lx, Ly, Lz, dx, dy, dz, q) {
+    const { c, s, at, size } = q, rx = Lx - q.x, rz = Lz - q.z;
+    const o = [
+      (rx * c - rz * s - at[0]) / (size[0] / 2),
+      (Ly - q.y - at[1]) / (size[1] / 2),
+      (rx * s + rz * c - at[2]) / (size[2] / 2)
+    ], d = [(dx * c - dz * s) / (size[0] / 2), dy / (size[1] / 2), (dx * s + dz * c) / (size[2] / 2)];
+    let t0 = 1e-4, t1 = 0.999;
+    const flat2 = q.shape === "box" ? [0, 1, 2] : q.shape === "cyl" ? [1] : [], round = q.shape === "cyl" ? [0, 2] : q.shape === "ball" ? [0, 1, 2] : null;
+    for (const k of flat2) {
+      if (Math.abs(d[k]) < 1e-12) {
+        if (Math.abs(o[k]) > 1) return false;
+        continue;
+      }
+      const a = (-1 - o[k]) / d[k], b = (1 - o[k]) / d[k];
+      t0 = Math.max(t0, Math.min(a, b));
+      t1 = Math.min(t1, Math.max(a, b));
+    }
+    if (round) {
+      let A = 0, B = 0, C = -1;
+      for (const k of round) {
+        A += d[k] * d[k];
+        B += o[k] * d[k];
+        C += o[k] * o[k];
+      }
+      if (A < 1e-12) {
+        if (C > 0) return false;
+      } else {
+        const D = B * B - A * C;
+        if (D <= 0) return false;
+        const r = Math.sqrt(D);
+        t0 = Math.max(t0, (-B - r) / A);
+        t1 = Math.min(t1, (-B + r) / A);
+      }
+    }
+    return t0 < t1;
+  }
   function segCap(Lx, Ly, Lz, dx, dy, dz, c) {
     if (!segBox(Lx, Ly, Lz, dx, dy, dz, c.box)) return false;
     for (const p of c.parts) if (segSeg(Lx, Ly, Lz, dx, dy, dz, p)) return true;
+    if (c.solids) {
+      for (const q of c.solids) if (segSolid(Lx, Ly, Lz, dx, dy, dz, q)) return true;
+    }
     return false;
   }
 
@@ -3110,6 +3150,121 @@ textarea.notes {
   }
   function projectorAverage(a, tgt) {
     return a && a.n ? a.sum / a.n * (tgt.gain / PI) : 0;
+  }
+
+  // src/core/furniture.js
+  var FURN = {
+    bench: {
+      label: "Bench",
+      w: 1.5,
+      d: 0.45,
+      h: 0.45,
+      seat: 1,
+      parts: [
+        ["box", 0, 0.92, 0, 1, 0.16, 1],
+        ["box", -0.42, 0.42, 0, 0.05, 0.84, 0.85],
+        ["box", 0.42, 0.42, 0, 0.05, 0.84, 0.85]
+      ]
+    },
+    backed: {
+      label: "Bench with back",
+      w: 1.5,
+      d: 0.6,
+      h: 0.85,
+      seat: 0.53,
+      parts: [
+        ["box", 0, 0.49, 0, 1, 0.08, 1],
+        ["box", 0, 0.765, -0.45, 1, 0.47, 0.1],
+        ["box", -0.42, 0.225, 0, 0.05, 0.45, 0.85],
+        ["box", 0.42, 0.225, 0, 0.05, 0.45, 0.85]
+      ]
+    },
+    bean: {
+      label: "Bean bag",
+      w: 0.9,
+      d: 0.9,
+      h: 0.7,
+      seat: 0.45,
+      parts: [
+        ["ball", 0, 0.26, 0, 1, 0.8, 1],
+        ["ball", 0, 0.62, -0.2, 0.72, 0.76, 0.55]
+      ]
+    },
+    pouf: { label: "Ottoman / pouf", w: 0.6, d: 0.6, h: 0.4, seat: 1, parts: [["cyl", 0, 0.5, 0, 1, 1, 1]] },
+    stool: {
+      label: "Stool",
+      w: 0.35,
+      d: 0.35,
+      h: 0.45,
+      seat: 1,
+      parts: [
+        ["cyl", 0, 0.94, 0, 1, 0.12, 1],
+        ["cyl", -0.27, 0.44, -0.27, 0.1, 0.88, 0.1],
+        ["cyl", 0.27, 0.44, -0.27, 0.1, 0.88, 0.1],
+        ["cyl", -0.27, 0.44, 0.27, 0.1, 0.88, 0.1],
+        ["cyl", 0.27, 0.44, 0.27, 0.1, 0.88, 0.1]
+      ]
+    },
+    lounge: {
+      label: "Lounge chair",
+      w: 0.75,
+      d: 0.8,
+      h: 0.75,
+      seat: 0.53,
+      parts: [
+        ["box", 0, 0.33, 0.05, 0.76, 0.4, 0.9],
+        ["box", 0, 0.565, -0.4, 0.76, 0.87, 0.2],
+        ["box", -0.44, 0.41, 0, 0.12, 0.56, 1],
+        ["box", 0.44, 0.41, 0, 0.12, 0.56, 1],
+        ["box", -0.44, 0.065, -0.42, 0.07, 0.13, 0.07],
+        ["box", 0.44, 0.065, -0.42, 0.07, 0.13, 0.07],
+        ["box", -0.44, 0.065, 0.42, 0.07, 0.13, 0.07],
+        ["box", 0.44, 0.065, 0.42, 0.07, 0.13, 0.07]
+      ]
+    },
+    plinth: { label: "Plinth", w: 0.4, d: 0.4, h: 1, parts: [["box", 0, 0.5, 0, 1, 1, 1]] }
+  };
+  var kindOf = (f) => FURN[f.kind] || FURN.bench;
+  var seatOf = (f) => kindOf(f).seat ? kindOf(f).seat * f.h : null;
+  function toLocal(f, x, z) {
+    const c = Math.cos((f.yaw || 0) * D2R), s = Math.sin((f.yaw || 0) * D2R), dx = x - f.x, dz = z - f.z;
+    return [dx * c - dz * s, dx * s + dz * c];
+  }
+  function toPlan(f, lx, lz) {
+    const c = Math.cos((f.yaw || 0) * D2R), s = Math.sin((f.yaw || 0) * D2R);
+    return [f.x + lx * c + lz * s, f.z - lx * s + lz * c];
+  }
+  function standsOn(f, x, z) {
+    const [lx, lz] = toLocal(f, x, z);
+    return Math.abs(lx) <= f.w / 2 && Math.abs(lz) <= f.d / 2;
+  }
+  var footprint = (f) => [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1]
+  ].map(([a, b]) => toPlan(f, a * f.w / 2, b * f.d / 2));
+  function seatSpots(f) {
+    const n = Math.max(1, Math.floor(f.w / 0.55 + 1e-6));
+    return Array.from({ length: n }, (_, i) => ((i + 0.5) / n - 0.5) * f.w).sort((a, b) => Math.abs(a) - Math.abs(b));
+  }
+  function furnitureCap(f, i, base) {
+    const c = Math.cos((f.yaw || 0) * D2R), s = Math.sin((f.yaw || 0) * D2R), r = Math.hypot(f.w, f.d) / 2;
+    return {
+      i,
+      parts: [],
+      box: [f.x - r, base, f.z - r, f.x + r, base + f.h, f.z + r],
+      solids: kindOf(f).parts.map(([shape, cx, cy, cz, sx, sy, sz]) => ({
+        shape,
+        c,
+        s,
+        x: f.x,
+        y: base,
+        z: f.z,
+        at: [cx * f.w, cy * f.h, cz * f.d],
+        size: [sx * f.w, sy * f.h, sz * f.d]
+      }))
+    };
   }
 
   // src/core/optics.js
@@ -3284,8 +3439,8 @@ textarea.notes {
         const dir = Math.round(head(0) * 10) / 10 + 0;
         return dir ? { len, dir } : { len };
       }
-      const turn = ((head(i) - head(i - 1)) % 360 + 540) % 360 - 180;
-      return { len, ang: Math.round((180 - turn) * 10) / 10 + 0 };
+      const turn2 = ((head(i) - head(i - 1)) % 360 + 540) % 360 - 180;
+      return { len, ang: Math.round((180 - turn2) * 10) / 10 + 0 };
     });
   }
 
@@ -9831,6 +9986,10 @@ textarea.notes {
   function newPerson(over = {}) {
     return Object.assign({ id: uid("h"), type: "standing", x: 5, z: 6, hh: null, yaw: 0, lvl: "floor" }, over);
   }
+  function newFurniture(kind, over = {}) {
+    const { label, w, d, h } = FURN[kind], n = (S && S.furniture || []).filter((f) => f.kind === kind).length + 1;
+    return Object.assign({ id: uid("f"), kind, name: `${label} ${n}`, x: 5, z: 6, yaw: 0, w, d, h }, over);
+  }
   function newOpening(kind, over = {}) {
     const ft = S && S.units === "ft", door = kind === "door", n = (S && S.room.openings || []).filter((o) => o.kind === kind).length + 1;
     return Object.assign(
@@ -9962,6 +10121,11 @@ textarea.notes {
       const ok = [].concat(o.room.openings).filter((x) => x && x.id && [x.at, x.w, x.h, x.sill].every(Number.isFinite));
       if (ok.length) o.room.openings = ok;
       else delete o.room.openings;
+    }
+    if (o.furniture) {
+      const ok = [].concat(o.furniture).filter((f) => f && f.id && FURN[f.kind] && [f.x, f.z, f.w, f.d, f.h].every(Number.isFinite));
+      if (ok.length) o.furniture = ok;
+      else delete o.furniture;
     }
     if (!Array.isArray(o.guides)) o.guides = [];
     o.guides.forEach((g) => {
@@ -11110,7 +11274,8 @@ textarea.notes {
     ["proj", "projectors"],
     ["scr", "screens"],
     ["rsr", "risers"],
-    ["ppl", "people"]
+    ["ppl", "people"],
+    ["frn", "furniture"]
   ];
   function groupables() {
     return LISTS.flatMap(
@@ -11298,12 +11463,12 @@ textarea.notes {
   function grabGroup(o) {
     const g = groupOf(o.id);
     if (!g || !g.together) return null;
-    const all = membersOf(g), me2 = all.find((m) => m.o === o);
+    const all2 = membersOf(g), me2 = all2.find((m) => m.o === o);
     if (!me2) return null;
     const at = (m) => ({ ...m, x: m.o.x, z: m.o.z, yk: YK[m.kind], y: YK[m.kind] ? m.o[YK[m.kind]] : 0 });
-    const a = at(me2), others = all.filter((m) => m !== me2).map((m) => ({ ...at(m), walls: YK[m.kind] && !m.o.pastWalls && !startsInside(m.o, m.kind) }));
+    const a = at(me2), others = all2.filter((m) => m !== me2).map((m) => ({ ...at(m), walls: YK[m.kind] && !m.o.pastWalls && !startsInside(m.o, m.kind) }));
     return {
-      surf: all.some((m) => m.kind === "scr" || m.kind === "rsr"),
+      surf: all2.some((m) => m.kind === "scr" || m.kind === "rsr"),
       limit(x, z) {
         let dx = x - o.x, dz = z - o.z;
         const { W, L } = siteDims(), pad = sitePad();
@@ -11350,7 +11515,7 @@ textarea.notes {
       toast("Doors and openings belong to their wall, so they can’t be grouped.");
       return;
     }
-    const all = groupables(), a = all.find((m) => m.o.id === S.sel.id), b = all.find((m) => m.o.id === pk.id);
+    const all2 = groupables(), a = all2.find((m) => m.o.id === S.sel.id), b = all2.find((m) => m.o.id === pk.id);
     if (!a || !b) {
       toast("People in a crowd area move with that area, so they can’t be grouped.");
       return;
@@ -11414,15 +11579,15 @@ textarea.notes {
     if (row.children.length) s.append(row);
     const rest = groupables().filter((m) => m.o !== o && !mates.some((x) => x.o === m.o));
     if (rest.length) {
-      const add3 = el("select");
-      add3.id = `f-${o.id}-group`;
-      add3.append(new Option("Choose an object…", ""), ...rest.map((m) => new Option(nameOf(m), m.o.id)));
-      add3.addEventListener("change", () => {
-        if (!add3.value) return;
-        joinGroup(o.id, add3.value);
+      const add4 = el("select");
+      add4.id = `f-${o.id}-group`;
+      add4.append(new Option("Choose an object…", ""), ...rest.map((m) => new Option(nameOf(m), m.o.id)));
+      add4.addEventListener("change", () => {
+        if (!add4.value) return;
+        joinGroup(o.id, add4.value);
         regroup();
       });
-      s.append(fld("Add to group", add3));
+      s.append(fld("Add to group", add4));
     }
     s.append(
       el(
@@ -11486,768 +11651,6 @@ textarea.notes {
     if (!A || den < A * Math.sin(D2R3) ** 2) return null;
     if ((B * E - D) / den < 0) return null;
     return (A * E - B * D) / den;
-  }
-
-  // src/ui/panels/people.js
-  function newRiser(over = {}) {
-    return Object.assign(
-      {
-        id: uid("r"),
-        name: "Riser " + ((S && S.risers ? S.risers.length : 0) + 1),
-        w: 2.44,
-        d: 1.22,
-        h: 0.4,
-        x: siteDims().W / 2,
-        z: 2.5,
-        yaw: 0,
-        gain: 0.08
-      },
-      over
-    );
-  }
-  function typeOptions() {
-    const g = {};
-    Object.entries(PT).forEach(([k, v]) => {
-      (g[v.g] = g[v.g] || []).push([k, v.label]);
-    });
-    return Object.entries(g).map(([group, items]) => ({ group, items }));
-  }
-  function stageAnchor() {
-    const sc = S.screens[0];
-    const { W, L } = siteDims();
-    if (sc) {
-      const yw = sc.yaw * D2R;
-      return { x: sc.x, z: sc.z, yaw: sc.yaw, c: Math.cos(yw), s: Math.sin(yw) };
-    }
-    return { x: W / 2, z: 0, yaw: 0, c: 1, s: 0 };
-  }
-  function stagePt(A, lx, lz) {
-    const { W, L } = siteDims();
-    return {
-      x: +clamp(A.x + lx * A.c + lz * A.s, 0, W).toFixed(3),
-      z: +clamp(A.z - lx * A.s + lz * A.c, 0, L).toFixed(3)
-    };
-  }
-  function addBand() {
-    const dr = placeBand();
-    S.sel = { kind: "rsr", id: dr.id };
-    changed("surf");
-    render();
-    toast(
-      "Added a 5-piece band on two risers in front of " + (S.screens[0] ? S.screens[0].name : "the front wall") + "."
-    );
-  }
-  function placeBand() {
-    const A = stageAnchor();
-    if (!Array.isArray(S.risers)) S.risers = [];
-    const dr = newRiser({ name: "Drum riser", w: 2.44, d: 2.44, h: 0.6, yaw: A.yaw, ...stagePt(A, 0, 1.9) });
-    const kr = newRiser({ name: "Keys riser", w: 2.44, d: 1.22, h: 0.4, yaw: A.yaw, ...stagePt(A, 3, 2.3) });
-    S.risers.push(dr, kr);
-    const band = [
-      ["drums", 0, 1.75],
-      ["keys", 3, 2.25],
-      ["guitar", -2.8, 3.4],
-      ["bass", 1.5, 3.7],
-      ["vocal", 0, 4.7]
-    ];
-    band.forEach(([t, lx, lz]) => {
-      S.people.push(newPerson({ type: t, yaw: A.yaw, ...stagePt(A, lx, lz) }));
-    });
-    return dr;
-  }
-
-  // src/ui/panels/crowds.js
-  function initCrowds() {
-    window.addEventListener("keydown", (e) => {
-      if (!crowdTool || typing(e) || e.key !== "Escape") return;
-      if (crowdDrag) {
-        crowdDrag = null;
-        controls.enabled = camMode === "orbit" || camMode === "top";
-      } else setCrowdTool(null);
-      e.preventDefault();
-    });
-    labelsEl.addEventListener("pointerdown", (e) => {
-      const t = e.target.closest(".ctag");
-      if (!t) return;
-      e.stopPropagation();
-      e.preventDefault();
-      crowdSel = t.dataset.id.slice(2);
-      S.sel = null;
-      render();
-    });
-  }
-  var CROWD_DENS = {
-    standing: [
-      ["code", "Standing space: code maximum (5 sq ft each)", 5, 1, 0.35],
-      ["loose", "Loose standing crowd (10 sq ft each, not a code figure)", 10, 1, 0.4]
-    ],
-    seated: [
-      ["code", "Chairs in rows: code maximum (7 sq ft each)", 7, 0.4, 0.05],
-      ["tables", "Tables and chairs (15 sq ft each)", 15, 1, 0.25]
-    ]
-  };
-  var CROWD_FACE = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
-  function faceOptions() {
-    const w = wallNames();
-    return [
-      ["screen", "Toward the nearest screen"],
-      ["N", `North: toward the ${w.front}`],
-      ["S", `South: toward the ${w.back}`],
-      ["E", `East: toward the ${w.right}`],
-      ["W", `West: toward the ${w.left}`],
-      ["random", "Random: everyone their own way"]
-    ];
-  }
-  var crowdTool = null;
-  var crowdDrag = null;
-  var crowdSel = null;
-  function newCrowd(kind, over = {}) {
-    const n = (S.crowds || []).filter((c) => c.kind === kind).length + 1;
-    return Object.assign(
-      {
-        id: uid("c"),
-        name: `${kind === "seated" ? "Seated" : "Standing"} area ${n}`,
-        kind,
-        density: "code",
-        face: "screen",
-        cx: 0,
-        cz: 0,
-        w: 4,
-        d: 3,
-        seed: Math.floor(Math.random() * 1e9)
-      },
-      over
-    );
-  }
-  function crowdDens(c) {
-    const list2 = CROWD_DENS[c.kind] || CROWD_DENS.standing;
-    return list2.find((x) => x[0] === c.density) || list2[0];
-  }
-  function crowdCount(c) {
-    return Math.floor(c.w * c.d * FT * FT / crowdDens(c)[2]);
-  }
-  function crowdOf(h) {
-    return h.aud && String(h.aud).startsWith("c:") ? (S.crowds || []).find((c) => "c:" + c.id === h.aud) || null : null;
-  }
-  function rng(seed) {
-    let a = seed >>> 0;
-    return () => {
-      a = a + 1831565813 >>> 0;
-      let t = a;
-      t = Math.imul(t ^ t >>> 15, t | 1);
-      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-  }
-  function genCrowd(c) {
-    S.people = S.people.filter((h) => h.aud !== "c:" + c.id);
-    const N = crowdCount(c);
-    if (!N) return 0;
-    const R = rng(c.seed), gauss = () => {
-      let u = 0;
-      for (let k = 0; k < 6; k++) u += R();
-      return (u - 3) / Math.sqrt(0.5);
-    };
-    const face = c.face || "screen", rand = face === "random";
-    let fx = 0, fz = -1;
-    if (face === "screen") {
-      let bd = Infinity;
-      S.screens.forEach((s) => {
-        const p = screenWorld(s, 0.5, 0.5).p, dd = Math.hypot(p.x - c.cx, p.z - c.cz);
-        if (dd < bd) {
-          bd = dd;
-          fx = p.x - c.cx;
-          fz = p.z - c.cz;
-        }
-      });
-    } else if (CROWD_FACE[face]) [fx, fz] = CROWD_FACE[face];
-    const yaw = Math.atan2(fx, fz) / D2R, acrossX = Math.abs(fz) >= Math.abs(fx);
-    const A = acrossX ? c.w : c.d, B = acrossX ? c.d : c.w, [, , , ratio, jit] = crowdDens(c);
-    const sa = Math.sqrt(A * B / N * ratio), cols = clamp(Math.round(A / sa), 1, N), rows = Math.ceil(N / cols), ca = A / cols, cb = B / rows;
-    const toward = acrossX ? Math.sign(fz) || -1 : Math.sign(fx) || -1, seated = c.kind === "seated";
-    for (let k = 0; k < N; k++) {
-      const r = Math.floor(k / cols), q = k % cols, inRow = Math.min(cols, N - r * cols), off = (cols - inRow) * ca / 2;
-      const a = -A / 2 + off + (q + 0.5) * ca + (R() - 0.5) * 2 * jit * ca, b = toward * (B / 2 - (r + 0.5) * cb) + (R() - 0.5) * 2 * jit * cb;
-      const x = +(c.cx + (acrossX ? a : b)).toFixed(3), z = +(c.cz + (acrossX ? b : a)).toFixed(3), stature = clamp(1.7 + 0.09 * gauss(), 1.52, 1.96);
-      const lvl = S.mode === "theatre" && S.th.bal && onBalcony(x, z, "balcony") ? "balcony" : "floor";
-      S.people.push(
-        newPerson({
-          type: seated ? "chair" : "standing",
-          x,
-          z,
-          lvl,
-          aud: "c:" + c.id,
-          yaw: +(rand ? R() * 360 - 180 : yaw + (R() - 0.5) * (seated ? 14 : 50)).toFixed(1),
-          hh: +(seated ? PT.chair.h * stature / 1.75 : stature).toFixed(3)
-        })
-      );
-    }
-    return N;
-  }
-  function regenCrowd(c) {
-    genCrowd(c);
-    changed("obj");
-    render();
-  }
-  function deleteCrowd(c) {
-    S.people = S.people.filter((h) => h.aud !== "c:" + c.id);
-    S.crowds = S.crowds.filter((x) => x !== c);
-    if (crowdSel === c.id) crowdSel = null;
-    if (S.sel && S.sel.kind === "ppl" && !S.people.some((h) => h.id === S.sel.id)) S.sel = null;
-    changed("obj");
-    render();
-  }
-  function floorPick(e) {
-    setMouse(e);
-    const hit = castRay(
-      ray.ray.origin,
-      ray.ray.direction,
-      surfaces.filter((s) => !s.isModel).map((s) => s.mesh)
-    );
-    if (hit && hit.n.y > 0.6) return hit.point.clone();
-    const p = V();
-    return ray.ray.intersectPlane(S.mode === "outdoor" ? groundPlane() : new THREE.Plane(V(0, 1, 0), 0), p) ? p : null;
-  }
-  var CROWD_HINT = (k) => `Drag a rectangle on the floor for a ${k} area · Esc to cancel`;
-  function setCrowdTool(kind) {
-    crowdTool = kind;
-    crowdDrag = null;
-    if (kind) {
-      if (measTool) setMeasTool(false);
-      if (guideTool) setGuideTool(false);
-      if (drawTool) setDrawTool(false);
-    }
-    renderer.domElement.style.cursor = kind ? "crosshair" : "";
-    $("#hint").textContent = kind ? CROWD_HINT(kind) : VIEW_HINT;
-  }
-  function crowdRect(d) {
-    const { W, L } = siteDims(), walled = S.mode === "indoor" || S.mode === "theatre", cl = (v, m) => walled ? clamp(v, 0, m) : v;
-    const x0 = cl(Math.min(d.a.x, d.b.x), W), x1 = cl(Math.max(d.a.x, d.b.x), W), z0 = cl(Math.min(d.a.z, d.b.z), L), z1 = cl(Math.max(d.a.z, d.b.z), L);
-    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
-  }
-  function crowdDown(e) {
-    const p = floorPick(e);
-    if (!p) {
-      toast("Drag on the floor.");
-      return;
-    }
-    crowdDrag = { a: p, b: p.clone() };
-    controls.enabled = false;
-    renderer.domElement.setPointerCapture(e.pointerId);
-  }
-  function crowdMove(e) {
-    if (!crowdDrag) return;
-    const p = floorPick(e);
-    if (p) crowdDrag.b = p;
-  }
-  function crowdUp() {
-    if (!crowdDrag) return;
-    const r = crowdRect(crowdDrag), kind = crowdTool;
-    crowdDrag = null;
-    controls.enabled = camMode === "orbit" || camMode === "top";
-    if (r.w < 0.6 || r.d < 0.6) {
-      toast("Drag a bigger rectangle: at least 2 × 2 ft.");
-      return;
-    }
-    const c = newCrowd(kind, { cx: +r.cx.toFixed(3), cz: +r.cz.toFixed(3), w: +r.w.toFixed(3), d: +r.d.toFixed(3) });
-    S.crowds.push(c);
-    const n = genCrowd(c);
-    setCrowdTool(null);
-    crowdSel = c.id;
-    S.sel = null;
-    changed("obj");
-    if (tab !== "ppl") setTab("ppl");
-    else render();
-    toast(
-      n ? `${c.name}: ${n} ${kind === "seated" ? "seated" : "standing"} people` : "That area is too small for anyone at this density."
-    );
-  }
-  function crowdOutline(seg, r, col) {
-    const pts2 = [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-      [-1, -1]
-    ].map(([u, v]) => [r.cx + u * r.w / 2, r.cz + v * r.d / 2]), n = 12;
-    for (let i = 0; i < 4; i++)
-      for (let k = 0; k < n; k++) {
-        const P = (t) => {
-          const x = pts2[i][0] + (pts2[i + 1][0] - pts2[i][0]) * t, z = pts2[i][1] + (pts2[i + 1][1] - pts2[i][1]) * t;
-          return V(x, groundY(x, z) + 0.03, z);
-        };
-        seg(P(k / n), P((k + 1) / n), col);
-      }
-  }
-  function crowdSegs(seg) {
-    if (camMode === "pov") return;
-    if (crowdDrag) crowdOutline(seg, crowdRect(crowdDrag), TC["--accent"]);
-    if (tab === "ppl")
-      (S.crowds || []).forEach((c) => crowdOutline(seg, c, c.id === crowdSel ? TC["--accent"] : TC["--edge"]));
-  }
-  function crowdLabels(items) {
-    if (camMode === "pov") return;
-    if (crowdDrag) {
-      const r = crowdRect(crowdDrag), c = { kind: crowdTool, density: "code", w: r.w, d: r.d };
-      items.push({
-        id: "c:draw",
-        dist: true,
-        pos: V(r.cx, groundY(r.cx, r.cz) + 0.05, r.cz),
-        h: `<span class="mv">${fmtLen(r.w, 1)} × ${fmtLen(r.d, 1)}</span><i class="d">${crowdCount(c)} ${crowdTool} · ${crowdDens(c)[2]} sq ft each</i>`
-      });
-    }
-    if (tab === "ppl")
-      (S.crowds || []).forEach(
-        (c) => items.push({
-          id: "c:" + c.id,
-          dist: true,
-          cls: "ctag",
-          sel: c.id === crowdSel,
-          pos: V(c.cx, groundY(c.cx, c.cz) + 0.05, c.cz),
-          h: `<i class="d">${esc(c.name)}</i>${S.people.filter((h) => h.aud === "c:" + c.id).length} people`
-        })
-      );
-  }
-  function shadowGroups(st) {
-    const out = [], by = {};
-    if (!st || !st.shadowBy) return out;
-    S.people.forEach((h, i) => {
-      const n = st.shadowBy[i];
-      if (!n) return;
-      const c = crowdOf(h);
-      if (!c) {
-        out.push({ t: personLabel(h, i), n, k: 0 });
-        return;
-      }
-      const g = by[c.id] || (by[c.id] = { t: c.name, n: 0, k: 0 });
-      g.n += n;
-      g.k++;
-    });
-    return out.concat(Object.values(by));
-  }
-  function shadowText(g, x, N) {
-    return g.k ? `${g.k} ${g.k === 1 ? "person" : "people"} in ${g.t} cast shadows on ${x.name} (up to ${pct(Math.min(1, g.n / N))} of it).` : `${g.t} casts a shadow on ${x.name} (${pct(g.n / N)} of its area).`;
-  }
-  function renderCrowds() {
-    const s = sec("Crowd areas", [
-      btn("+ Standing area", () => setCrowdTool("standing")),
-      btn("+ Seated area", () => setCrowdTool("seated"))
-    ]);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Click a button, then drag a rectangle on the floor. It fills with people at the occupant load allowed by the building code (IBC Table 1004.5, net floor area): 5 sq ft each standing, 7 sq ft each on chairs, 15 sq ft at tables and chairs. Heights vary across adult sizes. Everyone faces the nearest screen unless you pick a compass direction (north is the top of the Top view) or Random, where each person faces their own way, as in an installation. Check your local code and fire marshal for the real limit."
-      )
-    );
-    const list2 = el("div", "list");
-    (S.crowds || []).forEach((c2) => {
-      const it = el("button", "item");
-      it.type = "button";
-      it.setAttribute("aria-current", c2.id === crowdSel ? "true" : "false");
-      const d = el("span", "dot");
-      d.style.background = "var(--person)";
-      const n = S.people.filter((h) => h.aud === "c:" + c2.id).length, mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(
-        el("div", "nm", esc(c2.name)),
-        el(
-          "div",
-          "sub",
-          `${n} ${c2.kind} · ${fmtLen(c2.w, 1)} × ${fmtLen(c2.d, 1)} · ${crowdDens(c2)[2]} sq ft each · ${{ screen: "facing screen", N: "facing N", S: "facing S", E: "facing E", W: "facing W", random: "random facing" }[c2.face || "screen"]}`
-        )
-      );
-      it.append(d, mid, el("div", "ro"));
-      it.addEventListener("click", () => {
-        crowdSel = c2.id === crowdSel ? null : c2.id;
-        render();
-      });
-      list2.append(it);
-    });
-    if (!(S.crowds || []).length) list2.append(el("p", "note", "No crowd areas yet."));
-    s.append(list2);
-    panel.append(s);
-    const c = (S.crowds || []).find((x) => x.id === crowdSel);
-    if (!c) return;
-    const e = sec(c.name, [
-      btn("Reshuffle", () => {
-        c.seed = Math.floor(Math.random() * 1e9);
-        regenCrowd(c);
-      }),
-      btn("Delete", () => deleteCrowd(c), "btn sm danger")
-    ]);
-    const g = el("div", "grid2");
-    const nm = el("input");
-    nm.type = "text";
-    nm.id = "f-" + c.id + "-name";
-    nm.value = c.name;
-    nm.addEventListener("input", () => {
-      c.name = nm.value;
-      save();
-    });
-    g.append(
-      fld("Name", nm, { wide: true }),
-      fld(
-        "People",
-        sel(
-          c,
-          "kind",
-          [
-            ["standing", "Standing"],
-            ["seated", "Seated"]
-          ],
-          {
-            after: () => {
-              c.density = "code";
-              regenCrowd(c);
-            }
-          }
-        )
-      ),
-      fld(
-        "Density",
-        sel(
-          c,
-          "density",
-          CROWD_DENS[c.kind].map((x) => [x[0], x[1]]),
-          { after: () => regenCrowd(c) }
-        )
-      ),
-      fld("Facing", sel(c, "face", faceOptions(), { id: "f-" + c.id + "-face", after: () => regenCrowd(c) }), {
-        wide: true
-      }),
-      fld("Width (across)", num(c, "w", { min: 0.6, max: 500, after: () => genCrowd(c) })),
-      fld("Depth (front to back)", num(c, "d", { min: 0.6, max: 500, after: () => genCrowd(c) })),
-      fld("Centre X", num(c, "cx", { min: -500, max: 1500, after: () => genCrowd(c) })),
-      fld("Centre Z", num(c, "cz", { min: -500, max: 1500, after: () => genCrowd(c) }))
-    );
-    const area2 = c.w * c.d * FT * FT;
-    e.append(
-      g,
-      el(
-        "p",
-        "note",
-        `${area2.toFixed(0)} sq ft ÷ ${crowdDens(c)[2]} sq ft per person = <b>${crowdCount(c)}</b> people. Moving or editing a single person in this area is kept until the area is changed or reshuffled.`
-      )
-    );
-    if (S.people.length > 1e3)
-      e.append(
-        el(
-          "p",
-          "note warn",
-          `${S.people.length} people in the plan: brightness and shadow checks get slower with very large crowds.`
-        )
-      );
-    panel.append(e);
-  }
-  function renderPpl() {
-    const s = sec("People & performers");
-    const g = el("div", "row");
-    const ty = el("select");
-    ty.id = "f-ppl-newtype";
-    typeOptions().forEach((o) => {
-      const og = el("optgroup");
-      og.label = o.group;
-      o.items.forEach((it) => {
-        const op = el("option");
-        op.value = it[0];
-        op.textContent = it[1];
-        og.append(op);
-      });
-      ty.append(og);
-    });
-    try {
-      ty.value = localStorage.getItem("throwline:ptype") || "standing";
-    } catch (e) {
-    }
-    if (!ty.value) ty.value = "standing";
-    ty.addEventListener("change", () => {
-      try {
-        localStorage.setItem("throwline:ptype", ty.value);
-      } catch (e) {
-      }
-    });
-    const add3 = (n) => {
-      const { W, L } = siteDims();
-      const ref = S.sel && S.sel.kind === "ppl" && S.people.find((h2) => h2.id === S.sel.id);
-      const z = ref ? ref.z : L * 0.5;
-      const x0 = ref ? ref.x : W / 2;
-      const A = stageAnchor();
-      let last2;
-      const yaw = PT[ty.value].g === "Musicians" ? A.yaw : ref ? ref.yaw || 0 : 0;
-      for (let i = 0; i < n; i++) {
-        const off = n === 1 ? ref ? 0.8 : 0 : (i - (n - 1) / 2) * 0.75;
-        last2 = newPerson({ type: ty.value, yaw, x: clamp(x0 + off, 0, W), z: clamp(n === 1 && ref ? z + 0.4 : z, 0, L) });
-        S.people.push(last2);
-      }
-      S.sel = { kind: "ppl", id: last2.id };
-      changed("obj");
-      render();
-    };
-    g.append(
-      ty,
-      btn("+ Add one", () => add3(1)),
-      btn("+ Add row of 8", () => add3(8)),
-      btn(
-        "Clear people",
-        () => {
-          S.people = [];
-          if (S.sel && S.sel.kind === "ppl") S.sel = null;
-          changed("obj");
-          render();
-        },
-        "btn sm danger"
-      )
-    );
-    s.append(g);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Bodies are capsules sized by posture; instruments (kit, guitar neck, mic stand, keyboard, cello, DJ booth) are added as extra shapes. Anything they block from a projector shows as a shadow on the surface. Performers face the direction set by “Facing”, and anyone standing on a riser is lifted to its top."
-      )
-    );
-    const sum = el("ul", "msgs");
-    sum.dataset.ro = "pplsum";
-    s.append(sum);
-    const list2 = el("div", "list");
-    S.people.forEach((h2, i) => {
-      if (crowdOf(h2)) return;
-      const it = el("button", "item");
-      it.type = "button";
-      it.setAttribute("aria-current", S.sel && S.sel.id === h2.id ? "true" : "false");
-      const d = el("span", "dot");
-      d.style.background = PT[h2.type] && PT[h2.type].g === "Musicians" ? "var(--prop)" : "var(--person)";
-      const up = personBase(h2) - groundY(h2.x, h2.z);
-      const mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(
-        el("div", "nm", esc(personLabel(h2, i))),
-        el(
-          "div",
-          "sub",
-          `X ${fmtLen(h2.x, 1)} · Z ${fmtLen(h2.z, 1)} · ${fmtLen(personH(h2), 2)} tall${up > 0.01 ? ` · on riser +${fmtLen(up, 2)}` : ""}`
-        )
-      );
-      const ro = el("div", "ro");
-      ro.dataset.ro = "hlist-" + h2.id;
-      it.append(d, mid, ro);
-      it.addEventListener("click", () => select("ppl", h2.id));
-      list2.append(it);
-    });
-    const inCrowds = S.people.filter(crowdOf).length;
-    if (inCrowds) list2.append(el("p", "note", `Plus ${inCrowds} people in crowd areas (below).`));
-    s.append(list2);
-    panel.append(s);
-    renderCrowds();
-    const h = S.sel && S.sel.kind === "ppl" && S.people.find((a) => a.id === S.sel.id);
-    if (h) {
-      const e = sec(personLabel(h, S.people.indexOf(h)), [
-        btn("Walk from here", () => setCam("person", h)),
-        btn("Duplicate", () => {
-          const c = { ...h, id: uid("h"), x: h.x + 0.8 };
-          S.people.push(c);
-          S.sel = { kind: "ppl", id: c.id };
-          changed("obj");
-          render();
-        }),
-        btn(
-          "Delete",
-          () => {
-            S.people = S.people.filter((a) => a !== h);
-            S.sel = null;
-            changed("obj");
-            render();
-          },
-          "btn sm danger"
-        )
-      ]);
-      const g2 = el("div", "grid2");
-      g2.append(
-        fld(
-          "Posture / role",
-          sel(h, "type", typeOptions(), {
-            after: () => {
-              h.hh = null;
-              render();
-            }
-          })
-        ),
-        fld(
-          "Height (top of head)",
-          (() => {
-            const o = { hh: personH(h), id: h.id };
-            return num(o, "hh", {
-              min: 0.3,
-              max: 3,
-              after: () => {
-                h.hh = o.hh;
-              }
-            });
-          })()
-        )
-      );
-      g2.append(
-        fld("X", num(h, "x", { min: -500, max: 1500 })),
-        fld("Z", num(h, "z", { min: -500, max: 1500 })),
-        fld("Facing (yaw °)", num(h, "yaw", { kind: "n", step: 5, min: -360, max: 360 }))
-      );
-      if (S.mode === "theatre" && S.th.bal)
-        g2.append(
-          fld(
-            "Level",
-            sel(
-              h,
-              "lvl",
-              [
-                ["floor", "House floor / stage"],
-                ["balcony", "Balcony"]
-              ],
-              { after: () => render() }
-            )
-          )
-        );
-      e.append(g2);
-      e.append(
-        el(
-          "p",
-          "note",
-          "Facing 0° looks toward +Z (out from the front wall toward the audience). Use 180° for someone looking at the front-wall screen."
-        )
-      );
-      panel.append(e);
-      if (!crowdOf(h)) panel.append(groupSec("ppl", h));
-    }
-    const rs = sec("Stage risers", [
-      btn("+ Add riser", () => {
-        const A = stageAnchor();
-        const r4 = newRiser({ yaw: A.yaw, ...stagePt(A, 0, 2.5) });
-        S.risers.push(r4);
-        S.sel = { kind: "rsr", id: r4.id };
-        changed("surf");
-        render();
-      }),
-      btn("+ Add band", addBand)
-    ]);
-    rs.append(
-      el(
-        "p",
-        "note",
-        "Risers block light, lift anyone standing on them, and receive projection on every face (their gain defaults to black stage carpet). “Add band” places a drum riser, a keys riser and a drummer, keyboardist, guitarist, bassist and vocalist in front of the first screen."
-      )
-    );
-    const rl = el("div", "list");
-    (S.risers || []).forEach((r4) => {
-      const it = el("button", "item");
-      it.type = "button";
-      it.setAttribute("aria-current", S.sel && S.sel.id === r4.id ? "true" : "false");
-      const d = el("span", "dot");
-      d.style.background = "var(--riser-base)";
-      d.style.border = "1px solid var(--edge)";
-      const mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(
-        el("div", "nm", esc(r4.name)),
-        el("div", "sub", `${fmtLen(r4.w, 2)} × ${fmtLen(r4.d, 2)} · ${fmtLen(r4.h, 2)} high`)
-      );
-      it.append(d, mid, el("div", "ro", ""));
-      it.addEventListener("click", () => select("rsr", r4.id));
-      rl.append(it);
-    });
-    if (!(S.risers || []).length) rl.append(el("p", "note", "No risers in this plan."));
-    rs.append(rl);
-    panel.append(rs);
-    const r = S.sel && S.sel.kind === "rsr" && (S.risers || []).find((a) => a.id === S.sel.id);
-    if (r) {
-      const e = sec(r.name, [
-        btn("Duplicate", () => {
-          const c = { ...r, id: uid("r"), name: r.name + " copy", x: r.x + r.w };
-          S.risers.push(c);
-          S.sel = { kind: "rsr", id: c.id };
-          changed("surf");
-          render();
-        }),
-        btn(
-          "Delete",
-          () => {
-            S.risers = S.risers.filter((a) => a !== r);
-            S.sel = null;
-            changed("surf");
-            render();
-          },
-          "btn sm danger"
-        )
-      ]);
-      const g3 = el("div", "grid2");
-      const nm = el("input");
-      nm.type = "text";
-      nm.id = "f-" + r.id + "-name";
-      nm.value = r.name;
-      nm.addEventListener("input", () => {
-        r.name = nm.value;
-        changed();
-      });
-      const sizeKey = RISER_SIZES.find(
-        (z) => z[0] !== "custom" && z[0].split("x").map(Number).every((v, i) => Math.abs(v - (i ? r.d : r.w)) < 5e-3)
-      );
-      const so = { v: sizeKey ? sizeKey[0] : "custom", id: r.id };
-      const hk = RISER_H.find((z) => z[0] !== "custom" && Math.abs(+z[0] - r.h) < 5e-3);
-      const ho = { v: hk ? hk[0] : "custom", id: r.id };
-      g3.append(
-        fld("Name", nm, { wide: true }),
-        fld(
-          "Deck size",
-          sel(so, "v", RISER_SIZES, {
-            id: "f-" + r.id + "-size",
-            on: "surf",
-            after: () => {
-              if (so.v !== "custom") {
-                const [w, d] = so.v.split("x").map(Number);
-                r.w = w;
-                r.d = d;
-                render();
-              }
-            }
-          })
-        ),
-        fld(
-          "Height",
-          sel(ho, "v", RISER_H, {
-            id: "f-" + r.id + "-hset",
-            on: "surf",
-            after: () => {
-              if (ho.v !== "custom") {
-                r.h = +ho.v;
-                render();
-              }
-            }
-          })
-        )
-      );
-      g3.append(
-        fld("Width", num(r, "w", { min: 0.2, max: 40, on: "surf" })),
-        fld("Depth", num(r, "d", { min: 0.2, max: 40, on: "surf" })),
-        fld("Height", num(r, "h", { min: 0.05, max: 5, on: "surf" })),
-        fld("Surface gain", num(r, "gain", { kind: "n", step: 0.02, min: 0, max: 2, on: "surf" }))
-      );
-      g3.append(
-        fld("X (centre)", num(r, "x", { min: -500, max: 1500, on: "surf" })),
-        fld("Z (centre)", num(r, "z", { min: -500, max: 1500, on: "surf" })),
-        fld("Rotation °", num(r, "yaw", { kind: "n", step: 5, min: -360, max: 360, on: "surf" }))
-      );
-      e.append(g3);
-      const on = S.people.filter(
-        (h2) => personBase(h2) - groundY(h2.x, h2.z) > 0.01 && Math.abs(personBase(h2) - (groundY(r.x, r.z) + r.h)) < 5e-3
-      );
-      e.append(
-        el(
-          "p",
-          "note",
-          on.length ? `Standing on it: ${on.map((h2) => esc(personLabel(h2, S.people.indexOf(h2)))).join(", ")}.` : "Nobody is standing on this riser."
-        )
-      );
-      panel.append(e, groupSec("rsr", r));
-    }
   }
 
   // src/core/suggest.js
@@ -12369,6 +11772,1198 @@ textarea.notes {
       warn: ws.filter((w) => w.lvl === "warn").length,
       cost: costN ? cost : null
     };
+  }
+
+  // src/ui/panels/people.js
+  function newRiser(over = {}) {
+    return Object.assign(
+      {
+        id: uid("r"),
+        name: "Riser " + ((S && S.risers ? S.risers.length : 0) + 1),
+        w: 2.44,
+        d: 1.22,
+        h: 0.4,
+        x: siteDims().W / 2,
+        z: 2.5,
+        yaw: 0,
+        gain: 0.08
+      },
+      over
+    );
+  }
+  function typeOptions() {
+    const g = {};
+    Object.entries(PT).forEach(([k, v]) => {
+      (g[v.g] = g[v.g] || []).push([k, v.label]);
+    });
+    return Object.entries(g).map(([group, items]) => ({ group, items }));
+  }
+  function stageAnchor() {
+    const sc = S.screens[0];
+    const { W, L } = siteDims();
+    if (sc) {
+      const yw = sc.yaw * D2R;
+      return { x: sc.x, z: sc.z, yaw: sc.yaw, c: Math.cos(yw), s: Math.sin(yw) };
+    }
+    return { x: W / 2, z: 0, yaw: 0, c: 1, s: 0 };
+  }
+  function stagePt(A, lx, lz) {
+    const { W, L } = siteDims();
+    return {
+      x: +clamp(A.x + lx * A.c + lz * A.s, 0, W).toFixed(3),
+      z: +clamp(A.z - lx * A.s + lz * A.c, 0, L).toFixed(3)
+    };
+  }
+  function addBand() {
+    const dr = placeBand();
+    S.sel = { kind: "rsr", id: dr.id };
+    changed("surf");
+    render();
+    toast(
+      "Added a 5-piece band on two risers in front of " + (S.screens[0] ? S.screens[0].name : "the front wall") + "."
+    );
+  }
+  function placeBand() {
+    const A = stageAnchor();
+    if (!Array.isArray(S.risers)) S.risers = [];
+    const dr = newRiser({ name: "Drum riser", w: 2.44, d: 2.44, h: 0.6, yaw: A.yaw, ...stagePt(A, 0, 1.9) });
+    const kr = newRiser({ name: "Keys riser", w: 2.44, d: 1.22, h: 0.4, yaw: A.yaw, ...stagePt(A, 3, 2.3) });
+    S.risers.push(dr, kr);
+    const band = [
+      ["drums", 0, 1.75],
+      ["keys", 3, 2.25],
+      ["guitar", -2.8, 3.4],
+      ["bass", 1.5, 3.7],
+      ["vocal", 0, 4.7]
+    ];
+    band.forEach(([t, lx, lz]) => {
+      S.people.push(newPerson({ type: t, yaw: A.yaw, ...stagePt(A, lx, lz) }));
+    });
+    return dr;
+  }
+
+  // src/ui/panels/catalog.js
+  var NP = { mfr: "", name: "", lm: 1e4, rw: 1920, rh: 1200, tech: "", fam: "" };
+  var NL = { name: "", min: 1.2, max: 1.8, lm: 100, note: "" };
+  function txt(obj, key, id, ph) {
+    const i = el("input");
+    i.type = "text";
+    i.id = id;
+    i.value = obj[key] || "";
+    if (ph) i.placeholder = ph;
+    i.addEventListener("input", () => {
+      obj[key] = i.value;
+    });
+    return i;
+  }
+  function curProj() {
+    return S.sel && S.sel.kind === "proj" && S.projectors.find((x) => x.id === S.sel.id);
+  }
+  function renderEquipment() {
+    const s = sec("My equipment", [btn("Import / export", equipModal)]);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Projectors and lenses you add here are kept in this browser, travel inside saved plans, and appear in every projector’s model and lens lists. Your own lenses are offered for every projector."
+      )
+    );
+    const cp = curProj();
+    const lp = el("div", "list");
+    LIB.projectors.forEach((u) => {
+      const it = el("div", "item");
+      it.style.cursor = "default";
+      const d = el("span", "dot");
+      d.style.background = "var(--accent)";
+      const mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(
+        el("div", "nm", esc((u.mfr ? u.mfr + " " : "") + u.name)),
+        el(
+          "div",
+          "sub",
+          `${(+u.lm).toLocaleString()} lm · ${u.rw}×${u.rh}${u.fam && FAM[u.fam] ? " · " + esc(FAM[u.fam].name) : ""}`
+        )
+      );
+      const r = el("div", "row");
+      if (cp)
+        r.append(
+          btn("Use on " + cp.name, () => {
+            cp.model = u.id;
+            cp.lens = defaultLens2(modelOf2(cp));
+            changed("obj");
+            setTab("proj");
+          })
+        );
+      r.append(
+        btn(
+          "Remove",
+          () => {
+            LIB.projectors = LIB.projectors.filter((x) => x !== u);
+            saveLib();
+            changed("obj");
+            render();
+          },
+          "btn sm danger"
+        )
+      );
+      it.append(d, mid, r);
+      lp.append(it);
+    });
+    LIB.lenses.forEach((l) => {
+      const it = el("div", "item");
+      it.style.cursor = "default";
+      const d = el("span", "dot");
+      d.style.background = "var(--edge)";
+      const mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(
+        el("div", "nm", "Lens: " + esc(l.name)),
+        el(
+          "div",
+          "sub",
+          `${(+l.min).toFixed(2)}–${(+l.max).toFixed(2)}:1 · ${l.lm || 100}% brightness${l.note ? " · " + esc(l.note) : ""}`
+        )
+      );
+      const r = el("div", "row");
+      if (cp)
+        r.append(
+          btn("Use on " + cp.name, () => {
+            cp.lens = l.id;
+            changed("obj");
+            setTab("proj");
+          })
+        );
+      r.append(
+        btn(
+          "Remove",
+          () => {
+            LIB.lenses = LIB.lenses.filter((x) => x !== l);
+            saveLib();
+            changed("obj");
+            render();
+          },
+          "btn sm danger"
+        )
+      );
+      it.append(d, mid, r);
+      lp.append(it);
+    });
+    if (!LIB.projectors.length && !LIB.lenses.length)
+      lp.append(el("p", "note", "Nothing saved yet. Add a projector or lens below, or import a list."));
+    s.append(lp);
+    panel.append(s);
+    const a = sec("Add a projector");
+    const g = el("div", "grid2");
+    g.append(
+      fld("Maker", txt(NP, "mfr", "f-np-mfr", "e.g. Panasonic")),
+      fld("Model", txt(NP, "name", "f-np-name", "e.g. PT-RQ35K"))
+    );
+    g.append(
+      fld("Lumens", num(NP, "lm", { kind: "n", step: 500, min: 100, max: 2e5, id: "f-np-lm", on: "none" })),
+      fld("Technology", txt(NP, "tech", "f-np-tech", "e.g. 3DLP laser"))
+    );
+    g.append(
+      fld("Native width px", num(NP, "rw", { kind: "n", min: 100, max: 2e4, id: "f-np-rw", on: "none" })),
+      fld("Native height px", num(NP, "rh", { kind: "n", min: 100, max: 2e4, id: "f-np-rh", on: "none" }))
+    );
+    g.append(
+      fld(
+        "Lens family",
+        sel(NP, "fam", [["", "Only my own lenses"], ...Object.entries(FAM).map(([k, f]) => [k, f.name])], {
+          id: "f-np-fam",
+          on: "none"
+        }),
+        { wide: true }
+      )
+    );
+    a.append(g);
+    a.append(
+      btn(
+        "Add projector",
+        () => {
+          if (!NP.name.trim()) {
+            toast("Give the projector a model name first.");
+            return;
+          }
+          LIB.projectors.push({ id: "u-" + Math.random().toString(36).slice(2, 9), ...NP, name: NP.name.trim() });
+          saveLib();
+          NP.name = "";
+          render();
+          toast("Projector added to My equipment.");
+        },
+        "btn sm pri"
+      )
+    );
+    panel.append(a);
+    const b = sec("Add a lens");
+    const g2 = el("div", "grid2");
+    g2.append(fld("Lens name", txt(NL, "name", "f-nl-name", "e.g. ET-D3LEW300"), { wide: true }));
+    g2.append(
+      fld("Throw ratio min", num(NL, "min", { kind: "n", step: 0.01, min: 0.1, max: 30, id: "f-nl-min", on: "none" })),
+      fld("Throw ratio max", num(NL, "max", { kind: "n", step: 0.01, min: 0.1, max: 30, id: "f-nl-max", on: "none" }))
+    );
+    g2.append(
+      fld("Brightness %", num(NL, "lm", { kind: "n", step: 1, min: 10, max: 100, id: "f-nl-lm", on: "none" })),
+      fld("Note", txt(NL, "note", "f-nl-note", "optional"))
+    );
+    b.append(g2);
+    b.append(
+      el(
+        "p",
+        "note",
+        "Use the same min and max for a fixed lens. Brightness % covers lenses that lose light (many ultra-short-throw lenses run 70–85%)."
+      )
+    );
+    b.append(
+      btn(
+        "Add lens",
+        () => {
+          if (!NL.name.trim()) {
+            toast("Give the lens a name first.");
+            return;
+          }
+          LIB.lenses.push({ id: "ul-" + Math.random().toString(36).slice(2, 9), ...NL, name: NL.name.trim() });
+          saveLib();
+          NL.name = "";
+          NL.note = "";
+          changed("obj");
+          render();
+          toast("Lens added to My equipment.");
+        },
+        "btn sm pri"
+      )
+    );
+    panel.append(b);
+  }
+  function equipModal() {
+    openModal("Import or export equipment", (b) => {
+      b.append(
+        el(
+          "p",
+          "note",
+          'Copy this list to move your equipment to another browser, or paste a list (or open a .json file) to add it. Format: {"projectors":[{"mfr":"Panasonic","name":"PT-RQ35K","lm":30500,"rw":3840,"rh":2160,"fam":""}],"lenses":[{"name":"ET-D75LE6","min":1.4,"max":2.0,"lm":100}]}'
+        )
+      );
+      const ta = el("textarea");
+      ta.id = "f-lib-json";
+      ta.value = JSON.stringify(LIB, null, 1);
+      b.append(ta);
+      const r = el("div", "row");
+      r.append(
+        btn("Copy list", () => copyText(ta.value)),
+        btn(
+          "Add from text above",
+          () => {
+            try {
+              const n = mergeLib2(JSON.parse(ta.value));
+              $("#modal").hidden = true;
+              changed("obj");
+              render();
+              toast(
+                n ? `Added ${n} item${n > 1 ? "s" : ""} to My equipment.` : "Nothing new to add. Those items are already saved."
+              );
+            } catch (e) {
+              toast("That text isn’t a valid equipment list. Paste the full list, starting with {");
+            }
+          },
+          "btn sm pri"
+        )
+      );
+      const fi = el("input");
+      fi.type = "file";
+      fi.accept = ".json,application/json";
+      fi.id = "f-lib-file";
+      fi.addEventListener("change", () => {
+        const f = fi.files[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          ta.value = rd.result;
+        };
+        rd.readAsText(f);
+      });
+      const fl = el("label", "fld");
+      fl.append(el("span", "", "Open an equipment file"), fi);
+      b.append(r, fl);
+    });
+  }
+  function renderCatalog() {
+    renderEquipment();
+    const s = sec("Projector catalog");
+    const q = el("input");
+    q.type = "text";
+    q.id = "f-cat-q";
+    q.placeholder = "Filter: e.g. Griffyn, UDX, BenQ, short throw, 4K";
+    s.append(q);
+    const w = el("div", "tblwrap");
+    w.style.maxHeight = "46vh";
+    s.append(w);
+    const draw = () => {
+      const f = q.value.toLowerCase();
+      let h = "<table><thead><tr><th>Maker</th><th>Model</th><th>Lumens</th><th>Native</th><th>Type</th><th>Lenses</th></tr></thead><tbody>";
+      MODELS.filter(
+        (m) => !m.custom && (m.mfr + " " + m.series + " " + m.name + " " + m.lm + " " + m.tech + " " + m.rw).toLowerCase().includes(f)
+      ).forEach((m) => {
+        h += `<tr><td>${m.mfr}</td><td>${esc(m.name)}${m.spec ? " ✓" : ""}</td><td class="n">${m.lm.toLocaleString()}</td><td class="n">${m.rw}×${m.rh}</td><td>${esc(m.tech)}</td><td>${esc(FAM[m.fam].name)}${m.off ? ` · offset ${m.off}%` : ""}</td></tr>`;
+      });
+      w.innerHTML = h + "</tbody></table>";
+    };
+    q.addEventListener("input", draw);
+    draw();
+    s.append(
+      el(
+        "p",
+        "note",
+        "Lumen figures are the published class ratings as best known (✓ = checked against the current spec sheet). Christie and Barco quote ISO, ANSI and centre lumens differently; BenQ figures are ANSI lumens from BenQ’s spec pages. Most BenQ models have a built-in lens with a fixed projection offset, shown in the Lenses column. Model lists change. Choose “Custom projector…” for anything missing, such as cinema, legacy or rental-specific models."
+      )
+    );
+    panel.append(s);
+    Object.values(FAM).filter((fm) => !fm.fixed).forEach((fm) => {
+      const s2 = sec(fm.name);
+      s2.append(el("p", "note", "Source: " + esc(fm.src)));
+      const t = el("div", "tblwrap");
+      let h = "<table><thead><tr><th>Lens</th><th>Throw ratio</th><th>Notes</th></tr></thead><tbody>";
+      const CLS_NAME = {
+        LAMP: "xenon D4K / Mirage 4K / Roadie",
+        BOX: "Boxer / Mirage 304K",
+        RGB40: "D4K40 / Mirage 4K40-RGB",
+        HS13WU: "D13WU-HS",
+        HS13HD: "D13HD-HS",
+        GSO: "DWU1075 / DWU850-GS",
+        GSOHD: "DHD1075 / DHD850-GS",
+        GS599: "DWU599-GS",
+        GS599HD: "DHD599-GS",
+        CRHD: "Crimson HD",
+        CRWU: "Crimson WU"
+      };
+      const TRK = {
+        WU: "WUXGA",
+        WQ: "WQXGA",
+        N4K: "native 4K",
+        F4K: "F70/F90 4K",
+        FW: "F70/F90 WUXGA",
+        F80: "F80",
+        HS4K: "4K-HS"
+      };
+      const sht = (l) => {
+        const sv = l.sv != null ? l.sv : fm.sv, sh = l.sh != null ? l.sh : fm.sh;
+        if (!sv) return "—";
+        const H = Array.isArray(sh) ? `${sh[0]} to +${sh[1]}` : `±${sh || 0}`;
+        return `V ${sv[0]} to ${sv[1] > 0 ? "+" : ""}${sv[1]} · H ${H}` + (l.by || fm.by ? " *" : "");
+      };
+      h = h.replace("<th>Notes</th>", "<th>Shift % (default)</th><th>Notes</th>");
+      fm.lenses.forEach((l) => {
+        const r = l.tr ? Object.entries(l.tr).map(([k, v]) => `${TRK[k] || k} ${v[0] === v[1] ? v[0] : v[0] + "–" + v[1]}`).join(" · ") : (l.min === l.max ? l.min : l.min + "–" + l.max) + ":1";
+        h += `<tr><td>${esc(l.name)}</td><td class="mono">${r}</td><td class="mono">${sht(l)}</td><td>${esc([l.note, l.no ? "Not for the " + l.no.map((k) => CLS_NAME[k] || k).join(", ") : "", l.est ? "estimated" : ""].filter(Boolean).join("; "))}</td></tr>`;
+      });
+      if (fm.lenses.some((l) => l.by) || fm.by)
+        h += `<tr><td colspan="4" class="note">* differs on some bodies; the projector panel shows the range for the body you pick.</td></tr>`;
+      t.innerHTML = h + "</tbody></table>";
+      s2.append(t);
+      panel.append(s2);
+    });
+  }
+
+  // src/ui/panels/doors.js
+  function settle(o, first) {
+    const walls = roomWalls(), all2 = openingsNow(walls);
+    const order = [...walls].sort(
+      (a, b) => (b.key === first) - (a.key === first) || (b.key === "wB") - (a.key === "wB") || b.len - a.len
+    );
+    if (o.sill + o.h > S.room.H) o.h = Math.max(0.3, S.room.H - o.sill);
+    for (const w of order) {
+      const at = freeSpot(
+        w.len,
+        o.w,
+        all2.filter((x) => x.wall === w && x.p && x.o !== o).map((x) => x.p)
+      );
+      if (at == null) continue;
+      o.wall = w.key;
+      o.at = +at.toFixed(4);
+      return true;
+    }
+    return false;
+  }
+  function add2(o) {
+    if (!settle(o, o.wall)) {
+      toast("No wall has room for another one. Make a wall longer, or move a door along.");
+      return;
+    }
+    S.room.openings = [...S.room.openings || [], o];
+    S.sel = { kind: "opn", id: o.id };
+    changed("surf");
+    render();
+    const f = $("#f-" + o.id + "-name");
+    if (f) f.focus();
+  }
+  function startOf(wall, walls) {
+    if (!wall) return "wall start";
+    if (wall.key === "wF" || wall.key === "wB") return "left wall";
+    if (wall.key === "wL" || wall.key === "wR") return "front wall";
+    const i = walls.indexOf(wall);
+    return walls[(i + walls.length - 1) % walls.length].label;
+  }
+  var said = "";
+  function updateDoors() {
+    if (tab !== "venue") return;
+    const ul = $("#doorwarn");
+    if (!ul) return;
+    const ws = openingWarnings(), all2 = openingsNow();
+    const html = ws.length ? ws.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("") : all2.length ? '<li class="ok">Nothing stands in a doorway.</li>' : "";
+    if (html !== said || !ul.childNodes.length) ul.innerHTML = said = html;
+    for (const x of all2) {
+      const t = $(`[data-op="${x.o.id}"]`);
+      if (t) t.textContent = openingText(x);
+      const c = $("#opclear");
+      if (c && S.sel && S.sel.id === x.o.id)
+        c.textContent = isDoorway(x.o) ? `Clear width to walk through: about ${fmtLen(clearWidth(x.o))}${x.o.kind === "door" ? " with the door fully open" : ""}.` : "Too high or too low to walk through, so it works as a window or hatch.";
+    }
+  }
+  function renderDoors() {
+    const walls = roomWalls(), all2 = openingsNow(walls);
+    const s = sec("Doors & openings", [
+      btn("+ Add door", () => add2(newOpening("door"))),
+      btn("+ Add opening", () => add2(newOpening("opening")))
+    ]);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Real holes in the wall: you can see, walk and project through them, and a closed door blocks light and sight. Drag one along its wall in the 3D view. A wall with an opening blocks light from behind it everywhere else."
+      )
+    );
+    const list2 = el("div", "list");
+    all2.forEach((x2) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", S.sel && S.sel.id === x2.o.id ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = x2.o.kind === "door" ? "var(--prop)" : "transparent";
+      d.style.border = "1px solid var(--edge)";
+      const mid = el("div"), sub = el("div", "sub");
+      mid.style.minWidth = "0";
+      sub.dataset.op = x2.o.id;
+      mid.append(el("div", "nm", esc(x2.o.name)), sub);
+      it.append(d, mid, el("div", "ro"));
+      it.addEventListener("click", () => select("opn", x2.o.id));
+      list2.append(it);
+    });
+    if (!all2.length) list2.append(el("p", "note", "No doors or openings yet."));
+    const warn = el("ul", "msgs");
+    warn.id = "doorwarn";
+    warn.setAttribute("role", "status");
+    s.append(list2, warn);
+    if (all2.length)
+      s.append(
+        el(
+          "p",
+          "note",
+          "Clear widths and blocked-door warnings are a planning aid, not a code check. Confirm exits, door widths and routes with the venue and your local fire authority."
+        )
+      );
+    panel.append(s);
+    const x = S.sel && S.sel.kind === "opn" && all2.find((a) => a.o.id === S.sel.id);
+    if (x) panel.append(editor(x, walls));
+  }
+  function editor({ o, wall }, walls) {
+    const door = o.kind === "door", on = "surf";
+    const e = sec(o.name, [
+      btn("Duplicate", () => add2({ ...o, id: uid("d"), name: o.name + " copy" })),
+      btn(
+        "Delete",
+        () => {
+          S.room.openings = S.room.openings.filter((a) => a !== o);
+          if (!S.room.openings.length) delete S.room.openings;
+          S.sel = null;
+          changed(on);
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    const nm = el("input");
+    nm.type = "text";
+    nm.id = "f-" + o.id + "-name";
+    nm.value = o.name;
+    nm.addEventListener("input", () => {
+      o.name = nm.value;
+      changed(on);
+    });
+    const place = {
+      id: o.id,
+      get at() {
+        const x = openingsNow().find((a) => a.o === o);
+        return x && x.p ? x.p.x0 : o.at;
+      },
+      set at(v) {
+        o.at = v;
+      },
+      wall: o.wall || ""
+    };
+    const g = el("div", "grid2");
+    g.append(
+      fld("Name", nm, { wide: true }),
+      fld(
+        "Type",
+        sel(
+          o,
+          "kind",
+          [
+            ["door", "Door"],
+            ["opening", "Opening (no door)"]
+          ],
+          { on, after: () => render() }
+        )
+      ),
+      fld(
+        "Wall",
+        sel(
+          place,
+          "wall",
+          [...wall ? [] : [["", "Choose a wall…"]], ...walls.map((w) => [w.key, `${w.label} (${fmtLen(w.len, 1)})`])],
+          {
+            on,
+            after: () => {
+              const w = walls.find((a) => a.key === place.wall);
+              if (!w) return;
+              o.wall = w.key;
+              const near = openingsNow().find((a) => a.o === o);
+              const taken = openingsNow().some(
+                (a) => a.o !== o && a.p && near.p && a.wall === near.wall && holesOverlap(a.p, near.p)
+              );
+              if (taken) settle(o, w.key);
+              render();
+            }
+          }
+        )
+      ),
+      fld(`Distance from ${startOf(wall, walls)}`, num(place, "at", { min: 0, max: 500, on })),
+      fld("Width", num(o, "w", { min: 0.3, max: 100, on })),
+      fld("Height", num(o, "h", { min: 0.3, max: 60, on })),
+      fld("Bottom above floor", num(o, "sill", { min: 0, max: 59, on }))
+    );
+    if (door)
+      g.append(
+        fld(
+          "Hinges, seen from inside",
+          sel(
+            o,
+            "hinge",
+            [
+              ["l", "On the left"],
+              ["r", "On the right"]
+            ],
+            { on }
+          )
+        ),
+        fld(
+          "Opens",
+          sel(
+            o,
+            "swing",
+            [
+              ["in", "Into the room"],
+              ["out", "Out of the room"]
+            ],
+            { on }
+          )
+        )
+      );
+    e.append(g);
+    if (door) e.append(chk(o, "open", "Door is open", { on }));
+    const c = el("p", "note");
+    c.id = "opclear";
+    e.append(c);
+    return e;
+  }
+
+  // src/ui/panels/venue.js
+  function syncRoom() {
+    const r = roomShape();
+    if (r && r.pts) Object.assign(S.room, bounds(r.pts));
+  }
+  function roomShapeSeg() {
+    const seg = el("div", "seg");
+    seg.setAttribute("role", "group");
+    seg.setAttribute("aria-label", "Room shape");
+    const custom = Array.isArray(S.room.shape);
+    [
+      [false, "Rectangle"],
+      [true, "Walls (any shape)"]
+    ].forEach(([v, l]) => {
+      const b = btn(
+        l,
+        () => {
+          if (v === custom) return;
+          const lost = keepOpenings(() => {
+            if (v) {
+              const { W, L } = S.room;
+              S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
+            } else {
+              syncRoom();
+              S.room.shape = null;
+            }
+          });
+          changed("surf");
+          render();
+          if (lost) toast(lost);
+        },
+        ""
+      );
+      b.setAttribute("aria-pressed", v === custom ? "true" : "false");
+      seg.append(b);
+    });
+    return seg;
+  }
+  function renumber(to) {
+    for (const o of S.room.openings || []) {
+      const k = o.wall && to(+o.wall.slice(1));
+      o.wall = k ? "w" + k : null;
+    }
+  }
+  function wallRows() {
+    const walls = S.room.shape, out = [];
+    const status = el("p", "note");
+    status.setAttribute("role", "status");
+    const update = () => {
+      syncRoom();
+      const r = roomShape();
+      status.textContent = !r.pts ? r.err + " Until then the room is drawn as a rectangle." : r.close ? `The last wall, from the end of wall ${walls.length} back to the start, is ${fmtLen(r.close)}.` : `Wall ${walls.length} ends where wall 1 starts: the room is closed.`;
+    };
+    walls.forEach((w, i) => {
+      const n = i + 1, g = el("div", "grid3");
+      g.append(
+        fld(`Wall ${n} length`, num(w, "len", { id: `wall-${n}-len`, min: 0.1, max: 500, on: "surf", after: update }))
+      );
+      if (i)
+        g.append(
+          fld(
+            `Corner before wall ${n} °`,
+            num(w, "ang", { id: `wall-${n}-ang`, kind: "n", step: 1, min: 1, max: 359, on: "surf", after: update })
+          )
+        );
+      else g.append(el("span"));
+      if (walls.length > 2) {
+        const x = btn(
+          "Remove",
+          () => {
+            walls.splice(i, 1);
+            renumber((k) => k === n ? null : k > n ? k - 1 : k);
+            syncRoom();
+            changed("surf");
+            render();
+          },
+          "btn sm ghost"
+        );
+        x.setAttribute("aria-label", `Remove wall ${n}`);
+        g.append(x);
+      }
+      out.push(g);
+    });
+    const add4 = btn("+ Add wall", () => {
+      walls.push({ len: 2, ang: 90 });
+      renumber((k) => k === walls.length ? k + 1 : k);
+      syncRoom();
+      changed("surf");
+      render();
+      document.getElementById(`wall-${walls.length}-len`)?.focus();
+    });
+    update();
+    out.push(
+      add4,
+      status,
+      el(
+        "p",
+        "note",
+        "Go round the room in order, measuring each wall. A corner angle is as measured inside the room: 90° for an ordinary corner, 270° for the inside corner of an L, 135° for a cut corner. The last wall is added to close the room."
+      )
+    );
+    return out;
+  }
+  function renderLook() {
+    const L = S.look;
+    const s = sec(S.mode === "model" ? "Model display" : "Venue display");
+    const ps = el("div", "seg");
+    LOOK_PRESETS.forEach(([n, v]) => {
+      const b = btn(
+        n,
+        () => {
+          Object.assign(L, v);
+          changed("look");
+          render();
+        },
+        ""
+      );
+      b.setAttribute("aria-pressed", Object.keys(v).every((k) => L[k] === v[k]) ? "true" : "false");
+      ps.append(b);
+    });
+    s.append(ps);
+    const g = el("div", "grid2");
+    const cs = el("select");
+    cs.id = "f-look-col";
+    [...LOOK_COLS, ["custom", "Custom…"]].forEach(([v, l]) => {
+      const o = el("option");
+      o.value = v;
+      o.textContent = l;
+      cs.append(o);
+    });
+    const known = LOOK_COLS.some((c) => c[0] === L.col);
+    cs.value = known ? L.col : "custom";
+    const cc = el("input");
+    cc.type = "color";
+    cc.id = "f-look-custom";
+    cc.value = L.col === "theme" ? "#c3cad3" : L.col;
+    cc.style.height = "28px";
+    cc.hidden = known;
+    cs.addEventListener("change", () => {
+      if (cs.value === "custom") {
+        cc.hidden = false;
+        L.col = cc.value;
+      } else {
+        cc.hidden = true;
+        L.col = cs.value;
+      }
+      changed("look");
+    });
+    cc.addEventListener("input", () => {
+      L.col = cc.value;
+      changed("look");
+    });
+    const cw = el("div", "row");
+    cw.append(cs, cc);
+    g.append(
+      fld("Colour", cw),
+      fld(
+        "Style",
+        sel(
+          L,
+          "style",
+          [
+            ["solid", "Solid"],
+            ["ghost", "See-through"],
+            ["lines", "Lines only"]
+          ],
+          { id: "f-look-style", on: "look", after: () => render() }
+        )
+      )
+    );
+    g.append(
+      fld(
+        "Pattern",
+        sel(
+          L,
+          "pat",
+          [
+            ["none", "None"],
+            ["grid", "Grid lines"],
+            ["check", "Checker"]
+          ],
+          { id: "f-look-pat", on: "look", after: () => render() }
+        )
+      )
+    );
+    if (L.pat !== "none") {
+      const sz = S.units === "ft" ? [1, 2, 3, 5, 10].map((f) => [String(+(f / FT).toFixed(4)), f + " ft"]) : [0.25, 0.5, 1, 2, 5].map((m) => [String(m), m + " m"]);
+      if (!sz.some((o) => +o[0] === +L.gs)) sz.push([String(L.gs), fmtLen(+L.gs, 2)]);
+      const gs = sel(L, "gs", sz, { id: "f-look-gs", on: "look" });
+      gs.value = sz.find((o) => +o[0] === +L.gs)[0];
+      g.append(fld("Pattern size", gs));
+    }
+    if (L.style === "ghost") {
+      const op = el("input");
+      op.type = "range";
+      op.min = 0.05;
+      op.max = 0.9;
+      op.step = 0.05;
+      op.id = "f-look-op";
+      op.value = L.op;
+      op.addEventListener("input", () => {
+        L.op = +op.value;
+        changed("look");
+      });
+      g.append(fld("Opacity", op, { wide: true }));
+    }
+    s.append(g);
+    const r = el("div", "row");
+    r.append(chk(L, "shade", "Shade faces by direction", { on: "look" }));
+    if (S.mode === "model" || S.mode === "indoor") r.append(chk(L, "edges", "Edge lines", { on: "look" }));
+    s.append(r);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Changes how the " + (S.mode === "model" ? "imported model" : "walls, floors and stage") + " are drawn so beams, screens and equipment stand out. It doesn’t change any light readings: surfaces still receive and block light as before, and gain still sets how much they reflect. The pattern is fixed to the venue, so the grid also helps judge distances."
+      )
+    );
+    panel.append(s);
+  }
+  function renderVenue() {
+    const s1 = sec("Venue type");
+    const seg = el("div", "seg");
+    [
+      ["indoor", "Indoor gallery"],
+      ["theatre", "Theatre"],
+      ["outdoor", "Outdoor site"],
+      ["model", "Imported model"]
+    ].forEach(([v, l]) => {
+      const b = btn(
+        l,
+        () => {
+          S.mode = v;
+          changed("surf");
+          render();
+        },
+        ""
+      );
+      b.setAttribute("aria-pressed", S.mode === v ? "true" : "false");
+      seg.append(b);
+    });
+    s1.append(seg);
+    panel.append(s1);
+    if (S.mode === "model") {
+      renderModel();
+    } else if (S.mode === "theatre") {
+      renderTheatre();
+    } else if (S.mode === "indoor") {
+      const s = sec("Room");
+      const draw = btn(drawTool ? "Stop drawing" : "Draw the room on the plan", () => setDrawTool(!drawTool));
+      draw.id = "drawRoomBtn";
+      draw.setAttribute("aria-pressed", drawTool ? "true" : "false");
+      draw.title = "Switches to Top view: click each corner of the room in turn, then the first corner again to close it.";
+      s.append(roomShapeSeg(), draw);
+      if (Array.isArray(S.room.shape)) {
+        const g = el("div", "grid3");
+        g.append(fld("Height", num(S.room, "H", { min: 2, max: 60, on: "surf" })));
+        s.append(g, ...wallRows());
+      } else {
+        const g = el("div", "grid3");
+        g.append(
+          fld("Length (Z)", num(S.room, "L", { min: 2, max: 200, on: "surf" })),
+          fld("Width (X)", num(S.room, "W", { min: 2, max: 200, on: "surf" })),
+          fld("Height", num(S.room, "H", { min: 2, max: 60, on: "surf" }))
+        );
+        s.append(g);
+      }
+      const g2 = el("div", "grid3");
+      g2.append(
+        fld("Wall gain", num(S.room, "wallGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
+        fld("Floor gain", num(S.room, "floorGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
+        fld("Ceiling gain", num(S.room, "ceilGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" }))
+      );
+      s.append(g2);
+      const r = el("div", "row");
+      r.append(
+        chk(S.room, "walls", "Walls receive light", { on: "surf" }),
+        chk(S.room, "floor", "Floor", { on: "surf" }),
+        chk(S.room, "ceil", "Ceiling", { on: "surf" })
+      );
+      s.append(r);
+      s.append(
+        el(
+          "p",
+          "note",
+          "Gain is the surface reflectance vs. a matte white reference: white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. " + (Array.isArray(S.room.shape) ? "Wall 1 runs along X from the origin and the room runs toward +Z." : "The front wall sits at Z = 0 and the room runs toward +Z.")
+        )
+      );
+      panel.append(s);
+      renderDoors();
+    } else {
+      const s = sec("Site & ground slope");
+      const g = el("div", "grid2");
+      g.append(
+        fld("Site length (Z)", num(S.site, "L", { min: 5, max: 1e3, on: "surf" })),
+        fld("Site width (X)", num(S.site, "W", { min: 5, max: 1e3, on: "surf" }))
+      );
+      g.append(
+        fld("Rise", num(S.site, "rise", { kind: "n", step: 0.1, min: -50, max: 50, on: "surf" }), { ro: "grade" }),
+        fld("Run", num(S.site, "run", { kind: "n", step: 0.5, min: 0.1, max: 1e3, on: "surf" }))
+      );
+      g.append(
+        fld("Uphill direction (°)", num(S.site, "dir", { kind: "n", step: 5, min: -180, max: 180, on: "surf" })),
+        fld("Ground gain", num(S.site, "gain", { kind: "n", step: 0.02, min: 0, max: 1.5, on: "surf" }))
+      );
+      s.append(g);
+      s.append(
+        el(
+          "p",
+          "note",
+          "Rise over run sets the slope of the field (1 over 12 ≈ 8.3% grade). Direction 0° means the ground climbs toward the back of the site (+Z), like a hillside audience facing a screen at the front. Projectors, screens and people all sit on the slope at their positions; their heights are measured from the ground under them."
+        )
+      );
+      panel.append(s);
+    }
+    renderLook();
+    const s3 = sec("Light & planning");
+    const g3 = el("div", "grid2");
+    const ambOpts = AMBIENT.map((a) => [String(a[0]), a[1]]);
+    const amb = el("select");
+    amb.id = "f-amb-preset";
+    const o0 = el("option");
+    o0.value = "";
+    o0.textContent = "Preset…";
+    amb.append(o0);
+    ambOpts.forEach((o) => {
+      const op = el("option");
+      op.value = o[0];
+      op.textContent = o[1];
+      amb.append(op);
+    });
+    amb.addEventListener("change", () => {
+      if (amb.value) {
+        S.ambient = +amb.value;
+        changed();
+        render();
+      }
+    });
+    g3.append(
+      fld("Ambient light (lux)", num(S, "ambient", { kind: "n", step: 0.1, min: 0, max: 1e5 })),
+      fld("Ambient preset", amb)
+    );
+    g3.append(
+      fld("Lumen derate %", num(S, "derate", { kind: "n", step: 1, min: 10, max: 120 }), {}),
+      fld("Uniformity %", num(S, "uniformity", { kind: "n", step: 1, min: 50, max: 100 }))
+    );
+    g3.append(
+      fld(`Target (nits)`, num(S, "target", { kind: "n", step: 5, min: 1, max: 5e3, after: () => drawLegend() }), {
+        ro: "targetfl"
+      }),
+      fld(
+        "Resolution",
+        sel(
+          S,
+          "quality",
+          [
+            ["fine", "Fine (slower)"],
+            ["draft", "Draft (faster)"]
+          ],
+          { on: "surf" }
+        )
+      )
+    );
+    s3.append(g3);
+    s3.append(
+      el(
+        "p",
+        "note",
+        `Lumen derate scales every projector’s spec-sheet lumens before any brightness is calculated (${S.derate}% now), because installed projectors rarely reach their rated output once lamps or lasers age and colour is calibrated. 100% uses the raw spec figures.`
+      )
+    );
+    s3.append(
+      el(
+        "p",
+        "note",
+        "Derate covers calibration, colour correction and laser/lamp ageing (80–85% is a common planning figure). Uniformity models the corner fall-off of the lens. Typical targets: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light."
+      )
+    );
+    panel.append(s3);
+    renderGuides();
+  }
+  function fillSeats(where) {
+    const g = thG(), t = g.t;
+    const out = [];
+    if (where === "house") {
+      S.people = S.people.filter((h) => h.aud !== "house");
+      const z0 = g.zA + t.seatFront, z1 = Math.min(z0 + t.seatD, g.L - 0.4);
+      for (let z = z0 + 0.45; z <= z1 - 0.2; z += Math.max(0.5, t.rowPitch))
+        for (let x = g.cx - t.seatW / 2 + 0.3; x <= g.cx + t.seatW / 2 - 0.3 + 1e-6; x += Math.max(0.4, t.seatPitch))
+          out.push(newPerson({ type: "chair", x: +x.toFixed(3), z: +z.toFixed(3), yaw: 180, aud: "house" }));
+    } else {
+      S.people = S.people.filter((h) => h.aud !== "bal");
+      if (!t.bal) return 0;
+      const rows = Math.max(1, Math.round(t.balRows));
+      const pitch = Math.min(Math.max(0.5, t.rowPitch), (t.balD - 0.6) / rows);
+      for (let r = 0; r < rows; r++) {
+        const z = g.zB + 0.55 + r * pitch;
+        for (let x = g.cx - t.houseW / 2 + 0.8; x <= g.cx + t.houseW / 2 - 0.8 + 1e-6; x += Math.max(0.4, t.seatPitch))
+          out.push(
+            newPerson({ type: "chair", x: +x.toFixed(3), z: +z.toFixed(3), yaw: 180, aud: "bal", lvl: "balcony" })
+          );
+      }
+    }
+    S.people.push(...out);
+    return out.length;
+  }
+  function thPlace(where) {
+    const p = curProj();
+    if (!p) {
+      toast("Select a projector on the Projectors tab first.");
+      return;
+    }
+    const g = thG(), t = g.t;
+    p.x = g.cx;
+    p.lvl = "floor";
+    if (where === "booth") {
+      p.z = +(g.L - 0.7).toFixed(3);
+      p.lvl = t.bal ? "balcony" : "floor";
+      p.h = t.bal ? Math.min(2.6, t.houseH - t.balH - 0.5) : Math.max(2, t.houseH - 1.5 - (g.L - 0.7 - g.zA) * g.rake);
+    } else if (where === "rail") {
+      if (!t.bal) {
+        toast("Turn on the balcony first.");
+        return;
+      }
+      p.z = +(g.zB - 0.35).toFixed(3);
+      p.h = +(t.balH + 0.9 - groundY(p.x, p.z)).toFixed(3);
+    } else if (where === "foh") {
+      p.z = +(g.zA + t.houseL * 0.3).toFixed(3);
+      p.h = +(t.houseH - 0.8 - groundY(p.x, p.z)).toFixed(3);
+    } else if (where === "rear") {
+      p.z = 0.9;
+      p.h = 3.5;
+    }
+    p.yaw = where === "rear" ? 180 : 0;
+    changed("obj");
+    fitProj(p, "aim");
+    if (where === "rear") {
+      const sc = targetScreen(p);
+      if (sc && !sc.rear) toast("Tip: tick “Rear-projection screen” on the target screen so light from behind counts.");
+    }
+  }
+  function renderTheatre() {
+    const t = S.th;
+    const o = { on: "surf" };
+    const a = sec("Proscenium opening");
+    const g1 = el("div", "grid2");
+    g1.append(
+      fld("Opening width", num(t, "proW", { min: 2, max: 60, ...o })),
+      fld("Opening height", num(t, "proH", { min: 2, max: 30, ...o }))
+    );
+    a.append(g1);
+    a.append(
+      el(
+        "p",
+        "note",
+        "The opening is measured from the stage floor up. The proscenium wall blocks any beam that misses the opening, so front-of-house projectors aiming at an upstage cyc show exactly what gets through."
+      )
+    );
+    panel.append(a);
+    const b = sec("Stage");
+    const g2 = el("div", "grid3");
+    g2.append(
+      fld("Stage width", num(t, "stageW", { min: 2, max: 80, ...o })),
+      fld("Stage depth", num(t, "stageD", { min: 1, max: 60, ...o })),
+      fld("Deck height", num(t, "stageH", { min: 0, max: 3, ...o }))
+    );
+    g2.append(
+      fld("Fly / grid height", num(t, "flyH", { min: 3, max: 50, ...o })),
+      fld("Apron depth", num(t, "apron", { min: 0, max: 15, ...o })),
+      fld("Apron width", num(t, "apronW", { min: 1, max: 80, ...o }))
+    );
+    g2.append(
+      fld("Stage floor gain", num(t, "stageGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o })),
+      fld("Cyc / back wall gain", num(t, "cycGain", { kind: "n", step: 0.05, min: 0, max: 2, ...o })),
+      fld("House surfaces gain", num(t, "wallGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o }))
+    );
+    b.append(g2);
+    b.append(
+      el(
+        "p",
+        "note",
+        "Z = 0 is the upstage wall. The stage runs to the proscenium line, then the apron. Screens, risers and performers placed on the stage sit on the deck automatically."
+      )
+    );
+    panel.append(b);
+    const c = sec("House");
+    const g3 = el("div", "grid3");
+    g3.append(
+      fld("House width", num(t, "houseW", { min: 3, max: 100, ...o })),
+      fld("House length", num(t, "houseL", { min: 3, max: 120, ...o })),
+      fld("Ceiling height", num(t, "houseH", { min: 3, max: 40, ...o }))
+    );
+    g3.append(
+      fld("Rake rise", num(t, "rise", { kind: "n", step: 0.1, min: 0, max: 10, ...o }), { ro: "rake" }),
+      fld("Rake run", num(t, "run", { kind: "n", step: 0.5, min: 0.5, max: 100, ...o }))
+    );
+    c.append(g3);
+    panel.append(c);
+    const d = sec("Seating area", [
+      btn("Fill house seats", () => {
+        const n = fillSeats("house");
+        changed("obj");
+        render();
+        toast(`Seated ${n} audience members.`);
+      }),
+      btn(
+        "Clear",
+        () => {
+          S.people = S.people.filter((h) => h.aud !== "house");
+          changed("obj");
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    const g4 = el("div", "grid3");
+    g4.append(
+      fld("Seating width", num(t, "seatW", { min: 1, max: 100, ...o })),
+      fld("Seating depth", num(t, "seatD", { min: 1, max: 120, ...o })),
+      fld("First row from stage edge", num(t, "seatFront", { min: 0, max: 30, ...o }))
+    );
+    g4.append(
+      fld("Row pitch", num(t, "rowPitch", { min: 0.5, max: 3, on: "none" })),
+      fld("Seat width", num(t, "seatPitch", { min: 0.4, max: 2, on: "none" }))
+    );
+    d.append(g4);
+    d.append(
+      el(
+        "p",
+        "note",
+        "The dashed outline on the rake marks the seating area. Filling seats places seated audience members facing the stage; a large house slows the calculation, so widen row pitch to sample every other row."
+      )
+    );
+    panel.append(d);
+    const e = sec("Balcony", [
+      btn("Fill balcony", () => {
+        const n = fillSeats("bal");
+        changed("obj");
+        render();
+        toast(n ? `Seated ${n} on the balcony.` : "Turn on the balcony first.");
+      }),
+      btn(
+        "Clear",
+        () => {
+          S.people = S.people.filter((h) => h.aud !== "bal");
+          changed("obj");
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    e.append(chk(t, "bal", "Theatre has a balcony", { on: "surf", after: () => render() }));
+    if (t.bal) {
+      const g5 = el("div", "grid3");
+      g5.append(
+        fld("Balcony floor height", num(t, "balH", { min: 1.5, max: 30, ...o })),
+        fld("Balcony depth", num(t, "balD", { min: 1, max: 40, ...o })),
+        fld("Balcony rows", num(t, "balRows", { kind: "n", step: 1, min: 1, max: 30, on: "none" }))
+      );
+      e.append(g5);
+      e.append(
+        el(
+          "p",
+          "note",
+          "Height is measured from the house floor at the stage end. The balcony front (fascia) and underside block light, so check booth throws over it and under-balcony sightlines."
+        )
+      );
+    }
+    panel.append(e);
+    const f = sec("Place the selected projector");
+    const r = el("div", "row");
+    r.append(
+      btn("Booth (back of house)", () => thPlace("booth")),
+      btn("Balcony rail", () => thPlace("rail")),
+      btn("FOH catwalk", () => thPlace("foh")),
+      btn("Upstage, rear projection", () => thPlace("rear"))
+    );
+    f.append(r);
+    f.append(
+      el(
+        "p",
+        "note",
+        "Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Zoom to fill."
+      )
+    );
+    panel.append(f);
   }
 
   // src/state/presets.js
@@ -12640,219 +13235,6 @@ textarea.notes {
     p.zoom = clamp((tr - a) / (b - a), 0, 1);
   }
 
-  // src/ui/panels/doors.js
-  function settle(o, first) {
-    const walls = roomWalls(), all = openingsNow(walls);
-    const order = [...walls].sort(
-      (a, b) => (b.key === first) - (a.key === first) || (b.key === "wB") - (a.key === "wB") || b.len - a.len
-    );
-    if (o.sill + o.h > S.room.H) o.h = Math.max(0.3, S.room.H - o.sill);
-    for (const w of order) {
-      const at = freeSpot(
-        w.len,
-        o.w,
-        all.filter((x) => x.wall === w && x.p && x.o !== o).map((x) => x.p)
-      );
-      if (at == null) continue;
-      o.wall = w.key;
-      o.at = +at.toFixed(4);
-      return true;
-    }
-    return false;
-  }
-  function add2(o) {
-    if (!settle(o, o.wall)) {
-      toast("No wall has room for another one. Make a wall longer, or move a door along.");
-      return;
-    }
-    S.room.openings = [...S.room.openings || [], o];
-    S.sel = { kind: "opn", id: o.id };
-    changed("surf");
-    render();
-    const f = $("#f-" + o.id + "-name");
-    if (f) f.focus();
-  }
-  function startOf(wall, walls) {
-    if (!wall) return "wall start";
-    if (wall.key === "wF" || wall.key === "wB") return "left wall";
-    if (wall.key === "wL" || wall.key === "wR") return "front wall";
-    const i = walls.indexOf(wall);
-    return walls[(i + walls.length - 1) % walls.length].label;
-  }
-  var said = "";
-  function updateDoors() {
-    if (tab !== "venue") return;
-    const ul = $("#doorwarn");
-    if (!ul) return;
-    const ws = openingWarnings(), all = openingsNow();
-    const html = ws.length ? ws.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("") : all.length ? '<li class="ok">Nothing stands in a doorway.</li>' : "";
-    if (html !== said || !ul.childNodes.length) ul.innerHTML = said = html;
-    for (const x of all) {
-      const t = $(`[data-op="${x.o.id}"]`);
-      if (t) t.textContent = openingText(x);
-      const c = $("#opclear");
-      if (c && S.sel && S.sel.id === x.o.id)
-        c.textContent = isDoorway(x.o) ? `Clear width to walk through: about ${fmtLen(clearWidth(x.o))}${x.o.kind === "door" ? " with the door fully open" : ""}.` : "Too high or too low to walk through, so it works as a window or hatch.";
-    }
-  }
-  function renderDoors() {
-    const walls = roomWalls(), all = openingsNow(walls);
-    const s = sec("Doors & openings", [
-      btn("+ Add door", () => add2(newOpening("door"))),
-      btn("+ Add opening", () => add2(newOpening("opening")))
-    ]);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Real holes in the wall: you can see, walk and project through them, and a closed door blocks light and sight. Drag one along its wall in the 3D view. A wall with an opening blocks light from behind it everywhere else."
-      )
-    );
-    const list2 = el("div", "list");
-    all.forEach((x2) => {
-      const it = el("button", "item");
-      it.type = "button";
-      it.setAttribute("aria-current", S.sel && S.sel.id === x2.o.id ? "true" : "false");
-      const d = el("span", "dot");
-      d.style.background = x2.o.kind === "door" ? "var(--prop)" : "transparent";
-      d.style.border = "1px solid var(--edge)";
-      const mid = el("div"), sub = el("div", "sub");
-      mid.style.minWidth = "0";
-      sub.dataset.op = x2.o.id;
-      mid.append(el("div", "nm", esc(x2.o.name)), sub);
-      it.append(d, mid, el("div", "ro"));
-      it.addEventListener("click", () => select("opn", x2.o.id));
-      list2.append(it);
-    });
-    if (!all.length) list2.append(el("p", "note", "No doors or openings yet."));
-    const warn = el("ul", "msgs");
-    warn.id = "doorwarn";
-    warn.setAttribute("role", "status");
-    s.append(list2, warn);
-    if (all.length)
-      s.append(
-        el(
-          "p",
-          "note",
-          "Clear widths and blocked-door warnings are a planning aid, not a code check. Confirm exits, door widths and routes with the venue and your local fire authority."
-        )
-      );
-    panel.append(s);
-    const x = S.sel && S.sel.kind === "opn" && all.find((a) => a.o.id === S.sel.id);
-    if (x) panel.append(editor(x, walls));
-  }
-  function editor({ o, wall }, walls) {
-    const door = o.kind === "door", on = "surf";
-    const e = sec(o.name, [
-      btn("Duplicate", () => add2({ ...o, id: uid("d"), name: o.name + " copy" })),
-      btn(
-        "Delete",
-        () => {
-          S.room.openings = S.room.openings.filter((a) => a !== o);
-          if (!S.room.openings.length) delete S.room.openings;
-          S.sel = null;
-          changed(on);
-          render();
-        },
-        "btn sm danger"
-      )
-    ]);
-    const nm = el("input");
-    nm.type = "text";
-    nm.id = "f-" + o.id + "-name";
-    nm.value = o.name;
-    nm.addEventListener("input", () => {
-      o.name = nm.value;
-      changed(on);
-    });
-    const place = {
-      id: o.id,
-      get at() {
-        const x = openingsNow().find((a) => a.o === o);
-        return x && x.p ? x.p.x0 : o.at;
-      },
-      set at(v) {
-        o.at = v;
-      },
-      wall: o.wall || ""
-    };
-    const g = el("div", "grid2");
-    g.append(
-      fld("Name", nm, { wide: true }),
-      fld(
-        "Type",
-        sel(
-          o,
-          "kind",
-          [
-            ["door", "Door"],
-            ["opening", "Opening (no door)"]
-          ],
-          { on, after: () => render() }
-        )
-      ),
-      fld(
-        "Wall",
-        sel(
-          place,
-          "wall",
-          [...wall ? [] : [["", "Choose a wall…"]], ...walls.map((w) => [w.key, `${w.label} (${fmtLen(w.len, 1)})`])],
-          {
-            on,
-            after: () => {
-              const w = walls.find((a) => a.key === place.wall);
-              if (!w) return;
-              o.wall = w.key;
-              const near = openingsNow().find((a) => a.o === o);
-              const taken = openingsNow().some(
-                (a) => a.o !== o && a.p && near.p && a.wall === near.wall && holesOverlap(a.p, near.p)
-              );
-              if (taken) settle(o, w.key);
-              render();
-            }
-          }
-        )
-      ),
-      fld(`Distance from ${startOf(wall, walls)}`, num(place, "at", { min: 0, max: 500, on })),
-      fld("Width", num(o, "w", { min: 0.3, max: 100, on })),
-      fld("Height", num(o, "h", { min: 0.3, max: 60, on })),
-      fld("Bottom above floor", num(o, "sill", { min: 0, max: 59, on }))
-    );
-    if (door)
-      g.append(
-        fld(
-          "Hinges, seen from inside",
-          sel(
-            o,
-            "hinge",
-            [
-              ["l", "On the left"],
-              ["r", "On the right"]
-            ],
-            { on }
-          )
-        ),
-        fld(
-          "Opens",
-          sel(
-            o,
-            "swing",
-            [
-              ["in", "Into the room"],
-              ["out", "Out of the room"]
-            ],
-            { on }
-          )
-        )
-      );
-    e.append(g);
-    if (door) e.append(chk(o, "open", "Door is open", { on }));
-    const c = el("p", "note");
-    c.id = "opclear";
-    e.append(c);
-    return e;
-  }
-
   // src/ui/readouts.js
   function setRO(k, html) {
     document.querySelectorAll(`[data-ro="${k}"]`).forEach((e) => e.innerHTML = html);
@@ -13041,7 +13423,7 @@ textarea.notes {
       }).map((p2) => p2.name);
       setRO(
         "sread",
-        `<dt>Area</dt><dd>${S.units === "ft" ? (x.w * x.h * FT * FT).toFixed(1) + " ft²" : (x.w * x.h).toFixed(1) + " m²"}</dd><dt>Chord width</dt><dd>${fmtLen(chordOf(x))}</dd>${arcVOf(x) ? `<dt>Chord height</dt><dd>${fmtLen(chordHOf(x))}</dd>` : ""}<dt>Covered</dt><dd>${pct(st.cov)}</dd><dt>Average</dt><dd>${fmtL(st.avg, x.gain)}</dd><dt>Min – max</dt><dd>${fmtL(st.mn, x.gain)} – ${fmtL(st.mx, x.gain)}</dd><dt>Uniformity</dt><dd>${pct(u)}</dd><dt>Blend overlap</dt><dd>${pct(st.ov)}</dd><dt>Shadowed by people</dt><dd>${pct(st.shd)}</dd><dt>Contrast at ${S.ambient} lx</dt><dd>${isFinite(st.contrast) ? st.contrast.toFixed(0) + ":1" : "∞"}</dd><dt>Aimed here</dt><dd>${hitters.length ? esc(hitters.join(", ")) : "—"}</dd>`
+        `<dt>Area</dt><dd>${S.units === "ft" ? (x.w * x.h * FT * FT).toFixed(1) + " ft²" : (x.w * x.h).toFixed(1) + " m²"}</dd><dt>Chord width</dt><dd>${fmtLen(chordOf(x))}</dd>${arcVOf(x) ? `<dt>Chord height</dt><dd>${fmtLen(chordHOf(x))}</dd>` : ""}<dt>Covered</dt><dd>${pct(st.cov)}</dd><dt>Average</dt><dd>${fmtL(st.avg, x.gain)}</dd><dt>Min – max</dt><dd>${fmtL(st.mn, x.gain)} – ${fmtL(st.mx, x.gain)}</dd><dt>Uniformity</dt><dd>${pct(u)}</dd><dt>Blend overlap</dt><dd>${pct(st.ov)}</dd><dt>Shadowed by people${S.furniture ? " and furniture" : ""}</dt><dd>${pct(st.shd)}</dd><dt>Contrast at ${S.ambient} lx</dt><dd>${isFinite(st.contrast) ? st.contrast.toFixed(0) + ":1" : "∞"}</dd><dt>Aimed here</dt><dd>${hitters.length ? esc(hitters.join(", ")) : "—"}</dd>`
       );
       const ws = shadowGroups(st).map((g) => ({ lvl: "bad", t: shadowText(g, x, st.sf.N) }));
       const ww = wallWarning(x, "scr");
@@ -13821,7 +14203,7 @@ textarea.notes {
 <figure class="sh-hero"><img src="${hero}" alt="3D view of the plan"><figcaption>${VIEW_CAP[v1] || ""}</figcaption></figure>
 <div class="sh-two"><figure><img src="${img2}" alt=""><figcaption>${VIEW_CAP[v2]}</figcaption></figure><figure><img src="${img3}" alt=""><figcaption>Plan view from above, brightness</figcaption></figure></div>
 ${lumBar()}
-<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join("")}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ""}</section>
+<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join("")}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ""}${S.furniture ? `<p>Furniture: ${esc(furnitureLines().join("; "))}.</p>` : ""}</section>
 ${S.projectors.length ? `<section><h2>Artwork</h2><div class="sh-art">${art}</div></section>` : ""}
 <section><h2>Equipment</h2><div class="sh-tbl"><table><thead><tr><th>Qty</th><th>Item</th><th>Detail</th><th>Cost</th></tr></thead><tbody>${eq || '<tr><td colspan="4">No equipment in this plan.</td></tr>'}</tbody></table></div></section>
 ${S.screens.length ? `<section><h2>How it performs</h2><div class="sh-tbl"><table><thead><tr><th>Screen</th><th>Average</th><th>Against target</th><th>Covered</th><th>Uniformity</th><th>Contrast</th></tr></thead><tbody>${perf}</tbody></table></div>${sum.pix ? `<p class="sh-small">Largest projected pixel about ${fmtPix(sum.pix)} across (measured on the lens axis).</p>` : ""}</section>` : ""}
@@ -14978,6 +15360,17 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       );
       panel.append(so);
     }
+    if (S.furniture) {
+      const sf = sec("Furniture");
+      sf.append(
+        el(
+          "ul",
+          "msgs",
+          furnitureLines().map((t) => `<li>${esc(t)}</li>`).join("")
+        )
+      );
+      panel.append(sf);
+    }
     if (S.guides.length) {
       const sg = sec("Guides");
       const wg = el("div", "tblwrap");
@@ -15204,6 +15597,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       lines.push("", "DOORS AND OPENINGS (planning aid, not a code check)");
       ops.forEach((x) => lines.push(`- ${x.o.name}: ${openingText(x)}`));
     }
+    if (S.furniture) lines.push("", "FURNITURE", ...furnitureLines().map((t) => "- " + t));
     if (S.guides.length) {
       lines.push("", "GUIDES");
       S.guides.forEach((g) => lines.push(`- ${g.name}: ${RUN_NAME[g.run]}, ${guideText(g)}`));
@@ -15496,919 +15890,890 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     }
     const sh = el("div", "note");
     sh.style.marginTop = "4px";
-    sh.textContent = "Darkened patches = people shadows";
+    sh.textContent = `Darkened patches = ${S.furniture ? "shadows of people and furniture" : "people shadows"}`;
     lg.append(sh);
   }
 
-  // src/ui/panels/catalog.js
-  var NP = { mfr: "", name: "", lm: 1e4, rw: 1920, rh: 1200, tech: "", fam: "" };
-  var NL = { name: "", min: 1.2, max: 1.8, lm: 100, note: "" };
-  function txt(obj, key, id, ph) {
-    const i = el("input");
-    i.type = "text";
-    i.id = id;
-    i.value = obj[key] || "";
-    if (ph) i.placeholder = ph;
-    i.addEventListener("input", () => {
-      obj[key] = i.value;
+  // src/ui/panels/furniture.js
+  var all = () => S.furniture || [];
+  var sizeText = (f) => `${fmtLen(f.w)} × ${fmtLen(f.d)}, ${fmtLen(f.h)} high`;
+  function furnitureLines() {
+    const by = {};
+    all().forEach((f) => {
+      const t = `${FURN[f.kind].label}, ${sizeText(f)}`;
+      by[t] = (by[t] || 0) + 1;
     });
-    return i;
+    return Object.entries(by).map(([t, n]) => `${n} × ${t}`);
   }
-  function curProj() {
-    return S.sel && S.sel.kind === "proj" && S.projectors.find((x) => x.id === S.sel.id);
-  }
-  function renderEquipment() {
-    const s = sec("My equipment", [btn("Import / export", equipModal)]);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Projectors and lenses you add here are kept in this browser, travel inside saved plans, and appear in every projector’s model and lens lists. Your own lenses are offered for every projector."
-      )
-    );
-    const cp = curProj();
-    const lp = el("div", "list");
-    LIB.projectors.forEach((u) => {
-      const it = el("div", "item");
-      it.style.cursor = "default";
-      const d = el("span", "dot");
-      d.style.background = "var(--accent)";
-      const mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(
-        el("div", "nm", esc((u.mfr ? u.mfr + " " : "") + u.name)),
-        el(
-          "div",
-          "sub",
-          `${(+u.lm).toLocaleString()} lm · ${u.rw}×${u.rh}${u.fam && FAM[u.fam] ? " · " + esc(FAM[u.fam].name) : ""}`
-        )
-      );
-      const r = el("div", "row");
-      if (cp)
-        r.append(
-          btn("Use on " + cp.name, () => {
-            cp.model = u.id;
-            cp.lens = defaultLens2(modelOf2(cp));
-            changed("obj");
-            setTab("proj");
-          })
-        );
-      r.append(
-        btn(
-          "Remove",
-          () => {
-            LIB.projectors = LIB.projectors.filter((x) => x !== u);
-            saveLib();
-            changed("obj");
-            render();
-          },
-          "btn sm danger"
-        )
-      );
-      it.append(d, mid, r);
-      lp.append(it);
-    });
-    LIB.lenses.forEach((l) => {
-      const it = el("div", "item");
-      it.style.cursor = "default";
-      const d = el("span", "dot");
-      d.style.background = "var(--edge)";
-      const mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(
-        el("div", "nm", "Lens: " + esc(l.name)),
-        el(
-          "div",
-          "sub",
-          `${(+l.min).toFixed(2)}–${(+l.max).toFixed(2)}:1 · ${l.lm || 100}% brightness${l.note ? " · " + esc(l.note) : ""}`
-        )
-      );
-      const r = el("div", "row");
-      if (cp)
-        r.append(
-          btn("Use on " + cp.name, () => {
-            cp.lens = l.id;
-            changed("obj");
-            setTab("proj");
-          })
-        );
-      r.append(
-        btn(
-          "Remove",
-          () => {
-            LIB.lenses = LIB.lenses.filter((x) => x !== l);
-            saveLib();
-            changed("obj");
-            render();
-          },
-          "btn sm danger"
-        )
-      );
-      it.append(d, mid, r);
-      lp.append(it);
-    });
-    if (!LIB.projectors.length && !LIB.lenses.length)
-      lp.append(el("p", "note", "Nothing saved yet. Add a projector or lens below, or import a list."));
-    s.append(lp);
-    panel.append(s);
-    const a = sec("Add a projector");
-    const g = el("div", "grid2");
-    g.append(
-      fld("Maker", txt(NP, "mfr", "f-np-mfr", "e.g. Panasonic")),
-      fld("Model", txt(NP, "name", "f-np-name", "e.g. PT-RQ35K"))
-    );
-    g.append(
-      fld("Lumens", num(NP, "lm", { kind: "n", step: 500, min: 100, max: 2e5, id: "f-np-lm", on: "none" })),
-      fld("Technology", txt(NP, "tech", "f-np-tech", "e.g. 3DLP laser"))
-    );
-    g.append(
-      fld("Native width px", num(NP, "rw", { kind: "n", min: 100, max: 2e4, id: "f-np-rw", on: "none" })),
-      fld("Native height px", num(NP, "rh", { kind: "n", min: 100, max: 2e4, id: "f-np-rh", on: "none" }))
-    );
-    g.append(
-      fld(
-        "Lens family",
-        sel(NP, "fam", [["", "Only my own lenses"], ...Object.entries(FAM).map(([k, f]) => [k, f.name])], {
-          id: "f-np-fam",
-          on: "none"
-        }),
-        { wide: true }
-      )
-    );
-    a.append(g);
-    a.append(
-      btn(
-        "Add projector",
-        () => {
-          if (!NP.name.trim()) {
-            toast("Give the projector a model name first.");
-            return;
-          }
-          LIB.projectors.push({ id: "u-" + Math.random().toString(36).slice(2, 9), ...NP, name: NP.name.trim() });
-          saveLib();
-          NP.name = "";
-          render();
-          toast("Projector added to My equipment.");
-        },
-        "btn sm pri"
-      )
-    );
-    panel.append(a);
-    const b = sec("Add a lens");
-    const g2 = el("div", "grid2");
-    g2.append(fld("Lens name", txt(NL, "name", "f-nl-name", "e.g. ET-D3LEW300"), { wide: true }));
-    g2.append(
-      fld("Throw ratio min", num(NL, "min", { kind: "n", step: 0.01, min: 0.1, max: 30, id: "f-nl-min", on: "none" })),
-      fld("Throw ratio max", num(NL, "max", { kind: "n", step: 0.01, min: 0.1, max: 30, id: "f-nl-max", on: "none" }))
-    );
-    g2.append(
-      fld("Brightness %", num(NL, "lm", { kind: "n", step: 1, min: 10, max: 100, id: "f-nl-lm", on: "none" })),
-      fld("Note", txt(NL, "note", "f-nl-note", "optional"))
-    );
-    b.append(g2);
-    b.append(
-      el(
-        "p",
-        "note",
-        "Use the same min and max for a fixed lens. Brightness % covers lenses that lose light (many ultra-short-throw lenses run 70–85%)."
-      )
-    );
-    b.append(
-      btn(
-        "Add lens",
-        () => {
-          if (!NL.name.trim()) {
-            toast("Give the lens a name first.");
-            return;
-          }
-          LIB.lenses.push({ id: "ul-" + Math.random().toString(36).slice(2, 9), ...NL, name: NL.name.trim() });
-          saveLib();
-          NL.name = "";
-          NL.note = "";
-          changed("obj");
-          render();
-          toast("Lens added to My equipment.");
-        },
-        "btn sm pri"
-      )
-    );
-    panel.append(b);
-  }
-  function equipModal() {
-    openModal("Import or export equipment", (b) => {
-      b.append(
-        el(
-          "p",
-          "note",
-          'Copy this list to move your equipment to another browser, or paste a list (or open a .json file) to add it. Format: {"projectors":[{"mfr":"Panasonic","name":"PT-RQ35K","lm":30500,"rw":3840,"rh":2160,"fam":""}],"lenses":[{"name":"ET-D75LE6","min":1.4,"max":2.0,"lm":100}]}'
-        )
-      );
-      const ta = el("textarea");
-      ta.id = "f-lib-json";
-      ta.value = JSON.stringify(LIB, null, 1);
-      b.append(ta);
-      const r = el("div", "row");
-      r.append(
-        btn("Copy list", () => copyText(ta.value)),
-        btn(
-          "Add from text above",
-          () => {
-            try {
-              const n = mergeLib2(JSON.parse(ta.value));
-              $("#modal").hidden = true;
-              changed("obj");
-              render();
-              toast(
-                n ? `Added ${n} item${n > 1 ? "s" : ""} to My equipment.` : "Nothing new to add. Those items are already saved."
-              );
-            } catch (e) {
-              toast("That text isn’t a valid equipment list. Paste the full list, starting with {");
-            }
-          },
-          "btn sm pri"
-        )
-      );
-      const fi = el("input");
-      fi.type = "file";
-      fi.accept = ".json,application/json";
-      fi.id = "f-lib-file";
-      fi.addEventListener("change", () => {
-        const f = fi.files[0];
-        if (!f) return;
-        const rd = new FileReader();
-        rd.onload = () => {
-          ta.value = rd.result;
-        };
-        rd.readAsText(f);
-      });
-      const fl = el("label", "fld");
-      fl.append(el("span", "", "Open an equipment file"), fi);
-      b.append(r, fl);
-    });
-  }
-  function renderCatalog() {
-    renderEquipment();
-    const s = sec("Projector catalog");
-    const q = el("input");
-    q.type = "text";
-    q.id = "f-cat-q";
-    q.placeholder = "Filter: e.g. Griffyn, UDX, BenQ, short throw, 4K";
-    s.append(q);
-    const w = el("div", "tblwrap");
-    w.style.maxHeight = "46vh";
-    s.append(w);
-    const draw = () => {
-      const f = q.value.toLowerCase();
-      let h = "<table><thead><tr><th>Maker</th><th>Model</th><th>Lumens</th><th>Native</th><th>Type</th><th>Lenses</th></tr></thead><tbody>";
-      MODELS.filter(
-        (m) => !m.custom && (m.mfr + " " + m.series + " " + m.name + " " + m.lm + " " + m.tech + " " + m.rw).toLowerCase().includes(f)
-      ).forEach((m) => {
-        h += `<tr><td>${m.mfr}</td><td>${esc(m.name)}${m.spec ? " ✓" : ""}</td><td class="n">${m.lm.toLocaleString()}</td><td class="n">${m.rw}×${m.rh}</td><td>${esc(m.tech)}</td><td>${esc(FAM[m.fam].name)}${m.off ? ` · offset ${m.off}%` : ""}</td></tr>`;
-      });
-      w.innerHTML = h + "</tbody></table>";
-    };
-    q.addEventListener("input", draw);
-    draw();
-    s.append(
-      el(
-        "p",
-        "note",
-        "Lumen figures are the published class ratings as best known (✓ = checked against the current spec sheet). Christie and Barco quote ISO, ANSI and centre lumens differently; BenQ figures are ANSI lumens from BenQ’s spec pages. Most BenQ models have a built-in lens with a fixed projection offset, shown in the Lenses column. Model lists change. Choose “Custom projector…” for anything missing, such as cinema, legacy or rental-specific models."
-      )
-    );
-    panel.append(s);
-    Object.values(FAM).filter((fm) => !fm.fixed).forEach((fm) => {
-      const s2 = sec(fm.name);
-      s2.append(el("p", "note", "Source: " + esc(fm.src)));
-      const t = el("div", "tblwrap");
-      let h = "<table><thead><tr><th>Lens</th><th>Throw ratio</th><th>Notes</th></tr></thead><tbody>";
-      const CLS_NAME = {
-        LAMP: "xenon D4K / Mirage 4K / Roadie",
-        BOX: "Boxer / Mirage 304K",
-        RGB40: "D4K40 / Mirage 4K40-RGB",
-        HS13WU: "D13WU-HS",
-        HS13HD: "D13HD-HS",
-        GSO: "DWU1075 / DWU850-GS",
-        GSOHD: "DHD1075 / DHD850-GS",
-        GS599: "DWU599-GS",
-        GS599HD: "DHD599-GS",
-        CRHD: "Crimson HD",
-        CRWU: "Crimson WU"
-      };
-      const TRK = {
-        WU: "WUXGA",
-        WQ: "WQXGA",
-        N4K: "native 4K",
-        F4K: "F70/F90 4K",
-        FW: "F70/F90 WUXGA",
-        F80: "F80",
-        HS4K: "4K-HS"
-      };
-      const sht = (l) => {
-        const sv = l.sv != null ? l.sv : fm.sv, sh = l.sh != null ? l.sh : fm.sh;
-        if (!sv) return "—";
-        const H = Array.isArray(sh) ? `${sh[0]} to +${sh[1]}` : `±${sh || 0}`;
-        return `V ${sv[0]} to ${sv[1] > 0 ? "+" : ""}${sv[1]} · H ${H}` + (l.by || fm.by ? " *" : "");
-      };
-      h = h.replace("<th>Notes</th>", "<th>Shift % (default)</th><th>Notes</th>");
-      fm.lenses.forEach((l) => {
-        const r = l.tr ? Object.entries(l.tr).map(([k, v]) => `${TRK[k] || k} ${v[0] === v[1] ? v[0] : v[0] + "–" + v[1]}`).join(" · ") : (l.min === l.max ? l.min : l.min + "–" + l.max) + ":1";
-        h += `<tr><td>${esc(l.name)}</td><td class="mono">${r}</td><td class="mono">${sht(l)}</td><td>${esc([l.note, l.no ? "Not for the " + l.no.map((k) => CLS_NAME[k] || k).join(", ") : "", l.est ? "estimated" : ""].filter(Boolean).join("; "))}</td></tr>`;
-      });
-      if (fm.lenses.some((l) => l.by) || fm.by)
-        h += `<tr><td colspan="4" class="note">* differs on some bodies; the projector panel shows the range for the body you pick.</td></tr>`;
-      t.innerHTML = h + "</tbody></table>";
-      s2.append(t);
-      panel.append(s2);
-    });
-  }
-
-  // src/ui/panels/venue.js
-  function syncRoom() {
-    const r = roomShape();
-    if (r && r.pts) Object.assign(S.room, bounds(r.pts));
-  }
-  function roomShapeSeg() {
-    const seg = el("div", "seg");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", "Room shape");
-    const custom = Array.isArray(S.room.shape);
-    [
-      [false, "Rectangle"],
-      [true, "Walls (any shape)"]
-    ].forEach(([v, l]) => {
-      const b = btn(
-        l,
-        () => {
-          if (v === custom) return;
-          const lost = keepOpenings(() => {
-            if (v) {
-              const { W, L } = S.room;
-              S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
-            } else {
-              syncRoom();
-              S.room.shape = null;
-            }
-          });
-          changed("surf");
-          render();
-          if (lost) toast(lost);
-        },
-        ""
-      );
-      b.setAttribute("aria-pressed", v === custom ? "true" : "false");
-      seg.append(b);
-    });
-    return seg;
-  }
-  function renumber(to) {
-    for (const o of S.room.openings || []) {
-      const k = o.wall && to(+o.wall.slice(1));
-      o.wall = k ? "w" + k : null;
+  function add3(f) {
+    const { W, L } = siteDims();
+    for (let i = 0; i < 40 && all().some((o) => standsOn(o, f.x, f.z) || standsOn(f, o.x, o.z)); i++) {
+      const [x, z] = toPlan(f, f.w + 0.3, 0);
+      if (x < 0 || x > W || z < 0 || z > L) break;
+      f.x = +x.toFixed(3);
+      f.z = +z.toFixed(3);
     }
+    S.furniture = [...all(), f];
+    S.sel = { kind: "frn", id: f.id };
+    changed("obj");
+    drawLegend();
+    render();
+    const nm = $("#f-" + f.id + "-name");
+    if (nm) nm.focus();
   }
-  function wallRows() {
-    const walls = S.room.shape, out = [];
-    const status = el("p", "note");
-    status.setAttribute("role", "status");
-    const update = () => {
-      syncRoom();
-      const r = roomShape();
-      status.textContent = !r.pts ? r.err + " Until then the room is drawn as a rectangle." : r.close ? `The last wall, from the end of wall ${walls.length} back to the start, is ${fmtLen(r.close)}.` : `Wall ${walls.length} ends where wall 1 starts: the room is closed.`;
-    };
-    walls.forEach((w, i) => {
-      const n = i + 1, g = el("div", "grid3");
-      g.append(
-        fld(`Wall ${n} length`, num(w, "len", { id: `wall-${n}-len`, min: 0.1, max: 500, on: "surf", after: update }))
-      );
-      if (i)
-        g.append(
-          fld(
-            `Corner before wall ${n} °`,
-            num(w, "ang", { id: `wall-${n}-ang`, kind: "n", step: 1, min: 1, max: 359, on: "surf", after: update })
-          )
-        );
-      else g.append(el("span"));
-      if (walls.length > 2) {
-        const x = btn(
-          "Remove",
-          () => {
-            walls.splice(i, 1);
-            renumber((k) => k === n ? null : k > n ? k - 1 : k);
-            syncRoom();
-            changed("surf");
-            render();
-          },
-          "btn sm ghost"
-        );
-        x.setAttribute("aria-label", `Remove wall ${n}`);
-        g.append(x);
-      }
-      out.push(g);
-    });
-    const add3 = btn("+ Add wall", () => {
-      walls.push({ len: 2, ang: 90 });
-      renumber((k) => k === walls.length ? k + 1 : k);
-      syncRoom();
-      changed("surf");
-      render();
-      document.getElementById(`wall-${walls.length}-len`)?.focus();
-    });
-    update();
-    out.push(
-      add3,
-      status,
-      el(
-        "p",
-        "note",
-        "Go round the room in order, measuring each wall. A corner angle is as measured inside the room: 90° for an ordinary corner, 270° for the inside corner of an L, 135° for a cut corner. The last wall is added to close the room."
-      )
-    );
-    return out;
+  function addKind(kind) {
+    const { W, L } = siteDims();
+    const A = stageAnchor(), at = S.screens.length ? stagePt(A, 0, 4) : { x: W / 2, z: L / 2 }, yaw = ((A.yaw + 180) % 360 + 540) % 360 - 180;
+    add3(newFurniture(kind, { ...at, yaw: yaw === -180 ? 180 : yaw }));
   }
-  function renderLook() {
-    const L = S.look;
-    const s = sec(S.mode === "model" ? "Model display" : "Venue display");
-    const ps = el("div", "seg");
-    LOOK_PRESETS.forEach(([n, v]) => {
-      const b = btn(
-        n,
-        () => {
-          Object.assign(L, v);
-          changed("look");
-          render();
-        },
-        ""
-      );
-      b.setAttribute("aria-pressed", Object.keys(v).every((k) => L[k] === v[k]) ? "true" : "false");
-      ps.append(b);
-    });
-    s.append(ps);
-    const g = el("div", "grid2");
-    const cs = el("select");
-    cs.id = "f-look-col";
-    [...LOOK_COLS, ["custom", "Custom…"]].forEach(([v, l]) => {
-      const o = el("option");
-      o.value = v;
-      o.textContent = l;
-      cs.append(o);
-    });
-    const known = LOOK_COLS.some((c) => c[0] === L.col);
-    cs.value = known ? L.col : "custom";
-    const cc = el("input");
-    cc.type = "color";
-    cc.id = "f-look-custom";
-    cc.value = L.col === "theme" ? "#c3cad3" : L.col;
-    cc.style.height = "28px";
-    cc.hidden = known;
-    cs.addEventListener("change", () => {
-      if (cs.value === "custom") {
-        cc.hidden = false;
-        L.col = cc.value;
-      } else {
-        cc.hidden = true;
-        L.col = cs.value;
-      }
-      changed("look");
-    });
-    cc.addEventListener("input", () => {
-      L.col = cc.value;
-      changed("look");
-    });
-    const cw = el("div", "row");
-    cw.append(cs, cc);
-    g.append(
-      fld("Colour", cw),
-      fld(
-        "Style",
-        sel(
-          L,
-          "style",
-          [
-            ["solid", "Solid"],
-            ["ghost", "See-through"],
-            ["lines", "Lines only"]
-          ],
-          { id: "f-look-style", on: "look", after: () => render() }
-        )
-      )
-    );
-    g.append(
-      fld(
-        "Pattern",
-        sel(
-          L,
-          "pat",
-          [
-            ["none", "None"],
-            ["grid", "Grid lines"],
-            ["check", "Checker"]
-          ],
-          { id: "f-look-pat", on: "look", after: () => render() }
-        )
-      )
-    );
-    if (L.pat !== "none") {
-      const sz = S.units === "ft" ? [1, 2, 3, 5, 10].map((f) => [String(+(f / FT).toFixed(4)), f + " ft"]) : [0.25, 0.5, 1, 2, 5].map((m) => [String(m), m + " m"]);
-      if (!sz.some((o) => +o[0] === +L.gs)) sz.push([String(L.gs), fmtLen(+L.gs, 2)]);
-      const gs = sel(L, "gs", sz, { id: "f-look-gs", on: "look" });
-      gs.value = sz.find((o) => +o[0] === +L.gs)[0];
-      g.append(fld("Pattern size", gs));
-    }
-    if (L.style === "ghost") {
-      const op = el("input");
-      op.type = "range";
-      op.min = 0.05;
-      op.max = 0.9;
-      op.step = 0.05;
-      op.id = "f-look-op";
-      op.value = L.op;
-      op.addEventListener("input", () => {
-        L.op = +op.value;
-        changed("look");
-      });
-      g.append(fld("Opacity", op, { wide: true }));
-    }
-    s.append(g);
-    const r = el("div", "row");
-    r.append(chk(L, "shade", "Shade faces by direction", { on: "look" }));
-    if (S.mode === "model" || S.mode === "indoor") r.append(chk(L, "edges", "Edge lines", { on: "look" }));
-    s.append(r);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Changes how the " + (S.mode === "model" ? "imported model" : "walls, floors and stage") + " are drawn so beams, screens and equipment stand out. It doesn’t change any light readings: surfaces still receive and block light as before, and gain still sets how much they reflect. The pattern is fixed to the venue, so the grid also helps judge distances."
-      )
-    );
-    panel.append(s);
-  }
-  function renderVenue() {
-    const s1 = sec("Venue type");
-    const seg = el("div", "seg");
-    [
-      ["indoor", "Indoor gallery"],
-      ["theatre", "Theatre"],
-      ["outdoor", "Outdoor site"],
-      ["model", "Imported model"]
-    ].forEach(([v, l]) => {
-      const b = btn(
-        l,
-        () => {
-          S.mode = v;
-          changed("surf");
-          render();
-        },
-        ""
-      );
-      b.setAttribute("aria-pressed", S.mode === v ? "true" : "false");
-      seg.append(b);
-    });
-    s1.append(seg);
-    panel.append(s1);
-    if (S.mode === "model") {
-      renderModel();
-    } else if (S.mode === "theatre") {
-      renderTheatre();
-    } else if (S.mode === "indoor") {
-      const s = sec("Room");
-      const draw = btn(drawTool ? "Stop drawing" : "Draw the room on the plan", () => setDrawTool(!drawTool));
-      draw.id = "drawRoomBtn";
-      draw.setAttribute("aria-pressed", drawTool ? "true" : "false");
-      draw.title = "Switches to Top view: click each corner of the room in turn, then the first corner again to close it.";
-      s.append(roomShapeSeg(), draw);
-      if (Array.isArray(S.room.shape)) {
-        const g = el("div", "grid3");
-        g.append(fld("Height", num(S.room, "H", { min: 2, max: 60, on: "surf" })));
-        s.append(g, ...wallRows());
-      } else {
-        const g = el("div", "grid3");
-        g.append(
-          fld("Length (Z)", num(S.room, "L", { min: 2, max: 200, on: "surf" })),
-          fld("Width (X)", num(S.room, "W", { min: 2, max: 200, on: "surf" })),
-          fld("Height", num(S.room, "H", { min: 2, max: 60, on: "surf" }))
-        );
-        s.append(g);
-      }
-      const g2 = el("div", "grid3");
-      g2.append(
-        fld("Wall gain", num(S.room, "wallGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
-        fld("Floor gain", num(S.room, "floorGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
-        fld("Ceiling gain", num(S.room, "ceilGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" }))
-      );
-      s.append(g2);
-      const r = el("div", "row");
-      r.append(
-        chk(S.room, "walls", "Walls receive light", { on: "surf" }),
-        chk(S.room, "floor", "Floor", { on: "surf" }),
-        chk(S.room, "ceil", "Ceiling", { on: "surf" })
-      );
-      s.append(r);
-      s.append(
-        el(
-          "p",
-          "note",
-          "Gain is the surface reflectance vs. a matte white reference: white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. " + (Array.isArray(S.room.shape) ? "Wall 1 runs along X from the origin and the room runs toward +Z." : "The front wall sits at Z = 0 and the room runs toward +Z.")
-        )
-      );
-      panel.append(s);
-      renderDoors();
-    } else {
-      const s = sec("Site & ground slope");
-      const g = el("div", "grid2");
-      g.append(
-        fld("Site length (Z)", num(S.site, "L", { min: 5, max: 1e3, on: "surf" })),
-        fld("Site width (X)", num(S.site, "W", { min: 5, max: 1e3, on: "surf" }))
-      );
-      g.append(
-        fld("Rise", num(S.site, "rise", { kind: "n", step: 0.1, min: -50, max: 50, on: "surf" }), { ro: "grade" }),
-        fld("Run", num(S.site, "run", { kind: "n", step: 0.5, min: 0.1, max: 1e3, on: "surf" }))
-      );
-      g.append(
-        fld("Uphill direction (°)", num(S.site, "dir", { kind: "n", step: 5, min: -180, max: 180, on: "surf" })),
-        fld("Ground gain", num(S.site, "gain", { kind: "n", step: 0.02, min: 0, max: 1.5, on: "surf" }))
-      );
-      s.append(g);
-      s.append(
-        el(
-          "p",
-          "note",
-          "Rise over run sets the slope of the field (1 over 12 ≈ 8.3% grade). Direction 0° means the ground climbs toward the back of the site (+Z), like a hillside audience facing a screen at the front. Projectors, screens and people all sit on the slope at their positions; their heights are measured from the ground under them."
-        )
-      );
-      panel.append(s);
-    }
-    renderLook();
-    const s3 = sec("Light & planning");
-    const g3 = el("div", "grid2");
-    const ambOpts = AMBIENT.map((a) => [String(a[0]), a[1]]);
-    const amb = el("select");
-    amb.id = "f-amb-preset";
-    const o0 = el("option");
-    o0.value = "";
-    o0.textContent = "Preset…";
-    amb.append(o0);
-    ambOpts.forEach((o) => {
-      const op = el("option");
-      op.value = o[0];
-      op.textContent = o[1];
-      amb.append(op);
-    });
-    amb.addEventListener("change", () => {
-      if (amb.value) {
-        S.ambient = +amb.value;
-        changed();
-        render();
-      }
-    });
-    g3.append(
-      fld("Ambient light (lux)", num(S, "ambient", { kind: "n", step: 0.1, min: 0, max: 1e5 })),
-      fld("Ambient preset", amb)
-    );
-    g3.append(
-      fld("Lumen derate %", num(S, "derate", { kind: "n", step: 1, min: 10, max: 120 }), {}),
-      fld("Uniformity %", num(S, "uniformity", { kind: "n", step: 1, min: 50, max: 100 }))
-    );
-    g3.append(
-      fld(`Target (nits)`, num(S, "target", { kind: "n", step: 5, min: 1, max: 5e3, after: () => drawLegend() }), {
-        ro: "targetfl"
-      }),
-      fld(
-        "Resolution",
-        sel(
-          S,
-          "quality",
-          [
-            ["fine", "Fine (slower)"],
-            ["draft", "Draft (faster)"]
-          ],
-          { on: "surf" }
-        )
-      )
-    );
-    s3.append(g3);
-    s3.append(
-      el(
-        "p",
-        "note",
-        `Lumen derate scales every projector’s spec-sheet lumens before any brightness is calculated (${S.derate}% now), because installed projectors rarely reach their rated output once lamps or lasers age and colour is calibrated. 100% uses the raw spec figures.`
-      )
-    );
-    s3.append(
-      el(
-        "p",
-        "note",
-        "Derate covers calibration, colour correction and laser/lamp ageing (80–85% is a common planning figure). Uniformity models the corner fall-off of the lens. Typical targets: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light."
-      )
-    );
-    panel.append(s3);
-    renderGuides();
-  }
-  function fillSeats(where) {
-    const g = thG(), t = g.t;
-    const out = [];
-    if (where === "house") {
-      S.people = S.people.filter((h) => h.aud !== "house");
-      const z0 = g.zA + t.seatFront, z1 = Math.min(z0 + t.seatD, g.L - 0.4);
-      for (let z = z0 + 0.45; z <= z1 - 0.2; z += Math.max(0.5, t.rowPitch))
-        for (let x = g.cx - t.seatW / 2 + 0.3; x <= g.cx + t.seatW / 2 - 0.3 + 1e-6; x += Math.max(0.4, t.seatPitch))
-          out.push(newPerson({ type: "chair", x: +x.toFixed(3), z: +z.toFixed(3), yaw: 180, aud: "house" }));
-    } else {
-      S.people = S.people.filter((h) => h.aud !== "bal");
-      if (!t.bal) return 0;
-      const rows = Math.max(1, Math.round(t.balRows));
-      const pitch = Math.min(Math.max(0.5, t.rowPitch), (t.balD - 0.6) / rows);
-      for (let r = 0; r < rows; r++) {
-        const z = g.zB + 0.55 + r * pitch;
-        for (let x = g.cx - t.houseW / 2 + 0.8; x <= g.cx + t.houseW / 2 - 0.8 + 1e-6; x += Math.max(0.4, t.seatPitch))
-          out.push(
-            newPerson({ type: "chair", x: +x.toFixed(3), z: +z.toFixed(3), yaw: 180, aud: "bal", lvl: "balcony" })
-          );
-      }
-    }
-    S.people.push(...out);
-    return out.length;
-  }
-  function thPlace(where) {
-    const p = curProj();
-    if (!p) {
-      toast("Select a projector on the Projectors tab first.");
+  var sitters = (f) => S.people.filter((h) => seatUnder(h) === f);
+  function seatSomeone(f) {
+    const taken = sitters(f).map((h2) => toLocal(f, h2.x, h2.z)[0]), spot = seatSpots(f).find((s) => taken.every((t) => Math.abs(t - s) > 0.3));
+    if (spot == null) {
+      toast(`${f.name} is full.`);
       return;
     }
-    const g = thG(), t = g.t;
-    p.x = g.cx;
-    p.lvl = "floor";
-    if (where === "booth") {
-      p.z = +(g.L - 0.7).toFixed(3);
-      p.lvl = t.bal ? "balcony" : "floor";
-      p.h = t.bal ? Math.min(2.6, t.houseH - t.balH - 0.5) : Math.max(2, t.houseH - 1.5 - (g.L - 0.7 - g.zA) * g.rake);
-    } else if (where === "rail") {
-      if (!t.bal) {
-        toast("Turn on the balcony first.");
+    const [x, z] = toPlan(f, spot, Math.min(0.1, f.d / 4));
+    const h = newPerson({
+      type: seatOf(f) < 0.36 ? "floor" : "chair",
+      x: +x.toFixed(3),
+      z: +z.toFixed(3),
+      yaw: f.yaw
+    });
+    S.people.push(h);
+    joinGroup(f.id, h.id);
+    changed("obj");
+    render();
+    toast(`Someone is sitting on ${f.name}. They move and turn with it.`);
+  }
+  function turn(f, from) {
+    const g = groupOf(f.id);
+    if (!g || !g.together) return;
+    const was = { ...f, yaw: from };
+    S.people.forEach((h) => {
+      if (!g.ids.includes(h.id) || !standsOn(was, h.x, h.z)) return;
+      const [x, z] = toPlan(f, ...toLocal(was, h.x, h.z));
+      h.x = +x.toFixed(4);
+      h.z = +z.toFixed(4);
+      h.yaw = +(((h.yaw + f.yaw - from) % 360 + 540) % 360 - 180).toFixed(1);
+    });
+  }
+  function renderFurniture() {
+    const pick2 = el("select");
+    pick2.id = "f-frn-new";
+    pick2.setAttribute("aria-label", "Kind of furniture to add");
+    Object.entries(FURN).forEach(([k, t]) => pick2.append(new Option(t.label, k)));
+    const s = sec("Gallery furniture");
+    const row = el("div", "row");
+    row.append(
+      pick2,
+      btn("+ Add furniture", () => addKind(pick2.value))
+    );
+    s.append(
+      row,
+      el(
+        "p",
+        "note",
+        "Seats and plinths at usual gallery sizes, which you can change. Each blocks projector light at its real height. Drag one in the 3D view to move it."
+      )
+    );
+    const list2 = el("div", "list");
+    all().forEach((f2) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", S.sel && S.sel.id === f2.id ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = "var(--prop)";
+      const mid = el("div"), n = sitters(f2).length;
+      mid.style.minWidth = "0";
+      mid.append(el("div", "nm", esc(f2.name)), el("div", "sub", sizeText(f2) + (n ? ` · ${n} sitting` : "")));
+      it.append(d, mid, el("div", "ro"));
+      it.addEventListener("click", () => select("frn", f2.id));
+      list2.append(it);
+    });
+    if (!all().length) list2.append(el("p", "note", "No furniture yet."));
+    s.append(list2);
+    panel.append(s);
+    const f = S.sel && S.sel.kind === "frn" && all().find((a) => a.id === S.sel.id);
+    if (f) panel.append(editor2(f), groupSec("frn", f));
+  }
+  function editor2(f) {
+    const e = sec(f.name, [
+      btn("Duplicate", () => add3({ ...f, id: uid("f"), name: f.name + " copy" })),
+      btn(
+        "Delete",
+        () => {
+          S.furniture = all().filter((a) => a !== f);
+          if (!S.furniture.length) delete S.furniture;
+          S.sel = null;
+          changed("obj");
+          drawLegend();
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    const nm = el("input");
+    nm.type = "text";
+    nm.id = "f-" + f.id + "-name";
+    nm.value = f.name;
+    nm.addEventListener("input", () => {
+      f.name = nm.value;
+      changed("obj");
+    });
+    let kind = f.kind, yaw = f.yaw;
+    const g = el("div", "grid2");
+    g.append(
+      fld("Name", nm, { wide: true }),
+      fld(
+        "Kind",
+        sel(
+          f,
+          "kind",
+          Object.entries(FURN).map(([k, t]) => [k, t.label]),
+          {
+            after: () => {
+              const { w, d, h, label } = FURN[f.kind];
+              Object.assign(f, { w, d, h });
+              if (f.name.startsWith(FURN[kind].label + " ")) f.name = label + f.name.slice(FURN[kind].label.length);
+              kind = f.kind;
+              render();
+            }
+          }
+        )
+      ),
+      fld(
+        "Facing (yaw °)",
+        num(f, "yaw", {
+          kind: "n",
+          step: 5,
+          min: -360,
+          max: 360,
+          after: () => {
+            turn(f, yaw);
+            yaw = f.yaw;
+          }
+        })
+      ),
+      fld("Width", num(f, "w", { min: 0.2, max: 10 })),
+      fld("Depth", num(f, "d", { min: 0.2, max: 10 })),
+      fld("Height", num(f, "h", { min: 0.1, max: 4 })),
+      fld("X (centre)", num(f, "x", { min: -500, max: 1500 })),
+      fld("Z (centre)", num(f, "z", { min: -500, max: 1500 }))
+    );
+    e.append(g);
+    if (seatOf(f) != null) {
+      const on = sitters(f).map((h) => personLabel(h, S.people.indexOf(h))), row = el("div", "row");
+      row.append(btn("Seat someone here", () => seatSomeone(f)));
+      e.append(
+        row,
+        el(
+          "p",
+          "note",
+          `The seat is ${fmtLen(seatOf(f))} high. ${on.length ? `Sitting here: ${esc(on.join(", "))}.` : "Nobody is sitting here."}`
+        )
+      );
+    }
+    return e;
+  }
+
+  // src/ui/panels/crowds.js
+  function initCrowds() {
+    window.addEventListener("keydown", (e) => {
+      if (!crowdTool || typing(e) || e.key !== "Escape") return;
+      if (crowdDrag) {
+        crowdDrag = null;
+        controls.enabled = camMode === "orbit" || camMode === "top";
+      } else setCrowdTool(null);
+      e.preventDefault();
+    });
+    labelsEl.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest(".ctag");
+      if (!t) return;
+      e.stopPropagation();
+      e.preventDefault();
+      crowdSel = t.dataset.id.slice(2);
+      S.sel = null;
+      render();
+    });
+  }
+  var CROWD_DENS = {
+    standing: [
+      ["code", "Standing space: code maximum (5 sq ft each)", 5, 1, 0.35],
+      ["loose", "Loose standing crowd (10 sq ft each, not a code figure)", 10, 1, 0.4]
+    ],
+    seated: [
+      ["code", "Chairs in rows: code maximum (7 sq ft each)", 7, 0.4, 0.05],
+      ["tables", "Tables and chairs (15 sq ft each)", 15, 1, 0.25]
+    ]
+  };
+  var CROWD_FACE = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  function faceOptions() {
+    const w = wallNames();
+    return [
+      ["screen", "Toward the nearest screen"],
+      ["N", `North: toward the ${w.front}`],
+      ["S", `South: toward the ${w.back}`],
+      ["E", `East: toward the ${w.right}`],
+      ["W", `West: toward the ${w.left}`],
+      ["random", "Random: everyone their own way"]
+    ];
+  }
+  var crowdTool = null;
+  var crowdDrag = null;
+  var crowdSel = null;
+  function newCrowd(kind, over = {}) {
+    const n = (S.crowds || []).filter((c) => c.kind === kind).length + 1;
+    return Object.assign(
+      {
+        id: uid("c"),
+        name: `${kind === "seated" ? "Seated" : "Standing"} area ${n}`,
+        kind,
+        density: "code",
+        face: "screen",
+        cx: 0,
+        cz: 0,
+        w: 4,
+        d: 3,
+        seed: Math.floor(Math.random() * 1e9)
+      },
+      over
+    );
+  }
+  function crowdDens(c) {
+    const list2 = CROWD_DENS[c.kind] || CROWD_DENS.standing;
+    return list2.find((x) => x[0] === c.density) || list2[0];
+  }
+  function crowdCount(c) {
+    return Math.floor(c.w * c.d * FT * FT / crowdDens(c)[2]);
+  }
+  function crowdOf(h) {
+    return h.aud && String(h.aud).startsWith("c:") ? (S.crowds || []).find((c) => "c:" + c.id === h.aud) || null : null;
+  }
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function genCrowd(c) {
+    S.people = S.people.filter((h) => h.aud !== "c:" + c.id);
+    const N = crowdCount(c);
+    if (!N) return 0;
+    const R = rng(c.seed), gauss = () => {
+      let u = 0;
+      for (let k = 0; k < 6; k++) u += R();
+      return (u - 3) / Math.sqrt(0.5);
+    };
+    const face = c.face || "screen", rand = face === "random";
+    let fx = 0, fz = -1;
+    if (face === "screen") {
+      let bd = Infinity;
+      S.screens.forEach((s) => {
+        const p = screenWorld(s, 0.5, 0.5).p, dd = Math.hypot(p.x - c.cx, p.z - c.cz);
+        if (dd < bd) {
+          bd = dd;
+          fx = p.x - c.cx;
+          fz = p.z - c.cz;
+        }
+      });
+    } else if (CROWD_FACE[face]) [fx, fz] = CROWD_FACE[face];
+    const yaw = Math.atan2(fx, fz) / D2R, acrossX = Math.abs(fz) >= Math.abs(fx);
+    const A = acrossX ? c.w : c.d, B = acrossX ? c.d : c.w, [, , , ratio, jit] = crowdDens(c);
+    const sa = Math.sqrt(A * B / N * ratio), cols = clamp(Math.round(A / sa), 1, N), rows = Math.ceil(N / cols), ca = A / cols, cb = B / rows;
+    const toward = acrossX ? Math.sign(fz) || -1 : Math.sign(fx) || -1, seated = c.kind === "seated";
+    for (let k = 0; k < N; k++) {
+      const r = Math.floor(k / cols), q = k % cols, inRow = Math.min(cols, N - r * cols), off = (cols - inRow) * ca / 2;
+      const a = -A / 2 + off + (q + 0.5) * ca + (R() - 0.5) * 2 * jit * ca, b = toward * (B / 2 - (r + 0.5) * cb) + (R() - 0.5) * 2 * jit * cb;
+      const x = +(c.cx + (acrossX ? a : b)).toFixed(3), z = +(c.cz + (acrossX ? b : a)).toFixed(3), stature = clamp(1.7 + 0.09 * gauss(), 1.52, 1.96);
+      const lvl = S.mode === "theatre" && S.th.bal && onBalcony(x, z, "balcony") ? "balcony" : "floor";
+      S.people.push(
+        newPerson({
+          type: seated ? "chair" : "standing",
+          x,
+          z,
+          lvl,
+          aud: "c:" + c.id,
+          yaw: +(rand ? R() * 360 - 180 : yaw + (R() - 0.5) * (seated ? 14 : 50)).toFixed(1),
+          hh: +(seated ? PT.chair.h * stature / 1.75 : stature).toFixed(3)
+        })
+      );
+    }
+    return N;
+  }
+  function regenCrowd(c) {
+    genCrowd(c);
+    changed("obj");
+    render();
+  }
+  function deleteCrowd(c) {
+    S.people = S.people.filter((h) => h.aud !== "c:" + c.id);
+    S.crowds = S.crowds.filter((x) => x !== c);
+    if (crowdSel === c.id) crowdSel = null;
+    if (S.sel && S.sel.kind === "ppl" && !S.people.some((h) => h.id === S.sel.id)) S.sel = null;
+    changed("obj");
+    render();
+  }
+  function floorPick(e) {
+    setMouse(e);
+    const hit = castRay(
+      ray.ray.origin,
+      ray.ray.direction,
+      surfaces.filter((s) => !s.isModel).map((s) => s.mesh)
+    );
+    if (hit && hit.n.y > 0.6) return hit.point.clone();
+    const p = V();
+    return ray.ray.intersectPlane(S.mode === "outdoor" ? groundPlane() : new THREE.Plane(V(0, 1, 0), 0), p) ? p : null;
+  }
+  var CROWD_HINT = (k) => `Drag a rectangle on the floor for a ${k} area · Esc to cancel`;
+  function setCrowdTool(kind) {
+    crowdTool = kind;
+    crowdDrag = null;
+    if (kind) {
+      if (measTool) setMeasTool(false);
+      if (guideTool) setGuideTool(false);
+      if (drawTool) setDrawTool(false);
+    }
+    renderer.domElement.style.cursor = kind ? "crosshair" : "";
+    $("#hint").textContent = kind ? CROWD_HINT(kind) : VIEW_HINT;
+  }
+  function crowdRect(d) {
+    const { W, L } = siteDims(), walled = S.mode === "indoor" || S.mode === "theatre", cl = (v, m) => walled ? clamp(v, 0, m) : v;
+    const x0 = cl(Math.min(d.a.x, d.b.x), W), x1 = cl(Math.max(d.a.x, d.b.x), W), z0 = cl(Math.min(d.a.z, d.b.z), L), z1 = cl(Math.max(d.a.z, d.b.z), L);
+    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
+  }
+  function crowdDown(e) {
+    const p = floorPick(e);
+    if (!p) {
+      toast("Drag on the floor.");
+      return;
+    }
+    crowdDrag = { a: p, b: p.clone() };
+    controls.enabled = false;
+    renderer.domElement.setPointerCapture(e.pointerId);
+  }
+  function crowdMove(e) {
+    if (!crowdDrag) return;
+    const p = floorPick(e);
+    if (p) crowdDrag.b = p;
+  }
+  function crowdUp() {
+    if (!crowdDrag) return;
+    const r = crowdRect(crowdDrag), kind = crowdTool;
+    crowdDrag = null;
+    controls.enabled = camMode === "orbit" || camMode === "top";
+    if (r.w < 0.6 || r.d < 0.6) {
+      toast("Drag a bigger rectangle: at least 2 × 2 ft.");
+      return;
+    }
+    const c = newCrowd(kind, { cx: +r.cx.toFixed(3), cz: +r.cz.toFixed(3), w: +r.w.toFixed(3), d: +r.d.toFixed(3) });
+    S.crowds.push(c);
+    const n = genCrowd(c);
+    setCrowdTool(null);
+    crowdSel = c.id;
+    S.sel = null;
+    changed("obj");
+    if (tab !== "ppl") setTab("ppl");
+    else render();
+    toast(
+      n ? `${c.name}: ${n} ${kind === "seated" ? "seated" : "standing"} people` : "That area is too small for anyone at this density."
+    );
+  }
+  function crowdOutline(seg, r, col) {
+    const pts2 = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+      [-1, -1]
+    ].map(([u, v]) => [r.cx + u * r.w / 2, r.cz + v * r.d / 2]), n = 12;
+    for (let i = 0; i < 4; i++)
+      for (let k = 0; k < n; k++) {
+        const P = (t) => {
+          const x = pts2[i][0] + (pts2[i + 1][0] - pts2[i][0]) * t, z = pts2[i][1] + (pts2[i + 1][1] - pts2[i][1]) * t;
+          return V(x, groundY(x, z) + 0.03, z);
+        };
+        seg(P(k / n), P((k + 1) / n), col);
+      }
+  }
+  function crowdSegs(seg) {
+    if (camMode === "pov") return;
+    if (crowdDrag) crowdOutline(seg, crowdRect(crowdDrag), TC["--accent"]);
+    if (tab === "ppl")
+      (S.crowds || []).forEach((c) => crowdOutline(seg, c, c.id === crowdSel ? TC["--accent"] : TC["--edge"]));
+  }
+  function crowdLabels(items) {
+    if (camMode === "pov") return;
+    if (crowdDrag) {
+      const r = crowdRect(crowdDrag), c = { kind: crowdTool, density: "code", w: r.w, d: r.d };
+      items.push({
+        id: "c:draw",
+        dist: true,
+        pos: V(r.cx, groundY(r.cx, r.cz) + 0.05, r.cz),
+        h: `<span class="mv">${fmtLen(r.w, 1)} × ${fmtLen(r.d, 1)}</span><i class="d">${crowdCount(c)} ${crowdTool} · ${crowdDens(c)[2]} sq ft each</i>`
+      });
+    }
+    if (tab === "ppl")
+      (S.crowds || []).forEach(
+        (c) => items.push({
+          id: "c:" + c.id,
+          dist: true,
+          cls: "ctag",
+          sel: c.id === crowdSel,
+          pos: V(c.cx, groundY(c.cx, c.cz) + 0.05, c.cz),
+          h: `<i class="d">${esc(c.name)}</i>${S.people.filter((h) => h.aud === "c:" + c.id).length} people`
+        })
+      );
+  }
+  function shadowGroups(st) {
+    const out = [], by = {};
+    if (!st || !st.shadowBy) return out;
+    S.people.forEach((h, i) => {
+      const n = st.shadowBy[i];
+      if (!n) return;
+      const c = crowdOf(h);
+      if (!c) {
+        out.push({ t: personLabel(h, i), n, k: 0 });
         return;
       }
-      p.z = +(g.zB - 0.35).toFixed(3);
-      p.h = +(t.balH + 0.9 - groundY(p.x, p.z)).toFixed(3);
-    } else if (where === "foh") {
-      p.z = +(g.zA + t.houseL * 0.3).toFixed(3);
-      p.h = +(t.houseH - 0.8 - groundY(p.x, p.z)).toFixed(3);
-    } else if (where === "rear") {
-      p.z = 0.9;
-      p.h = 3.5;
-    }
-    p.yaw = where === "rear" ? 180 : 0;
-    changed("obj");
-    fitProj(p, "aim");
-    if (where === "rear") {
-      const sc = targetScreen(p);
-      if (sc && !sc.rear) toast("Tip: tick “Rear-projection screen” on the target screen so light from behind counts.");
-    }
+      const g = by[c.id] || (by[c.id] = { t: c.name, n: 0, k: 0 });
+      g.n += n;
+      g.k++;
+    });
+    (S.furniture || []).forEach((f, i) => {
+      const n = st.shadowBy[S.people.length + i];
+      if (n) out.push({ t: f.name, n, k: 0 });
+    });
+    return out.concat(Object.values(by));
   }
-  function renderTheatre() {
-    const t = S.th;
-    const o = { on: "surf" };
-    const a = sec("Proscenium opening");
-    const g1 = el("div", "grid2");
-    g1.append(
-      fld("Opening width", num(t, "proW", { min: 2, max: 60, ...o })),
-      fld("Opening height", num(t, "proH", { min: 2, max: 30, ...o }))
-    );
-    a.append(g1);
-    a.append(
-      el(
-        "p",
-        "note",
-        "The opening is measured from the stage floor up. The proscenium wall blocks any beam that misses the opening, so front-of-house projectors aiming at an upstage cyc show exactly what gets through."
-      )
-    );
-    panel.append(a);
-    const b = sec("Stage");
-    const g2 = el("div", "grid3");
-    g2.append(
-      fld("Stage width", num(t, "stageW", { min: 2, max: 80, ...o })),
-      fld("Stage depth", num(t, "stageD", { min: 1, max: 60, ...o })),
-      fld("Deck height", num(t, "stageH", { min: 0, max: 3, ...o }))
-    );
-    g2.append(
-      fld("Fly / grid height", num(t, "flyH", { min: 3, max: 50, ...o })),
-      fld("Apron depth", num(t, "apron", { min: 0, max: 15, ...o })),
-      fld("Apron width", num(t, "apronW", { min: 1, max: 80, ...o }))
-    );
-    g2.append(
-      fld("Stage floor gain", num(t, "stageGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o })),
-      fld("Cyc / back wall gain", num(t, "cycGain", { kind: "n", step: 0.05, min: 0, max: 2, ...o })),
-      fld("House surfaces gain", num(t, "wallGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o }))
-    );
-    b.append(g2);
-    b.append(
-      el(
-        "p",
-        "note",
-        "Z = 0 is the upstage wall. The stage runs to the proscenium line, then the apron. Screens, risers and performers placed on the stage sit on the deck automatically."
-      )
-    );
-    panel.append(b);
-    const c = sec("House");
-    const g3 = el("div", "grid3");
-    g3.append(
-      fld("House width", num(t, "houseW", { min: 3, max: 100, ...o })),
-      fld("House length", num(t, "houseL", { min: 3, max: 120, ...o })),
-      fld("Ceiling height", num(t, "houseH", { min: 3, max: 40, ...o }))
-    );
-    g3.append(
-      fld("Rake rise", num(t, "rise", { kind: "n", step: 0.1, min: 0, max: 10, ...o }), { ro: "rake" }),
-      fld("Rake run", num(t, "run", { kind: "n", step: 0.5, min: 0.5, max: 100, ...o }))
-    );
-    c.append(g3);
-    panel.append(c);
-    const d = sec("Seating area", [
-      btn("Fill house seats", () => {
-        const n = fillSeats("house");
-        changed("obj");
-        render();
-        toast(`Seated ${n} audience members.`);
-      }),
-      btn(
-        "Clear",
-        () => {
-          S.people = S.people.filter((h) => h.aud !== "house");
-          changed("obj");
-          render();
-        },
-        "btn sm danger"
-      )
+  function shadowText(g, x, N) {
+    return g.k ? `${g.k} ${g.k === 1 ? "person" : "people"} in ${g.t} cast shadows on ${x.name} (up to ${pct(Math.min(1, g.n / N))} of it).` : `${g.t} casts a shadow on ${x.name} (${pct(g.n / N)} of its area).`;
+  }
+  function renderCrowds() {
+    const s = sec("Crowd areas", [
+      btn("+ Standing area", () => setCrowdTool("standing")),
+      btn("+ Seated area", () => setCrowdTool("seated"))
     ]);
-    const g4 = el("div", "grid3");
-    g4.append(
-      fld("Seating width", num(t, "seatW", { min: 1, max: 100, ...o })),
-      fld("Seating depth", num(t, "seatD", { min: 1, max: 120, ...o })),
-      fld("First row from stage edge", num(t, "seatFront", { min: 0, max: 30, ...o }))
-    );
-    g4.append(
-      fld("Row pitch", num(t, "rowPitch", { min: 0.5, max: 3, on: "none" })),
-      fld("Seat width", num(t, "seatPitch", { min: 0.4, max: 2, on: "none" }))
-    );
-    d.append(g4);
-    d.append(
+    s.append(
       el(
         "p",
         "note",
-        "The dashed outline on the rake marks the seating area. Filling seats places seated audience members facing the stage; a large house slows the calculation, so widen row pitch to sample every other row."
+        "Click a button, then drag a rectangle on the floor. It fills with people at the occupant load allowed by the building code (IBC Table 1004.5, net floor area): 5 sq ft each standing, 7 sq ft each on chairs, 15 sq ft at tables and chairs. Heights vary across adult sizes. Everyone faces the nearest screen unless you pick a compass direction (north is the top of the Top view) or Random, where each person faces their own way, as in an installation. Check your local code and fire marshal for the real limit."
       )
     );
-    panel.append(d);
-    const e = sec("Balcony", [
-      btn("Fill balcony", () => {
-        const n = fillSeats("bal");
-        changed("obj");
-        render();
-        toast(n ? `Seated ${n} on the balcony.` : "Turn on the balcony first.");
-      }),
-      btn(
-        "Clear",
-        () => {
-          S.people = S.people.filter((h) => h.aud !== "bal");
-          changed("obj");
-          render();
-        },
-        "btn sm danger"
-      )
-    ]);
-    e.append(chk(t, "bal", "Theatre has a balcony", { on: "surf", after: () => render() }));
-    if (t.bal) {
-      const g5 = el("div", "grid3");
-      g5.append(
-        fld("Balcony floor height", num(t, "balH", { min: 1.5, max: 30, ...o })),
-        fld("Balcony depth", num(t, "balD", { min: 1, max: 40, ...o })),
-        fld("Balcony rows", num(t, "balRows", { kind: "n", step: 1, min: 1, max: 30, on: "none" }))
+    const list2 = el("div", "list");
+    (S.crowds || []).forEach((c2) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", c2.id === crowdSel ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = "var(--person)";
+      const n = S.people.filter((h) => h.aud === "c:" + c2.id).length, mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(
+        el("div", "nm", esc(c2.name)),
+        el(
+          "div",
+          "sub",
+          `${n} ${c2.kind} · ${fmtLen(c2.w, 1)} × ${fmtLen(c2.d, 1)} · ${crowdDens(c2)[2]} sq ft each · ${{ screen: "facing screen", N: "facing N", S: "facing S", E: "facing E", W: "facing W", random: "random facing" }[c2.face || "screen"]}`
+        )
       );
-      e.append(g5);
+      it.append(d, mid, el("div", "ro"));
+      it.addEventListener("click", () => {
+        crowdSel = c2.id === crowdSel ? null : c2.id;
+        render();
+      });
+      list2.append(it);
+    });
+    if (!(S.crowds || []).length) list2.append(el("p", "note", "No crowd areas yet."));
+    s.append(list2);
+    panel.append(s);
+    const c = (S.crowds || []).find((x) => x.id === crowdSel);
+    if (!c) return;
+    const e = sec(c.name, [
+      btn("Reshuffle", () => {
+        c.seed = Math.floor(Math.random() * 1e9);
+        regenCrowd(c);
+      }),
+      btn("Delete", () => deleteCrowd(c), "btn sm danger")
+    ]);
+    const g = el("div", "grid2");
+    const nm = el("input");
+    nm.type = "text";
+    nm.id = "f-" + c.id + "-name";
+    nm.value = c.name;
+    nm.addEventListener("input", () => {
+      c.name = nm.value;
+      save();
+    });
+    g.append(
+      fld("Name", nm, { wide: true }),
+      fld(
+        "People",
+        sel(
+          c,
+          "kind",
+          [
+            ["standing", "Standing"],
+            ["seated", "Seated"]
+          ],
+          {
+            after: () => {
+              c.density = "code";
+              regenCrowd(c);
+            }
+          }
+        )
+      ),
+      fld(
+        "Density",
+        sel(
+          c,
+          "density",
+          CROWD_DENS[c.kind].map((x) => [x[0], x[1]]),
+          { after: () => regenCrowd(c) }
+        )
+      ),
+      fld("Facing", sel(c, "face", faceOptions(), { id: "f-" + c.id + "-face", after: () => regenCrowd(c) }), {
+        wide: true
+      }),
+      fld("Width (across)", num(c, "w", { min: 0.6, max: 500, after: () => genCrowd(c) })),
+      fld("Depth (front to back)", num(c, "d", { min: 0.6, max: 500, after: () => genCrowd(c) })),
+      fld("Centre X", num(c, "cx", { min: -500, max: 1500, after: () => genCrowd(c) })),
+      fld("Centre Z", num(c, "cz", { min: -500, max: 1500, after: () => genCrowd(c) }))
+    );
+    const area2 = c.w * c.d * FT * FT;
+    e.append(
+      g,
+      el(
+        "p",
+        "note",
+        `${area2.toFixed(0)} sq ft ÷ ${crowdDens(c)[2]} sq ft per person = <b>${crowdCount(c)}</b> people. Moving or editing a single person in this area is kept until the area is changed or reshuffled.`
+      )
+    );
+    if (S.people.length > 1e3)
+      e.append(
+        el(
+          "p",
+          "note warn",
+          `${S.people.length} people in the plan: brightness and shadow checks get slower with very large crowds.`
+        )
+      );
+    panel.append(e);
+  }
+  function renderPpl() {
+    const s = sec("People & performers");
+    const g = el("div", "row");
+    const ty = el("select");
+    ty.id = "f-ppl-newtype";
+    typeOptions().forEach((o) => {
+      const og = el("optgroup");
+      og.label = o.group;
+      o.items.forEach((it) => {
+        const op = el("option");
+        op.value = it[0];
+        op.textContent = it[1];
+        og.append(op);
+      });
+      ty.append(og);
+    });
+    try {
+      ty.value = localStorage.getItem("throwline:ptype") || "standing";
+    } catch (e) {
+    }
+    if (!ty.value) ty.value = "standing";
+    ty.addEventListener("change", () => {
+      try {
+        localStorage.setItem("throwline:ptype", ty.value);
+      } catch (e) {
+      }
+    });
+    const add4 = (n) => {
+      const { W, L } = siteDims();
+      const ref = S.sel && S.sel.kind === "ppl" && S.people.find((h2) => h2.id === S.sel.id);
+      const z = ref ? ref.z : L * 0.5;
+      const x0 = ref ? ref.x : W / 2;
+      const A = stageAnchor();
+      let last2;
+      const yaw = PT[ty.value].g === "Musicians" ? A.yaw : ref ? ref.yaw || 0 : 0;
+      for (let i = 0; i < n; i++) {
+        const off = n === 1 ? ref ? 0.8 : 0 : (i - (n - 1) / 2) * 0.75;
+        last2 = newPerson({ type: ty.value, yaw, x: clamp(x0 + off, 0, W), z: clamp(n === 1 && ref ? z + 0.4 : z, 0, L) });
+        S.people.push(last2);
+      }
+      S.sel = { kind: "ppl", id: last2.id };
+      changed("obj");
+      render();
+    };
+    g.append(
+      ty,
+      btn("+ Add one", () => add4(1)),
+      btn("+ Add row of 8", () => add4(8)),
+      btn(
+        "Clear people",
+        () => {
+          S.people = [];
+          if (S.sel && S.sel.kind === "ppl") S.sel = null;
+          changed("obj");
+          render();
+        },
+        "btn sm danger"
+      )
+    );
+    s.append(g);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Bodies are capsules sized by posture; instruments (kit, guitar neck, mic stand, keyboard, cello, DJ booth) are added as extra shapes. Anything they block from a projector shows as a shadow on the surface. Performers face the direction set by “Facing”, and anyone standing on a riser is lifted to its top."
+      )
+    );
+    const sum = el("ul", "msgs");
+    sum.dataset.ro = "pplsum";
+    s.append(sum);
+    const list2 = el("div", "list");
+    S.people.forEach((h2, i) => {
+      if (crowdOf(h2)) return;
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", S.sel && S.sel.id === h2.id ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = PT[h2.type] && PT[h2.type].g === "Musicians" ? "var(--prop)" : "var(--person)";
+      const up = personBase(h2) - groundY(h2.x, h2.z), on = seatUnder(h2);
+      const mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(
+        el("div", "nm", esc(personLabel(h2, i))),
+        el(
+          "div",
+          "sub",
+          `X ${fmtLen(h2.x, 1)} · Z ${fmtLen(h2.z, 1)} · ${fmtLen(personH(h2), 2)} tall${on ? ` · on ${esc(on.name)}` : up > 0.01 ? ` · on riser +${fmtLen(up, 2)}` : ""}`
+        )
+      );
+      const ro = el("div", "ro");
+      ro.dataset.ro = "hlist-" + h2.id;
+      it.append(d, mid, ro);
+      it.addEventListener("click", () => select("ppl", h2.id));
+      list2.append(it);
+    });
+    const inCrowds = S.people.filter(crowdOf).length;
+    if (inCrowds) list2.append(el("p", "note", `Plus ${inCrowds} people in crowd areas (below).`));
+    s.append(list2);
+    panel.append(s);
+    renderCrowds();
+    const h = S.sel && S.sel.kind === "ppl" && S.people.find((a) => a.id === S.sel.id);
+    if (h) {
+      const e = sec(personLabel(h, S.people.indexOf(h)), [
+        btn("Walk from here", () => setCam("person", h)),
+        btn("Duplicate", () => {
+          const c = { ...h, id: uid("h"), x: h.x + 0.8 };
+          S.people.push(c);
+          S.sel = { kind: "ppl", id: c.id };
+          changed("obj");
+          render();
+        }),
+        btn(
+          "Delete",
+          () => {
+            S.people = S.people.filter((a) => a !== h);
+            S.sel = null;
+            changed("obj");
+            render();
+          },
+          "btn sm danger"
+        )
+      ]);
+      const g2 = el("div", "grid2");
+      g2.append(
+        fld(
+          "Posture / role",
+          sel(h, "type", typeOptions(), {
+            after: () => {
+              h.hh = null;
+              render();
+            }
+          })
+        ),
+        fld(
+          "Height (top of head)",
+          (() => {
+            const o = { hh: personH(h), id: h.id };
+            return num(o, "hh", {
+              min: 0.3,
+              max: 3,
+              after: () => {
+                h.hh = o.hh;
+              }
+            });
+          })()
+        )
+      );
+      g2.append(
+        fld("X", num(h, "x", { min: -500, max: 1500 })),
+        fld("Z", num(h, "z", { min: -500, max: 1500 })),
+        fld("Facing (yaw °)", num(h, "yaw", { kind: "n", step: 5, min: -360, max: 360 }))
+      );
+      if (S.mode === "theatre" && S.th.bal)
+        g2.append(
+          fld(
+            "Level",
+            sel(
+              h,
+              "lvl",
+              [
+                ["floor", "House floor / stage"],
+                ["balcony", "Balcony"]
+              ],
+              { after: () => render() }
+            )
+          )
+        );
+      e.append(g2);
       e.append(
         el(
           "p",
           "note",
-          "Height is measured from the house floor at the stage end. The balcony front (fascia) and underside block light, so check booth throws over it and under-balcony sightlines."
+          "Facing 0° looks toward +Z (out from the front wall toward the audience). Use 180° for someone looking at the front-wall screen."
         )
       );
+      panel.append(e);
+      if (!crowdOf(h)) panel.append(groupSec("ppl", h));
     }
-    panel.append(e);
-    const f = sec("Place the selected projector");
-    const r = el("div", "row");
-    r.append(
-      btn("Booth (back of house)", () => thPlace("booth")),
-      btn("Balcony rail", () => thPlace("rail")),
-      btn("FOH catwalk", () => thPlace("foh")),
-      btn("Upstage, rear projection", () => thPlace("rear"))
-    );
-    f.append(r);
-    f.append(
+    renderFurniture();
+    const rs = sec("Stage risers", [
+      btn("+ Add riser", () => {
+        const A = stageAnchor();
+        const r4 = newRiser({ yaw: A.yaw, ...stagePt(A, 0, 2.5) });
+        S.risers.push(r4);
+        S.sel = { kind: "rsr", id: r4.id };
+        changed("surf");
+        render();
+      }),
+      btn("+ Add band", addBand)
+    ]);
+    rs.append(
       el(
         "p",
         "note",
-        "Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Zoom to fill."
+        "Risers block light, lift anyone standing on them, and receive projection on every face (their gain defaults to black stage carpet). “Add band” places a drum riser, a keys riser and a drummer, keyboardist, guitarist, bassist and vocalist in front of the first screen."
       )
     );
-    panel.append(f);
+    const rl = el("div", "list");
+    (S.risers || []).forEach((r4) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", S.sel && S.sel.id === r4.id ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = "var(--riser-base)";
+      d.style.border = "1px solid var(--edge)";
+      const mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(
+        el("div", "nm", esc(r4.name)),
+        el("div", "sub", `${fmtLen(r4.w, 2)} × ${fmtLen(r4.d, 2)} · ${fmtLen(r4.h, 2)} high`)
+      );
+      it.append(d, mid, el("div", "ro", ""));
+      it.addEventListener("click", () => select("rsr", r4.id));
+      rl.append(it);
+    });
+    if (!(S.risers || []).length) rl.append(el("p", "note", "No risers in this plan."));
+    rs.append(rl);
+    panel.append(rs);
+    const r = S.sel && S.sel.kind === "rsr" && (S.risers || []).find((a) => a.id === S.sel.id);
+    if (r) {
+      const e = sec(r.name, [
+        btn("Duplicate", () => {
+          const c = { ...r, id: uid("r"), name: r.name + " copy", x: r.x + r.w };
+          S.risers.push(c);
+          S.sel = { kind: "rsr", id: c.id };
+          changed("surf");
+          render();
+        }),
+        btn(
+          "Delete",
+          () => {
+            S.risers = S.risers.filter((a) => a !== r);
+            S.sel = null;
+            changed("surf");
+            render();
+          },
+          "btn sm danger"
+        )
+      ]);
+      const g3 = el("div", "grid2");
+      const nm = el("input");
+      nm.type = "text";
+      nm.id = "f-" + r.id + "-name";
+      nm.value = r.name;
+      nm.addEventListener("input", () => {
+        r.name = nm.value;
+        changed();
+      });
+      const sizeKey = RISER_SIZES.find(
+        (z) => z[0] !== "custom" && z[0].split("x").map(Number).every((v, i) => Math.abs(v - (i ? r.d : r.w)) < 5e-3)
+      );
+      const so = { v: sizeKey ? sizeKey[0] : "custom", id: r.id };
+      const hk = RISER_H.find((z) => z[0] !== "custom" && Math.abs(+z[0] - r.h) < 5e-3);
+      const ho = { v: hk ? hk[0] : "custom", id: r.id };
+      g3.append(
+        fld("Name", nm, { wide: true }),
+        fld(
+          "Deck size",
+          sel(so, "v", RISER_SIZES, {
+            id: "f-" + r.id + "-size",
+            on: "surf",
+            after: () => {
+              if (so.v !== "custom") {
+                const [w, d] = so.v.split("x").map(Number);
+                r.w = w;
+                r.d = d;
+                render();
+              }
+            }
+          })
+        ),
+        fld(
+          "Height",
+          sel(ho, "v", RISER_H, {
+            id: "f-" + r.id + "-hset",
+            on: "surf",
+            after: () => {
+              if (ho.v !== "custom") {
+                r.h = +ho.v;
+                render();
+              }
+            }
+          })
+        )
+      );
+      g3.append(
+        fld("Width", num(r, "w", { min: 0.2, max: 40, on: "surf" })),
+        fld("Depth", num(r, "d", { min: 0.2, max: 40, on: "surf" })),
+        fld("Height", num(r, "h", { min: 0.05, max: 5, on: "surf" })),
+        fld("Surface gain", num(r, "gain", { kind: "n", step: 0.02, min: 0, max: 2, on: "surf" }))
+      );
+      g3.append(
+        fld("X (centre)", num(r, "x", { min: -500, max: 1500, on: "surf" })),
+        fld("Z (centre)", num(r, "z", { min: -500, max: 1500, on: "surf" })),
+        fld("Rotation °", num(r, "yaw", { kind: "n", step: 5, min: -360, max: 360, on: "surf" }))
+      );
+      e.append(g3);
+      const on = S.people.filter(
+        (h2) => floorBase(h2) - groundY(h2.x, h2.z) > 0.01 && Math.abs(floorBase(h2) - (groundY(r.x, r.z) + r.h)) < 5e-3
+      );
+      e.append(
+        el(
+          "p",
+          "note",
+          on.length ? `Standing on it: ${on.map((h2) => esc(personLabel(h2, S.people.indexOf(h2)))).join(", ")}.` : "Nobody is standing on this riser."
+        )
+      );
+      panel.append(e, groupSec("rsr", r));
+    }
   }
 
   // src/ui/roomdraw.js
@@ -16492,7 +16857,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     hover = pick(e);
   }
   function shiftPlan(dx, dz) {
-    for (const a of [S.projectors, S.screens, S.people, S.risers, S.guides])
+    for (const a of [S.projectors, S.screens, S.people, S.furniture, S.risers, S.guides])
       for (const o of a || []) {
         o.x = +(o.x + dx).toFixed(4);
         o.z = +(o.z + dz).toFixed(4);
@@ -17678,6 +18043,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       const b2 = groundY(o.x, o.z);
       return [b2, b2 + o.h];
     }
+    if (kind === "frn") {
+      const b2 = floorBase(o);
+      return [b2, b2 + o.h];
+    }
     const b = personBase(o);
     return [b, b + personH(o)];
   }
@@ -17924,6 +18293,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       const h = f(S.people);
       return h ? V(h.x, personBase(h) + (e.pt === "eyes" ? personH(h) - 0.11 : 0), h.z) : null;
     }
+    if (e.k === "frn") {
+      const q = f(S.furniture);
+      return q ? V(q.x, floorBase(q) + (e.pt === "top" ? q.h : 0), q.z) : null;
+    }
     return V(e.x, e.y, e.z);
   }
   function endName(e) {
@@ -17944,6 +18317,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       const i = S.people.findIndex((o) => o.id === e.id);
       return i < 0 ? "" : `${personLabel(S.people[i], i)} ${e.pt === "eyes" ? "eyes" : "feet"}`;
     }
+    if (e.k === "frn") {
+      const q = f(S.furniture);
+      return q ? `${q.name} ${e.pt === "top" ? "top" : "centre on the floor"}` : "";
+    }
     return e.t || "point";
   }
   function measAnchors() {
@@ -17955,6 +18332,9 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     (S.risers || []).forEach((r) => RSR_PTS.forEach((q, c) => out.push({ k: "rsr", id: r.id, c })));
     S.people.forEach((h) => {
       out.push({ k: "ppl", id: h.id, pt: "feet" }, { k: "ppl", id: h.id, pt: "eyes" });
+    });
+    (S.furniture || []).forEach((f) => {
+      out.push({ k: "frn", id: f.id, pt: "floor" }, { k: "frn", id: f.id, pt: "top" });
     });
     return out;
   }
@@ -18054,7 +18434,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       h: `<i class="d">${esc(endName(measHover.e))}</i>`
     });
   }
-  var MEAS_HINT = "Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, risers · Esc to stop";
+  var MEAS_HINT = "Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, furniture, risers · Esc to stop";
   function setMeasTool(on) {
     measTool = on;
     if (on && crowdTool) setCrowdTool(null);
@@ -18130,14 +18510,15 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     return S.mode === "indoor" ? 0 : groundY(x, z);
   }
   function refOf(kind, o) {
-    return kind === "proj" ? projCenter(o) : kind === "scr" ? screenWorld(o, 0.5, 0).p : kind === "rsr" ? V(o.x, groundY(o.x, o.z) + o.h, o.z) : V(o.x, personBase(o), o.z);
+    return kind === "proj" ? projCenter(o) : kind === "scr" ? screenWorld(o, 0.5, 0).p : kind === "rsr" ? V(o.x, groundY(o.x, o.z) + o.h, o.z) : V(o.x, kind === "frn" ? floorBase(o) + o.h : personBase(o), o.z);
   }
   function objById(id) {
     for (const [kind, a] of [
       ["proj", S.projectors],
       ["scr", S.screens],
       ["rsr", S.risers || []],
-      ["ppl", S.people]
+      ["ppl", S.people],
+      ["frn", S.furniture || []]
     ]) {
       const o = a.find((x) => x.id === id);
       if (o) return { kind, o };
@@ -18152,6 +18533,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     S.people.forEach(
       (h, i) => out.push({ id: h.id, t: personLabel(h, i), kind: "ppl", obj: h, pos: refOf("ppl", h), ppl: true })
     );
+    (S.furniture || []).forEach((f) => out.push({ id: f.id, t: f.name, kind: "frn", obj: f, pos: refOf("frn", f) }));
     return out;
   }
   function toScreenPlan(s, x, z) {
@@ -18277,12 +18659,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     return out;
   }
   function liveDims(A) {
-    const all = dimsFor(A, true), out = all.filter((d) => d.k === "y");
+    const all2 = dimsFor(A, true), out = all2.filter((d) => d.k === "y");
     ["x", "z"].forEach((ax) => {
-      const ws = all.filter((d) => d.e && d.e.t === "wall" && d.k === ax);
+      const ws = all2.filter((d) => d.e && d.e.t === "wall" && d.k === ax);
       if (ws.length) out.push(ws.reduce((a, b) => a.m <= b.m ? a : b));
     });
-    const sc = all.filter((d) => d.k === "s");
+    const sc = all2.filter((d) => d.k === "s");
     if (sc.length) {
       const t = A.kind === "proj" ? targetScreen(A.obj) : null;
       out.push(sc.find((d) => d.e.s === t) || sc.reduce((a, b) => Math.abs(a.e.d) <= Math.abs(b.e.d) ? a : b));
@@ -18480,12 +18862,43 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       )
     );
   }
+  function softCyl(sx, sy, sz) {
+    const R = sx / 2, r = Math.min(0.06, R * 0.4, sy * 0.3), pts2 = [new THREE.Vector2(0, 0)];
+    for (let i = 0; i <= 5; i++) {
+      const a = i / 5 * (PI / 2);
+      pts2.push(new THREE.Vector2(R - r + r * Math.sin(a), r - r * Math.cos(a)));
+    }
+    for (let i = 0; i <= 5; i++) {
+      const a = i / 5 * (PI / 2);
+      pts2.push(new THREE.Vector2(R - r + r * Math.cos(a), sy - r + r * Math.sin(a)));
+    }
+    pts2.push(new THREE.Vector2(0, sy));
+    return new THREE.LatheGeometry(pts2, 32).scale(1, 1, sz / sx);
+  }
+  function buildFurniture(f, sel2) {
+    const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: sel2 ? TC["--accent"] : TC["--prop"] });
+    for (const [shape, cx, cy, cz, sx, sy, sz] of FURN[f.kind].parts) {
+      const [w, h, d] = [sx * f.w, sy * f.h, sz * f.d];
+      const geo = shape === "cyl" ? softCyl(w, h, d).translate(0, -h / 2, 0) : shape === "ball" ? new THREE.SphereGeometry(0.5, 32, 20).scale(w, h, d) : new THREE.BoxGeometry(w, h, d);
+      geo.translate(cx * f.w, cy * f.h, cz * f.d);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, 0);
+      const m = new THREE.Mesh(geo, mat);
+      m.userData.pick = { kind: "frn", id: f.id };
+      pickables.push(m);
+      g.add(m);
+    }
+    g.position.set(f.x, floorBase(f), f.z);
+    g.rotation.y = (f.yaw || 0) * D2R;
+    G.objs.add(g);
+  }
   function buildObjects() {
     const grp = S.sel && groupOf(S.sel.id), marked = (o) => !!S.sel && (S.sel.id === o.id || !!grp && grp.ids.includes(o.id));
     disposeGroup(G.objs);
     setPickables(pickables.filter((m) => m.userData.surfKey));
     buildGuides();
     for (const x of openingsNow()) if (x.p) buildOpening(x, marked(x.o));
+    for (const f of S.furniture || []) buildFurniture(f, marked(f));
     for (const p of S.projectors) {
       const g = new THREE.Group();
       const [bw, bh, bd] = projBody(p);
@@ -18579,7 +18992,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         nose.position.set(0, H - headR * 1.05, headR * 1.35);
         g.add(nose);
       }
-      if (t.seat === "chair") {
+      if (t.seat === "chair" && !seatUnder(h)) {
         const c = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), smat);
         c.position.set(0, 0.225, -0.12);
         g.add(c);
@@ -18688,14 +19101,18 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       ]);
       out.push({ name: personLabel(h, i), y0, y1: y0 + personH(h), shapes: [ring] });
     });
+    for (const f of S.furniture || []) {
+      const y0 = floorBase(f);
+      out.push({ name: f.name, y0, y1: y0 + f.h, shapes: [footprint(f)] });
+    }
     return out;
   }
   var list = (a) => new Intl.ListFormat("en").format(a.length > 4 ? [...a.slice(0, 3), `${a.length - 3} more`] : a);
   function openingWarnings() {
-    const all = openingsNow(), out = [];
-    if (!all.length) return out;
+    const all2 = openingsNow(), out = [];
+    if (!all2.length) return out;
     const obst = things();
-    all.forEach(({ o, wall, p }, i) => {
+    all2.forEach(({ o, wall, p }, i) => {
       const warn = (t) => out.push({ lvl: "warn", t, id: o.id });
       if (!wall) {
         warn(`${o.name} isn’t on a wall, so it isn’t shown. Choose a wall for it in Venue → Doors & openings.`);
@@ -18707,7 +19124,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         );
         return;
       }
-      all.slice(i + 1).forEach((q) => {
+      all2.slice(i + 1).forEach((q) => {
         if (q.p && q.wall === wall && holesOverlap(p, q.p)) warn(`${o.name} and ${q.o.name} overlap.`);
       });
       const { way, swing } = inTheWay(o, p, wall, obst);
@@ -18759,10 +19176,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         toggleGrouped(pk);
         return;
       }
-      const arr = pk.kind === "proj" ? S.projectors : pk.kind === "scr" ? S.screens : pk.kind === "rsr" ? S.risers : S.people;
+      const arr = pk.kind === "proj" ? S.projectors : pk.kind === "scr" ? S.screens : pk.kind === "rsr" ? S.risers : pk.kind === "frn" ? S.furniture : S.people;
       const obj = arr.find((o) => o.id === pk.id);
       if (!obj) return;
-      const by = pk.kind === "proj" ? baseAt(obj.x, obj.z, obj.lvl) : pk.kind === "ppl" ? personBase(obj) : groundY(obj.x, obj.z);
+      const by = pk.kind === "proj" ? baseAt(obj.x, obj.z, obj.lvl) : pk.kind === "ppl" ? personBase(obj) : pk.kind === "frn" ? floorBase(obj) : groundY(obj.x, obj.z);
       if (e.shiftKey && S.sel && S.sel.id !== obj.id) {
         toggleGrouped(pk);
         return;
@@ -19796,7 +20213,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   function select(kind, id) {
     S.sel = id ? { kind, id } : null;
     dirty.objs = true;
-    const t = id && { proj: "proj", scr: "scr", ppl: "ppl", rsr: "ppl", opn: "venue" }[kind];
+    const t = id && { proj: "proj", scr: "scr", ppl: "ppl", rsr: "ppl", frn: "ppl", opn: "venue" }[kind];
     if (t && tab !== t) setTab(t);
     else render();
   }
@@ -20563,7 +20980,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
           moved++;
         }
       };
-      [...S.projectors, ...S.screens, ...S.people, ...S.risers || []].forEach(fit);
+      [...S.projectors, ...S.screens, ...S.people, ...S.risers || [], ...S.furniture || []].forEach(fit);
       if (moved) setTimeout(() => toast(`Moved ${moved} item${moved > 1 ? "s" : ""} inside the model's footprint.`), 900);
     }
     if (fresh && MODELGEO) {
@@ -20840,7 +21257,15 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
     }
     return best;
   }
+  function seatUnder(h) {
+    if (!S.furniture || h.type !== "chair" && h.type !== "floor") return null;
+    return S.furniture.find((f) => seatOf(f) != null && standsOn(f, h.x, h.z)) || null;
+  }
   function personBase(h) {
+    const f = seatUnder(h);
+    return f ? floorBase(f) + seatOf(f) - (h.type === "chair" ? 0.45 : 0) : floorBase(h);
+  }
+  function floorBase(h) {
     return Math.max(baseAt(h.x, h.z, h.lvl), onBalcony(h.x, h.z, h.lvl) ? -Infinity : riserTopAt(h.x, h.z));
   }
   function riserFaces(r) {
@@ -21083,6 +21508,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
   var CAPS = [];
   function buildCaps() {
     CAPS = buildCapsules(S.people, { PT, personH, personBase });
+    (S.furniture || []).forEach((f, i) => CAPS.push(furnitureCap(f, S.people.length + i, floorBase(f))));
   }
   function ksApply(q, meshes) {
     const hit = castRay(q.L, q.f.clone().addScaledVector(q.r, q.cx).addScaledVector(q.u, q.cy).normalize(), meshes);
@@ -21133,7 +21559,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
       surfaces,
       PJ,
       { quads, caps: CAPS, bvhTrace: BVH && S.mode === "model" ? bvhTrace : null },
-      { target: S.target, peopleCount: S.people.length, slotOf, contentView: cview },
+      { target: S.target, peopleCount: CAPS.length, slotOf, contentView: cview },
       cview ? contentAttrs : null
     );
     const amb = S.ambient;
@@ -21394,13 +21820,14 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
           proj: true,
           beams: true,
           ppl: true,
+          frn: true,
           bake: false
         };
         b.append(
           el(
             "p",
             "note",
-            "Downloads a COLLADA (.dae) file of the layout. In SketchUp Pro / Studio on desktop: File → Import…, set the file type to COLLADA (*.dae), then pick the file. Each item comes in as a named group, sorted into Venue, Screens, Risers, Projectors, Beams and People."
+            "Downloads a COLLADA (.dae) file of the layout. In SketchUp Pro / Studio on desktop: File → Import…, set the file type to COLLADA (*.dae), then pick the file. Each item comes in as a named group, sorted into Venue, Screens, Risers, Projectors, Beams, People and Furniture."
           )
         );
         if (isM)
@@ -21435,7 +21862,8 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
           ck("risers", "Risers"),
           ck("proj", "Projectors"),
           ck("beams", "Projector beams (translucent)"),
-          ck("ppl", "People & instruments")
+          ck("ppl", "People & instruments"),
+          ck("frn", "Furniture")
         );
         if (isM) g.append(ck("model", "Imported model geometry (leave off when importing back into the original file)"));
         b.append(g);
@@ -21618,7 +22046,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
           });
       });
     }
-    if (opt.proj || opt.ppl) {
+    if (opt.proj || opt.ppl || opt.frn) {
       const keep = S.sel;
       S.sel = null;
       figOpt.off = true;
@@ -21634,13 +22062,16 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
           if (!pk && o.userData.pick) pk = o.userData.pick;
         });
         if (!pk) return;
-        if (pk.kind === "proj" && !opt.proj || pk.kind === "ppl" && !opt.ppl) return;
+        if (!opt[pk.kind]) return;
         let name, cat;
         if (pk.kind === "proj") {
           const p = S.projectors.find((x) => x.id === pk.id);
           if (!p) return;
           name = `${p.name} (${modelOf2(p).name})`;
           cat = "Projectors";
+        } else if (pk.kind === "frn") {
+          name = (S.furniture.find((x) => x.id === pk.id) || {}).name;
+          cat = "Furniture";
         } else {
           const i = S.people.findIndex((x) => x.id === pk.id);
           if (i < 0) return;
@@ -21655,7 +22086,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
             pos: meshTris(o),
             mat: mat(
               "c-" + c.getHexString() + "-" + a,
-              (pk.kind === "proj" ? "Projector " : "Figure ") + "#" + c.getHexString(),
+              ({ proj: "Projector ", frn: "Furniture " }[pk.kind] || "Figure ") + "#" + c.getHexString(),
               c,
               a
             )

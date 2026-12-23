@@ -16,6 +16,7 @@ import { btn, panel, render, sec } from '../panel.js';
 import { wallWarning } from '../../scene/collide.js';
 import { openingText, openingWarnings, openingsNow } from '../../scene/doors.js';
 import { backText } from '../readouts.js';
+import { furnitureLines } from './furniture.js';
 import { shadowGroups, shadowText } from './crowds.js';
 import { compareCols, compareHTML, renderOptions, renderProposal, venueText } from './options.js';
 /* ---------- Report ---------- */
@@ -40,6 +41,19 @@ export function renderReport() {
       el('p', 'note', 'Clear widths are a planning aid, not a code check.'),
     );
     panel.append(so);
+  }
+  if (S.furniture) {
+    const sf = sec('Furniture');
+    sf.append(
+      el(
+        'ul',
+        'msgs',
+        furnitureLines()
+          .map((t) => `<li>${esc(t)}</li>`)
+          .join(''),
+      ),
+    );
+    panel.append(sf);
   }
   if (S.guides.length) {
     const sg = sec('Guides');
@@ -280,6 +294,7 @@ export function copyReport() {
     lines.push('', 'DOORS AND OPENINGS (planning aid, not a code check)');
     ops.forEach((x) => lines.push(`- ${x.o.name}: ${openingText(x)}`));
   }
+  if (S.furniture) lines.push('', 'FURNITURE', ...furnitureLines().map((t) => '- ' + t));
   if (S.guides.length) {
     lines.push('', 'GUIDES');
     S.guides.forEach((g) => lines.push(`- ${g.name}: ${RUN_NAME[g.run]}, ${guideText(g)}`));
