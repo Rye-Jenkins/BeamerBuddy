@@ -122,8 +122,21 @@ export function exportMatrix() {
   }
   return new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1).multiply(E);
 }
+/* a drawn room's floor or ceiling, as the convex pieces of its shape */
+function planTris({ plan, P, N3 }) {
+  const pos = [],
+    uv = [];
+  for (const p of plan.parts)
+    for (let k = 1; k + 1 < p.length; k++)
+      for (const [x, z] of N3[1] > 0 ? [p[0], p[k + 1], p[k]] : [p[0], p[k], p[k + 1]]) {
+        pos.push(x, P[1], z);
+        uv.push(x / plan.W, z / plan.L);
+      }
+  return { pos, uv };
+}
 /* planar grid surfaces collapse to one quad; curved screens keep a facet every ~3° in each curved direction */
 export function gridQuads(sf) {
+  if (sf.plan) return planTris(sf);
   const { nu, nv, P, N3 } = sf;
   const ref = sf.kind === 'screen' ? sf.ref : null;
   const fac = (a, n) => (ref && a ? clamp(Math.ceil(a / (3 * D2R)), 8, n - 1) : 1);

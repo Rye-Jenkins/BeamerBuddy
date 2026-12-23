@@ -113,6 +113,8 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
           bestE = ek;
           best = k;
         }
+        /* the extra points along a drawn room's walls only draw its floor's edge */
+        if (i >= sf.N - (sf.edgeN || 0)) continue;
         acc[k].sum += ek;
         acc[k].n++;
       }
