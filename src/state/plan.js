@@ -287,8 +287,14 @@ export function modelDefaults() {
 }
 export function lookDefaults() {
   return {
+    /* 'theme': the model's own colours, or plain grey in a built-in venue; 'own': the three below; or one colour for all */
     col: 'theme',
-    shade: false,
+    walls: '#d9d4ca',
+    floor: '#8f7f6c',
+    ceil: '#eeece6',
+    mats: {}, // colours picked for single materials of the imported model, by name
+    light: 0.5, // the work light: how bright surfaces are drawn, 0 to 1
+    shade: true,
     style: 'solid',
     op: 0.45,
     pat: 'none',
@@ -310,7 +316,11 @@ export function sameGuide(a, b) {
 export function withDefaults(o) {
   o.th = Object.assign(thDefaults(), o.th || {});
   o.model = Object.assign(modelDefaults(), o.model || {});
+  /* a plan from before model colours: if its look was never changed, give it the new shading that makes it readable */
+  if (o.look && o.look.light == null && o.look.col === 'theme' && o.look.style === 'solid') o.look.shade = true;
   o.look = Object.assign(lookDefaults(), o.look || {});
+  if (!o.look.mats || typeof o.look.mats !== 'object') o.look.mats = {};
+  if (!Number.isFinite(o.look.light)) o.look.light = 0.5;
   if (!Array.isArray(o.risers)) o.risers = [];
   /* doors and furniture are left out of a plan until the first is made, so older plans stay exactly as saved */
   if (o.room && o.room.openings) {

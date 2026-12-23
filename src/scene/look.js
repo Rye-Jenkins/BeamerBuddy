@@ -13,6 +13,8 @@ export function initLook() {
     double: cMat(THREE.DoubleSide, { venue: true, content: false }),
     cfront: cMat(THREE.FrontSide, { venue: true }),
     cdouble: cMat(THREE.DoubleSide, { venue: true }),
+    glass: cMat(THREE.DoubleSide, { venue: true, content: false, glass: true }),
+    cglass: cMat(THREE.DoubleSide, { venue: true, glass: true }),
   };
 }
 /* ---------- colors ---------- */
@@ -45,9 +47,10 @@ export function tFor(val) {
   const [a, b] = scaleRange();
   return val <= 0 ? 0 : (Math.log10(val) - Math.log10(a)) / (Math.log10(b) - Math.log10(a));
 }
-/* venue look: the room and imported-model surfaces share these, for face shading, a world-space pattern and see-through */
-export const LUNI = { AL: { value: 1 }, PAT: { value: 0 }, GS: { value: 1 }, SH: { value: 0 } };
-export function cMat(side, { venue = false, content = true } = {}) {
+/* venue look: the room and imported-model surfaces share these, for a world-space pattern and see-through (face shading
+   is in paint(), which leaves it off the heatmap so that matches its scale) */
+export const LUNI = { AL: { value: 1 }, PAT: { value: 0 }, GS: { value: 1 } };
+export function cMat(side, { venue = false, content = true, glass = false } = {}) {
   let f = '';
   if (content)
     for (let k = 0; k < CMAX; k++) {
@@ -56,7 +59,7 @@ export function cMat(side, { venue = false, content = true } = {}) {
     if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)c+=texture2D(T[${k}],uv).rgb*${w}*EXP;}}\n`;
     }
   const vf = venue
-    ? `vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));vec3 an=abs(n);float vf=mix(1.,.58+.42*abs(dot(n,vec3(.36,.82,.44))),SH);
+    ? `vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));vec3 an=abs(n);float vf=1.;
   if(PAT>.5){vec3 p=vPos/GS;
     if(PAT<1.5){vec3 d=abs(fract(p+.5)-.5)/max(fwidth(p),vec3(1e-4));float l=9.;if(an.x<.9)l=min(l,d.x);if(an.y<.9)l=min(l,d.y);if(an.z<.9)l=min(l,d.z);vf*=mix(.6,1.,clamp(l-.6,0.,1.));}
     else{vec3 q=floor(p-n*.01);vf*=mod(q.x+q.y+q.z,2.)<.5?.82:1.;}}
@@ -69,24 +72,23 @@ export function cMat(side, { venue = false, content = true } = {}) {
     side,
     clipping: venue,
     extensions: { derivatives: venue },
-    vertexShader: `attribute vec4 cw0;attribute vec4 cw1;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
+    vertexShader: `attribute float clear;varying float vClear;attribute vec4 cw0;attribute vec4 cw1;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
 #include <clipping_planes_pars_vertex>
-void main(){vW0=cw0;vW1=cw1;vCol=color;vec4 wp=modelMatrix*vec4(position,1.);vPos=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
+void main(){vClear=clear;vW0=cw0;vW1=cw1;vCol=color;vec4 wp=modelMatrix*vec4(position,1.);vPos=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
 #include <clipping_planes_vertex>
 }`,
     fragmentShader: `uniform float EXP;uniform sampler2D T[${CMAX}];uniform vec3 PL[${CMAX}];uniform vec3 PR[${CMAX}];uniform vec3 PU[${CMAX}];uniform vec3 PF[${CMAX}];uniform vec4 PG[${CMAX}];uniform vec4 PA[${CMAX}];uniform mat3 PH[${CMAX}];
-uniform float AL;uniform float PAT;uniform float GS;uniform float SH;
-varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
+uniform float AL;uniform float PAT;uniform float GS;
+varying float vClear;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
 #include <clipping_planes_pars_fragment>
 void main(){
 #include <clipping_planes_fragment>
 vec3 c=vCol;
-${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? 'AL' : '1.'});}`,
+${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${glass ? 'AL*(1.-vClear)' : venue ? 'AL' : '1.'});}`,
   });
   return m;
 }
 export const LOOK_COLS = [
-  ['theme', 'Theme grey'],
   ['#CBB89D', 'Warm sand'],
   ['#9FB4CC', 'Cool blue'],
   ['#A9BBA2', 'Sage'],
@@ -94,27 +96,29 @@ export const LOOK_COLS = [
   ['#5B6068', 'Charcoal'],
 ];
 export const LOOK_PRESETS = [
-  ['Plain', { col: 'theme', shade: false, style: 'solid', pat: 'none', edges: true }],
+  ['Plain', { col: 'theme', shade: true, style: 'solid', pat: 'none', edges: true }],
   ['Clay', { col: '#CBB89D', shade: true, style: 'solid', pat: 'none', edges: true }],
   ['Blueprint', { col: '#9FB4CC', shade: true, style: 'solid', pat: 'grid', edges: true }],
-  ['See-through', { col: 'theme', shade: true, style: 'ghost', pat: 'none', edges: true }],
-  ['Lines only', { col: 'theme', shade: false, style: 'lines', pat: 'none', edges: true }],
+  ['See-through', { shade: true, style: 'ghost', pat: 'none', edges: true }],
+  ['Lines only', { shade: false, style: 'lines', pat: 'none', edges: true }],
 ];
 export function isVenueSurf(sf) {
   return sf.kind === 'room' || sf.kind === 'stage' || !!sf.isModel;
 }
+export const isDark = () => TC['--scene'].r + TC['--scene'].g + TC['--scene'].b < 1.5;
 /* apply the look to the shared venue materials and the venue edge lines */
 export function applyLook() {
   const L = S.look,
-    see = L.style !== 'solid';
+    see = L.style !== 'solid',
+    bg = TC['--scene'],
+    dark = isDark();
   LUNI.AL.value = L.style === 'lines' ? 0.05 : L.style === 'ghost' ? clamp(+L.op || 0.45, 0.05, 0.95) : 1;
-  LUNI.SH.value = L.shade ? 1 : 0;
   LUNI.PAT.value = L.pat === 'grid' ? 1 : L.pat === 'check' ? 2 : 0;
   LUNI.GS.value = Math.max(0.05, +L.gs || 1);
   const cp = modelCutPlanes();
-  Object.values(VMAT).forEach((m) => {
-    m.transparent = see;
-    m.depthWrite = !see;
+  Object.entries(VMAT).forEach(([k, m]) => {
+    m.transparent = see || k.endsWith('glass');
+    m.depthWrite = !m.transparent;
     m.clippingPlanes = cp;
   });
   G.aux.children.forEach((o) => {
@@ -123,6 +127,7 @@ export function applyLook() {
     o.material.opacity = L.style === 'solid' ? 0.55 : 1;
     o.material.transparent = true;
     if (L.style === 'lines') o.material.color.copy(TC['--ink']);
-    else o.material.color.copy(TC['--edge']);
+    /* solid surfaces in the dark theme are now about as bright as the edge grey, so their edges are drawn dark */
+    else o.material.color.copy(dark && L.style === 'solid' ? bg : TC['--edge']);
   });
 }

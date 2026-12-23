@@ -1,10 +1,11 @@
 // Venue panel: room, outdoor site, theatre or imported model, and the venue look.
+import { NEUTRAL, hexRGB, impliedGain, rgbHex } from '../../core/colour.js';
 import { FT } from '../../core/units.js';
 import { bounds } from '../../core/outline.js';
 import { keepOpenings } from '../../scene/doors.js';
 import { groundY, roomShape, thG } from '../../scene/geometry.js';
 import { LOOK_COLS, LOOK_PRESETS } from '../../scene/look.js';
-import { renderModel } from '../../scene/model.js';
+import { MODELGEO, renderModel } from '../../scene/model.js';
 import { fmtLen } from '../../state/bound.js';
 import { AMBIENT, newPerson } from '../../state/plan.js';
 import { S } from '../../state/live.js';
@@ -131,6 +132,143 @@ function wallRows() {
   );
   return out;
 }
+/* a labelled colour picker for one of the look's colours */
+function colourFld(label, id, value, set) {
+  const i = el('input');
+  i.type = 'color';
+  i.id = id;
+  i.value = value;
+  i.style.height = '28px';
+  i.addEventListener('input', () => {
+    set(i.value);
+    changed('look');
+  });
+  return fld(label, i);
+}
+/* where the colours come from: the model (or plain grey), walls, floor and ceiling picked here, or one for everything */
+function lookColours() {
+  const L = S.look,
+    model = S.mode === 'model',
+    one = !['theme', 'own'].includes(L.col),
+    out = [];
+  const seg = el('div', 'seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', 'Colours');
+  [
+    ['theme', model ? 'Colours from the model' : 'Plain grey', L.col === 'theme'],
+    ['own', 'My own colours', L.col === 'own'],
+    [LOOK_COLS[0][0], 'One colour', one],
+  ].forEach(([v, l, on]) => {
+    const b = btn(
+      l,
+      () => {
+        if (on) return;
+        L.col = v;
+        changed('look');
+        render();
+      },
+      '',
+    );
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    seg.append(b);
+  });
+  out.push(seg);
+  if (one) {
+    const cs = el('select');
+    cs.id = 'f-look-col';
+    [...LOOK_COLS, ['custom', 'Custom…']].forEach(([v, l]) => {
+      const o = el('option');
+      o.value = v;
+      o.textContent = l;
+      cs.append(o);
+    });
+    const known = LOOK_COLS.some((c) => c[0] === L.col);
+    cs.value = known ? L.col : 'custom';
+    const cc = colourFld('Custom colour', 'f-look-custom', L.col, (v) => (L.col = v));
+    cc.hidden = known;
+    cs.addEventListener('change', () => {
+      cc.hidden = cs.value !== 'custom';
+      L.col = cs.value === 'custom' ? cc.querySelector('input').value : cs.value;
+      changed('look');
+    });
+    const g = el('div', 'grid2');
+    g.append(fld('Colour', cs), cc);
+    out.push(g);
+    return out;
+  }
+  if (L.col === 'own') {
+    const hint = el('p', 'note');
+    hint.setAttribute('role', 'status');
+    const R = S.room;
+    const check = () => {
+      const says = [
+        ['walls', 'Walls', R.wallGain],
+        ['floor', 'Floor', R.floorGain],
+        ['ceil', 'Ceiling', R.ceilGain],
+      ].flatMap(([k, l, gain]) => {
+        const set = model ? S.model.gain : gain,
+          est = impliedGain(hexRGB(L[k]) || NEUTRAL, set);
+        return est == null ? [] : [`${l}: about ${est}, set to ${set}.`];
+      });
+      hint.textContent = says.length
+        ? `Matte paint in these colours usually has a different gain from the one set. ${says.join(' ')} Change the gain above if you want the light readings to follow.`
+        : '';
+    };
+    const g = el('div', 'grid3');
+    [
+      ['walls', 'Walls'],
+      ['floor', 'Floor'],
+      ['ceil', 'Ceiling'],
+    ].forEach(([k, l]) =>
+      g.append(
+        colourFld(l, 'f-look-' + k, L[k], (v) => {
+          L[k] = v;
+          check();
+        }),
+      ),
+    );
+    out.push(g);
+    if (model || S.mode === 'indoor') {
+      check();
+      out.push(hint);
+    }
+  }
+  if (model && MODELGEO) {
+    const names = [...new Set([...MODELGEO.mats].sort((a, b) => b.area - a.area).map((m) => m.name))];
+    const now = (n) => L.mats[n] || rgbHex(MODELGEO.mats.find((m) => m.name === n).c || NEUTRAL);
+    const pick = el('select');
+    pick.id = 'f-look-mat';
+    names.forEach((n) => {
+      const o = el('option');
+      o.value = n;
+      o.textContent = n === 'material' ? 'Unpainted (default)' : n.replace(/_/g, ' ');
+      pick.append(o);
+    });
+    if (names.includes(matPick)) pick.value = matPick;
+    const c = colourFld('Its colour', 'f-look-matcol', now(pick.value), (v) => {
+      L.mats[pick.value] = v;
+      reset.disabled = false;
+    });
+    const reset = btn('Undo its colour', () => {
+      delete L.mats[pick.value];
+      changed('look');
+      sync();
+      pick.focus();
+    });
+    const sync = () => {
+      matPick = pick.value;
+      c.querySelector('input').value = now(pick.value);
+      reset.disabled = !L.mats[pick.value];
+    };
+    pick.addEventListener('change', sync);
+    sync();
+    const g = el('div', 'grid2');
+    g.append(fld('Change one material', pick), c);
+    out.push(g, reset);
+  }
+  return out;
+}
+let matPick = null; // the material last chosen in the list, kept while the panel redraws
 /* how the walls, floors and imported model are drawn, so beams, screens and equipment stand out; display only */
 export function renderLook() {
   const L = S.look;
@@ -150,41 +288,21 @@ export function renderLook() {
     ps.append(b);
   });
   s.append(ps);
+  s.append(...lookColours());
   const g = el('div', 'grid2');
-  const cs = el('select');
-  cs.id = 'f-look-col';
-  [...LOOK_COLS, ['custom', 'Custom…']].forEach(([v, l]) => {
-    const o = el('option');
-    o.value = v;
-    o.textContent = l;
-    cs.append(o);
-  });
-  const known = LOOK_COLS.some((c) => c[0] === L.col);
-  cs.value = known ? L.col : 'custom';
-  const cc = el('input');
-  cc.type = 'color';
-  cc.id = 'f-look-custom';
-  cc.value = L.col === 'theme' ? '#c3cad3' : L.col;
-  cc.style.height = '28px';
-  cc.hidden = known;
-  cs.addEventListener('change', () => {
-    if (cs.value === 'custom') {
-      cc.hidden = false;
-      L.col = cc.value;
-    } else {
-      cc.hidden = true;
-      L.col = cs.value;
-    }
+  const li = el('input');
+  li.type = 'range';
+  li.min = 0;
+  li.max = 1;
+  li.step = 0.05;
+  li.id = 'f-look-light';
+  li.value = L.light;
+  li.addEventListener('input', () => {
+    L.light = +li.value;
     changed('look');
   });
-  cc.addEventListener('input', () => {
-    L.col = cc.value;
-    changed('look');
-  });
-  const cw = el('div', 'row');
-  cw.append(cs, cc);
   g.append(
-    fld('Colour', cw),
+    fld('Work light (view only)', li),
     fld(
       'Style',
       sel(
@@ -249,7 +367,7 @@ export function renderLook() {
       'note',
       'Changes how the ' +
         (S.mode === 'model' ? 'imported model' : 'walls, floors and stage') +
-        ' are drawn so beams, screens and equipment stand out. It doesn’t change any light readings: surfaces still receive and block light as before, and gain still sets how much they reflect. The pattern is fixed to the venue, so the grid also helps judge distances.',
+        ' are drawn so beams, screens and equipment stand out. It doesn’t change any light readings: surfaces still receive and block light as before, and gain still sets how much they reflect. The pattern is fixed to the venue, so the grid also helps judge distances. In the heatmap, overlap and projector views, surface colours are faded so they aren’t mistaken for the scale.',
     ),
   );
   panel.append(s);

@@ -92,3 +92,30 @@ test('a plan saved before furniture loads with none; saved pieces are kept and b
   assert.equal(f.name, 'Bench 1');
   assert.deepEqual(withDefaults({ furniture: [f, null] }).furniture, [f]);
 });
+
+test('plans from before model colours load with them; a look someone chose is left alone', () => {
+  setS(undefined);
+  const old = { style: 'solid', op: 0.45, pat: 'none', gs: 1, edges: true, shade: false };
+  const plain = withDefaults({ look: { ...old, col: 'theme' } }).look;
+  assert.equal(plain.shade, true);
+  assert.equal(plain.light, 0.5);
+  assert.deepEqual(plain.mats, {});
+  assert.equal(withDefaults({ look: { ...old, col: '#5B6068' } }).look.shade, false);
+  assert.equal(withDefaults({ look: { ...old, col: 'theme', style: 'lines' } }).look.shade, false);
+});
+
+test('chosen venue colours survive saving and loading; broken ones are dropped', () => {
+  setS(undefined);
+  const look = {
+    ...withDefaults({}).look,
+    col: 'own',
+    walls: '#112233',
+    mats: { Brick: '#aa3311' },
+    light: 0.8,
+    shade: false,
+  };
+  assert.deepEqual(withDefaults(JSON.parse(JSON.stringify({ look }))).look, look);
+  const bad = withDefaults({ look: { ...look, mats: null, light: 'x' } }).look;
+  assert.deepEqual(bad.mats, {});
+  assert.equal(bad.light, 0.5);
+});
