@@ -1,4 +1,4 @@
-// Bundled audience figures: 8 people in 4 poses (from scripts/shrink-people.mjs). Display only: shadow checks still use capsules.
+// Bundled audience figures: 8 people in 4 poses (made by scripts/make-people.mjs). Display only: shadow checks still use capsules.
 // Until they load, and for types with no matching pose, objects.js draws the simple shapes.
 const POSE = { standing: 'stand_idle', arms: 'stand_arms_up', chair: 'sit_chair', floor: 'sit_floor' };
 const WHO = ['f_young_b', 'f_young_h', 'f_mid_d', 'f_old_f', 'm_young_a', 'm_mid_c', 'm_old_e', 'm_tall_g'];
