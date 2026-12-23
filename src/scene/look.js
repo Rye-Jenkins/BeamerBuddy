@@ -5,6 +5,9 @@ import { CMAX, CUNI } from './content.js';
 import { modelCutPlanes } from './model.js';
 import { S } from '../state/live.js';
 export let CMAT, VMAT;
+/* Content preview: how much of its colour a surface keeps, away from the pictures and under them */
+export const CONTENT_BASE = 0.75,
+  CONTENT_LIT = 0.3;
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initLook() {
   CMAT = { front: cMat(THREE.FrontSide), double: cMat(THREE.DoubleSide) };
@@ -52,11 +55,12 @@ export function tFor(val) {
 export const LUNI = { AL: { value: 1 }, PAT: { value: 0 }, GS: { value: 1 } };
 export function cMat(side, { venue = false, content = true, glass = false } = {}) {
   let f = '';
+  /* the surface dims under a picture so the picture's own dark parts aren't washed out */
   if (content)
     for (let k = 0; k < CMAX; k++) {
       const w = (k < 4 ? 'vW0.' : 'vW1.') + 'xyzw'[k % 4];
       f += `  if(${w}>0.){vec3 d=vPos-PL[${k}];float z=dot(d,PF[${k}]);if(z>0.){vec3 hk=PH[${k}]*vec3(vec2(dot(d,PR[${k}]),dot(d,PU[${k}]))/z-PG[${k}].xy,1.);vec2 uv=hk.xy/max(hk.z,1e-6)/PG[${k}].zw*PA[${k}].xy*PA[${k}].z+.5;if(hk.z<=0.)uv=vec2(-1.);
-    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)c+=texture2D(T[${k}],uv).rgb*${w}*EXP;}}\n`;
+    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.){float l=${w}*EXP;pic+=texture2D(T[${k}],uv).rgb*l;lit+=l;}}}\n`;
     }
   const vf = venue
     ? `vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));vec3 an=abs(n);float vf=1.;
@@ -84,7 +88,7 @@ varying float vClear;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying
 void main(){
 #include <clipping_planes_fragment>
 vec3 c=vCol;
-${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${glass ? 'AL*(1.-vClear)' : venue ? 'AL' : '1.'});}`,
+${vf}${f && `vec3 pic=vec3(0.);float lit=0.;\n${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;\n`}  gl_FragColor=vec4(min(c,vec3(1.)),${glass ? 'AL*(1.-vClear)' : venue ? 'AL' : '1.'});}`,
   });
   return m;
 }

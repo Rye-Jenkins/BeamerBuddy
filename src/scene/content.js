@@ -3,7 +3,7 @@ import { FACES, NEUTRAL, faceClass, faceShade, hexRGB, toned } from '../core/col
 import { D2R, PI } from '../core/units.js';
 import { PJ } from './compute.js';
 import { V } from './geometry.js';
-import { CMAT, VMAT, applyLook, isDark, isVenueSurf, ramp, tFor } from './look.js';
+import { CMAT, CONTENT_BASE, VMAT, applyLook, isDark, isVenueSurf, ramp, tFor } from './look.js';
 import { MODELGEO } from './model.js';
 import { TC, renderer } from './three.js';
 import { uid } from '../state/plan.js';
@@ -228,9 +228,9 @@ export function paint() {
           b = bb + (pc.b - bb) * k;
         }
       } else if (S.view === 'content') {
-        r = br * 0.3;
-        gg = bg * 0.3;
-        b = bb * 0.3;
+        r = br * CONTENT_BASE;
+        gg = bg * CONTENT_BASE;
+        b = bb * CONTENT_BASE;
       } else if (S.view === 'source') {
         if (c > 0 && sf.src[i] >= 0) {
           const pc = new THREE.Color(S.projectors[sf.src[i]].color);
