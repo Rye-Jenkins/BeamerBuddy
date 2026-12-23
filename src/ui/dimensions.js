@@ -1,7 +1,9 @@
 // Floor-plan dimensions in the 3D view: distances to walls and screens, typed lengths that move objects.
 import { D2R, FT, clamp } from '../core/units.js';
 import { personLabel } from '../scene/compute.js';
+import { onWall } from '../core/openings.js';
 import { castPlan } from '../core/outline.js';
+import { openingsNow } from '../scene/doors.js';
 import { V, arcOf, groundY, personBase, roomPts, screenLocal, screenWorld, thG } from '../scene/geometry.js';
 import { BVH, bvhRay } from '../scene/model.js';
 import { TC, labelsEl, scene } from '../scene/three.js';
@@ -354,8 +356,33 @@ export function editDim(tag, b, dim, part) {
   });
   inp.addEventListener('blur', () => done(false));
 }
+/* the selected door or opening: its width, and the wall left on each side of it (typed in the panel) */
+function openingDims() {
+  const x = openingsNow().find((a) => a.o.id === S.sel.id);
+  if (!x || !x.p) return [];
+  const at = (s) => {
+    const [px, pz] = onWall(x.wall, s, 0.08);
+    return V(px, 0.03, pz);
+  };
+  return [
+    [0, x.p.x0, 'To corner'],
+    [x.p.x0, x.p.x1, 'Width'],
+    [x.p.x1, x.wall.len, 'To corner'],
+  ]
+    .filter(([a, b]) => b - a > 0.01)
+    .map(([a, b, t]) => ({
+      id: x.o.id,
+      k: 'x',
+      m: b - a,
+      e: null,
+      a: at(a),
+      b: at(b),
+      tag: `<i class="d">${t}</i>${fmtLen(b - a)}`,
+    }));
+}
 export function distPairs() {
   if (S.dist === 'off' || camMode === 'pov' || camMode === 'person' || !S.sel) return [];
+  if (S.sel.kind === 'opn') return openingDims();
   const a = dimPoints().find((o) => o.id === S.sel.id);
   return a ? liveDims(a).map((d) => ({ ...d, id: a.id })) : [];
 }

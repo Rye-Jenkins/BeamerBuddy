@@ -3008,6 +3008,7 @@ textarea.notes {
       const acc = PJ2.map(() => ({ sum: 0, n: 0 }));
       const shp = isScr ? shadowBy[sf.key] = new Uint32Array(peopleCount) : null;
       for (let i = 0; i < sf.N; i++) {
+        if (sf.hole && sf.hole[i]) continue;
         const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = Nn[i * 3], ny = Nn[i * 3 + 1], nz = Nn[i * 3 + 2];
         let e = 0, c = 0, best = -1, bestE = 0, s = 0;
         for (let k = 0; k < nP; k++) {
@@ -9830,6 +9831,25 @@ textarea.notes {
   function newPerson(over = {}) {
     return Object.assign({ id: uid("h"), type: "standing", x: 5, z: 6, hh: null, yaw: 0, lvl: "floor" }, over);
   }
+  function newOpening(kind, over = {}) {
+    const ft = S && S.units === "ft", door = kind === "door", n = (S && S.room.openings || []).filter((o) => o.kind === kind).length + 1;
+    return Object.assign(
+      {
+        id: uid("d"),
+        kind,
+        name: (door ? "Door " : "Opening ") + n,
+        wall: null,
+        at: 0,
+        w: door ? ft ? 3 / FT : 0.9 : ft ? 6 / FT : 1.8,
+        h: ft ? 7 / FT : 2.1,
+        sill: 0,
+        hinge: "l",
+        swing: "in",
+        open: true
+      },
+      over
+    );
+  }
   function thDefaults() {
     return {
       stageW: 18,
@@ -9938,6 +9958,11 @@ textarea.notes {
     o.model = Object.assign(modelDefaults(), o.model || {});
     o.look = Object.assign(lookDefaults(), o.look || {});
     if (!Array.isArray(o.risers)) o.risers = [];
+    if (o.room && o.room.openings) {
+      const ok = [].concat(o.room.openings).filter((x) => x && x.id && [x.at, x.w, x.h, x.sill].every(Number.isFinite));
+      if (ok.length) o.room.openings = ok;
+      else delete o.room.openings;
+    }
     if (!Array.isArray(o.guides)) o.guides = [];
     o.guides.forEach((g) => {
       g.name = String(g.name).replace(/^(Guide \d+) \([^)]* from [^)]*\)$/, "$1");
@@ -10092,7 +10117,7 @@ textarea.notes {
   var SIDES = ["right", "left", "below", "above"];
   function cardPos(box, w, h, W, H, { gap = 16, margin = 8, avoid = null, soft = null, hard = null, prefer = null, hold: hold2 = null, pad = 0 } = {}) {
     const A = areas(avoid).map((a) => grow(a, pad)), K = areas(hard), F = areas(soft);
-    const hits = (p, list) => list.filter((a) => overlaps(p, w, h, a)).length;
+    const hits = (p, list2) => list2.filter((a) => overlaps(p, w, h, a)).length;
     const clear = (p, keepSoft) => !overlaps(p, w, h, box) && !hits(p, K) && !hits(p, A) && !(keepSoft && hits(p, F));
     if (hold2) {
       const p = clampCard(hold2.x, hold2.y, w, h, W, H, margin);
@@ -10203,329 +10228,155 @@ textarea.notes {
   var areas = (a) => (Array.isArray(a) ? a : [a]).filter(Boolean).map(areaBox);
   var overlaps = (p, w, h, b) => p.x < b.x1 && b.x0 < p.x + w && p.y < b.y1 && b.y0 < p.y + h;
 
-  // src/core/collide.js
-  var add = (p, o) => ({ x: p.x + o.x, y: p.y + o.y, z: p.z + o.z });
-  var lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
-  var ZERO = [{ x: 0, y: 0, z: 0 }];
-  function boxHit(box, clr) {
-    const lo = { x: box.x0 + clr, y: box.y0 + clr, z: box.z0 + clr }, hi = { x: box.x1 - clr, y: box.y1 - clr, z: box.z1 - clr };
-    return (a, b) => {
-      for (const k of ["x", "y", "z"]) if (a[k] < lo[k] - 1e-3 || a[k] > hi[k] + 1e-3) return null;
-      let t = null;
-      for (const k of ["x", "y", "z"]) {
-        const d = b[k] - a[k];
-        let s = null;
-        if (d > 0 && b[k] > hi[k]) s = (hi[k] - a[k]) / d;
-        else if (d < 0 && b[k] < lo[k]) s = (lo[k] - a[k]) / d;
-        if (s != null && (t == null || s < t)) t = Math.max(0, s);
-      }
-      return t;
-    };
+  // src/core/openings.js
+  var EPS = 1e-6;
+  var LEAF = 0.045;
+  var WAY = 0.6;
+  function wallsOf(pts2, W, L) {
+    const E = pts2 ? edges(pts2).map((e, i) => ({ key: "w" + (i + 1), label: "Wall " + (i + 1), ...e })) : [
+      { key: "wF", label: "Front wall", a: [0, 0], b: [W, 0], n: [0, 1] },
+      { key: "wB", label: "Back wall", a: [0, L], b: [W, L], n: [0, -1] },
+      { key: "wL", label: "Left wall", a: [0, 0], b: [0, L], n: [1, 0] },
+      { key: "wR", label: "Right wall", a: [W, 0], b: [W, L], n: [-1, 0] }
+    ];
+    return E.map((e) => ({ ...e, len: Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) }));
   }
-  function hitAll(a, b, firstHit, pts2) {
-    let t = null;
-    for (const o of pts2) {
-      const s = firstHit(add(a, o), add(b, o));
-      if (s != null && (t == null || s < t)) t = s;
-    }
-    return t;
+  var along = (w) => [(w.b[0] - w.a[0]) / w.len, (w.b[1] - w.a[1]) / w.len];
+  function onWall(w, s, d = 0) {
+    const [x, z] = along(w);
+    return [w.a[0] + x * s + w.n[0] * d, w.a[1] + z * s + w.n[1] * d];
   }
-  function upTo(a, b, firstHit, pts2) {
-    const t = hitAll(a, b, firstHit, pts2);
-    return t == null ? { p: b, blocked: false } : { p: lerp(a, b, Math.max(0, t - 1e-3)), blocked: true };
+  function placeOpening(o, len, H) {
+    if (o.w > len + EPS || o.sill + o.h > H + EPS) return null;
+    const x0 = Math.max(0, Math.min(o.at, len - o.w));
+    return { x0, x1: x0 + o.w, y0: o.sill, y1: o.sill + o.h };
   }
-  function sweep(from, to, firstHit, pts2 = ZERO) {
-    const r = upTo(from, to, firstHit, pts2);
-    if (!r.blocked) return { x: to.x, z: to.z, blocked: false };
-    const s = r.p;
-    const ax = upTo(s, { x: to.x, y: s.y, z: s.z }, firstHit, pts2).p, az = upTo(s, { x: s.x, y: s.y, z: to.z }, firstHit, pts2).p;
-    const best = Math.abs(ax.x - s.x) >= Math.abs(az.z - s.z) ? ax : az;
-    return { x: best.x, z: best.z, blocked: true };
-  }
-  var WALL_MAX = 1.5;
-  function insideFromProbes(probes2) {
-    const hits = probes2.filter((p) => p.hit);
-    if (hits.length < 3 || hits.filter((p) => p.back).length < 3) return false;
-    const thin = (i, j) => {
-      const a = probes2[i], b = probes2[j];
-      return a.back && b.back && (a.t ?? 0) + (b.t ?? 0) <= WALL_MAX;
-    };
-    return thin(0, 1) || thin(2, 3);
-  }
-
-  // src/scene/collide.js
-  var PROJ_CLR = 0.3;
-  var SCR_CLR = 0.02;
-  var HUGE = 1e9;
-  var HORIZ = null;
-  var HINT = ` If that's intended (a booth or window), turn on "Can sit past walls".`;
-  var UV = [0, 0.5, 1];
-  var hasMesh = () => S.mode === "model" && !!(BVH && MODELGEO);
-  var noWalls = () => S.mode === "outdoor" || S.mode === "model" && !MODELGEO;
-  function planBox() {
-    const { W, L } = siteDims();
-    return { x0: 0, x1: W, y0: -HUGE, y1: HUGE, z0: 0, z1: L };
-  }
-  function ceilAt() {
-    if (S.mode === "theatre") return thG().H;
-    if (S.mode === "indoor") return S.room.H;
-    return Infinity;
-  }
-  function venueHit(clr) {
-    if (noWalls()) return null;
-    const pts2 = roomPts();
-    if (pts2) return shapeHit(pts2, clr);
-    const box = boxHit(planBox(), clr);
-    if (!hasMesh()) return box;
-    return (a, b) => {
-      const t0 = box(a, b);
-      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz);
-      if (len < 1e-9) return t0;
-      const ahead = clr / len;
-      let from = 1e-6, h = null;
-      for (let i = 0; i < 8; i++) {
-        h = bvhTrace(a.x, a.y, a.z, dx, dy, dz, from, 1 + ahead, false);
-        if (!h || !flat(h.tri)) break;
-        from = h.t + 1e-6;
-        h = null;
-      }
-      const t1 = h ? Math.max(0, h.t - ahead) : null;
-      return t0 == null ? t1 : t1 == null ? t0 : Math.min(t0, t1);
-    };
-  }
-  function flat(tri) {
-    const T = BVH.tris, i = tri * 9;
-    const ux = T[i + 3] - T[i], uy = T[i + 4] - T[i + 1], uz = T[i + 5] - T[i + 2], vx = T[i + 6] - T[i], vy = T[i + 7] - T[i + 1], vz = T[i + 8] - T[i + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    return Math.abs(ny) > 0.7 * Math.hypot(nx, ny, nz);
-  }
-  function probes(o) {
-    HORIZ = HORIZ || [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)];
-    return HORIZ.map((d) => {
-      const h = bvhRay(o, d, 50);
-      return h ? { hit: true, back: h.n.dot(d) > 0, t: h.distance } : { hit: false, back: false, t: Infinity };
-    });
-  }
-  var insideMesh = (o) => hasMesh() && insideFromProbes(probes(o));
-  var outside = (P, tol = 5e-3) => {
-    const pts2 = roomPts();
-    if (pts2) {
-      const [x, z] = clampToShape(pts2, P.x, P.z);
-      return Math.hypot(x - P.x, z - P.z) > tol;
-    }
-    const B = planBox();
-    return P.x < B.x0 - tol || P.x > B.x1 + tol || P.z < B.z0 - tol || P.z > B.z1 + tol;
-  };
-  function screenPts(s) {
-    const M = screenMatrix(s), out = [];
-    for (const u of UV) for (const w of UV) out.push(screenWorld(s, u, w, M).p);
-    return out;
-  }
-  function dragPoints(obj, kind) {
-    if (kind === "proj") return { y: lensPos(obj).y, pts: [{ x: 0, y: 0, z: 0 }] };
-    const P = screenPts(obj), y = P[4].y;
-    return { y, pts: P.map((p) => ({ x: p.x - obj.x, y: p.y - y, z: p.z - obj.z })) };
-  }
-  function startsInside(obj, kind) {
-    if (!hasMesh()) return false;
-    return insideMesh(kind === "proj" ? lensPos(obj) : screenPts(obj)[4]);
-  }
-  function wallWarning(obj, kind) {
-    if (obj.pastWalls || noWalls()) return null;
-    const n = obj.name;
-    if (kind === "proj") {
-      const L = lensPos(obj);
-      if (outside(L)) return `${n} is outside the room.` + HINT;
-      if (L.y < baseAt(L.x, L.z, obj.lvl) - 1e-3) return `${n}'s lens is below the floor.` + HINT;
-      if (L.y > ceilAt() + 1e-3) return `${n}'s lens is above the ceiling.` + HINT;
-      if (insideMesh(L)) return `${n} is inside a wall or behind one.` + HINT;
-      return null;
-    }
-    const P = screenPts(obj);
-    if (P.some((p) => outside(p))) return `${n} is outside the room.` + HINT;
-    if (insideMesh(P[4])) return `${n} is inside a wall or behind one.` + HINT;
+  var inside = (h, x, y) => x > h.x0 + EPS && x < h.x1 - EPS && y > h.y0 + EPS && y < h.y1 - EPS;
+  var inHole = (holes, x, y) => holes.some((h) => inside(h, x, y));
+  var holesOverlap = (a, b) => a.x0 < b.x1 - EPS && b.x0 < a.x1 - EPS && a.y0 < b.y1 - EPS && b.y0 < a.y1 - EPS;
+  function freeSpot(len, w, holes) {
+    const free = (x) => !holes.some((h) => x < h.x1 && h.x0 < x + w);
+    if (w > len) return null;
+    const mid = (len - w) / 2;
+    if (free(mid)) return mid;
+    for (let x = 0; x <= len - w + EPS; x += 0.1) if (free(x)) return x;
     return null;
   }
-
-  // src/state/groups.js
-  var LISTS = [
-    ["proj", "projectors"],
-    ["scr", "screens"],
-    ["rsr", "risers"],
-    ["ppl", "people"]
-  ];
-  function groupables() {
-    return LISTS.flatMap(
-      ([kind, k]) => (S[k] || []).filter((o) => !String(o.aud || "").startsWith("c:")).map((o) => ({ kind, o }))
-    );
-  }
-  function groupOf(id) {
-    const g = (S.groups || []).find((x) => x.ids.includes(id));
-    return g && membersOf(g).length > 1 ? g : null;
-  }
-  function membersOf(g) {
-    return groupables().filter((x) => g.ids.includes(x.o.id));
-  }
-  function joinGroup(a, b) {
-    const ga = groupOf(a), gb = groupOf(b), ids = /* @__PURE__ */ new Set([a, b]);
-    for (const g of [ga, gb]) if (g) membersOf(g).forEach((x) => ids.add(x.o.id));
-    const id = (ga || gb || { id: uid("g") }).id;
-    S.groups = (S.groups || []).filter((g) => !g.ids.some((i) => ids.has(i)));
-    S.groups.push({ id, ids: [...ids], together: true });
-    tidy();
-  }
-  function leaveGroup(id) {
-    (S.groups || []).forEach((g) => g.ids = g.ids.filter((i) => i !== id));
-    tidy();
-  }
-  function ungroup(g) {
-    S.groups = S.groups.filter((x) => x !== g);
-    tidy();
-  }
-  function tidy() {
-    const gs = (S.groups || []).filter((g) => membersOf(g).length > 1);
-    if (gs.length) S.groups = gs;
-    else delete S.groups;
-  }
-
-  // src/ui/groups.js
-  var YK = { proj: "h", scr: "elev" };
-  var CEIL_GAP = 0.1;
-  var nameOf = ({ kind, o }) => kind === "ppl" ? personLabel(o, S.people.indexOf(o)) : o.name;
-  var sitePad = () => S.mode === "outdoor" ? 50 : S.mode === "model" ? 20 : 0;
-  function grabGroup(o) {
-    const g = groupOf(o.id);
-    if (!g || !g.together) return null;
-    const all = membersOf(g), me2 = all.find((m) => m.o === o);
-    if (!me2) return null;
-    const at = (m) => ({ ...m, x: m.o.x, z: m.o.z, yk: YK[m.kind], y: YK[m.kind] ? m.o[YK[m.kind]] : 0 });
-    const a = at(me2), others = all.filter((m) => m !== me2).map((m) => ({ ...at(m), walls: YK[m.kind] && !m.o.pastWalls && !startsInside(m.o, m.kind) }));
-    return {
-      surf: all.some((m) => m.kind === "scr" || m.kind === "rsr"),
-      limit(x, z) {
-        let dx = x - o.x, dz = z - o.z;
-        const { W, L } = siteDims(), pad = sitePad();
-        for (const m of others) {
-          const p = m.o;
-          dx = clamp(p.x + dx, Math.min(-pad, p.x), Math.max(W + pad, p.x)) - p.x;
-          dz = clamp(p.z + dz, Math.min(-pad, p.z), Math.max(L + pad, p.z)) - p.z;
-          const hit = m.walls && venueHit(m.kind === "proj" ? PROJ_CLR : SCR_CLR);
-          if (!hit) continue;
-          const { y, pts: pts2 } = dragPoints(p, m.kind);
-          const r = sweep({ x: p.x, y, z: p.z }, { x: p.x + dx, y, z: p.z + dz }, hit, pts2);
-          dx = r.x - p.x;
-          dz = r.z - p.z;
-        }
-        return { x: o.x + dx, z: o.z + dz };
-      },
-      limitY(v) {
-        let lo = -Infinity, hi = Infinity;
-        for (const m of others) {
-          if (!m.yk) continue;
-          const { y, pts: pts2 } = dragPoints(m.o, m.kind), top = y + Math.max(...pts2.map((p) => p.y));
-          lo = Math.max(lo, -Math.max(0, m.o[m.yk]));
-          hi = Math.min(hi, Math.max(0, ceilAt() - top - (m.kind === "proj" ? CEIL_GAP : 0)));
-        }
-        return o[a.yk] + clamp(v - o[a.yk], lo, hi);
-      },
-      follow() {
-        const dx = o.x - a.x, dz = o.z - a.z, dy = a.yk ? o[a.yk] - a.y : 0;
-        for (const m of others) {
-          m.o.x = +(m.x + dx).toFixed(4);
-          m.o.z = +(m.z + dz).toFixed(4);
-          if (m.yk) m.o[m.yk] = +(m.y + dy).toFixed(4);
-        }
+  function wallPieces(len, H, holes) {
+    const xs = [.../* @__PURE__ */ new Set([0, len, ...holes.flatMap((h) => [h.x0, h.x1])])].sort((p, q) => p - q), out = [];
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const [x0, x1] = [xs[i], xs[i + 1]];
+      if (x1 - x0 < EPS) continue;
+      const m = (x0 + x1) / 2;
+      let y = 0;
+      for (const h of holes.filter((q) => q.x0 < m && q.x1 > m).sort((p, q) => p.y0 - q.y0)) {
+        if (h.y0 > y + EPS) out.push({ x0, x1, y0: y, y1: h.y0 });
+        y = Math.max(y, h.y1);
       }
+      if (y < H - EPS) out.push({ x0, x1, y0: y, y1: H });
+    }
+    return out;
+  }
+  function gridLines(n, len, cuts) {
+    const near = len / (n - 1) * 0.4, keep = [.../* @__PURE__ */ new Set([0, ...cuts, len])];
+    const base = Array.from({ length: n }, (_, i) => i / (n - 1) * len);
+    return [...keep, ...base.filter((v) => keep.every((k) => Math.abs(k - v) > near))].sort((p, q) => p - q);
+  }
+  function reattach(openings, from, to, dx = 0, dz = 0) {
+    let lost = 0;
+    for (const o of openings) {
+      const w = from.find((q) => q.key === o.wall);
+      if (!w) continue;
+      const at = Math.max(0, Math.min(o.at, w.len - o.w)), [x, z] = onWall(w, at + o.w / 2), d = along(w);
+      let best = null;
+      for (const t of to) {
+        const e = along(t);
+        if (Math.abs(d[0] * e[0] + d[1] * e[1]) < 0.9) continue;
+        const s = (x + dx - t.a[0]) * e[0] + (z + dz - t.a[1]) * e[1], [px, pz] = onWall(t, Math.max(0, Math.min(t.len, s))), far = Math.hypot(px - x - dx, pz - z - dz);
+        if (far <= 1 && (!best || far < best.far - EPS)) best = { far, key: t.key, at: s - o.w / 2 };
+      }
+      o.wall = best ? best.key : null;
+      if (best) o.at = +Math.max(0, best.at).toFixed(4);
+      else lost++;
+    }
+    return lost;
+  }
+  function leafOf(o, p, w) {
+    const d = along(w), startLeft = d[0] * w.n[1] - d[1] * w.n[0] > 0, atStart = o.hinge === "l" === startLeft, k = atStart ? 1 : -1, m = o.swing === "out" ? -1 : 1;
+    return { h: onWall(w, atStart ? p.x0 : p.x1), c: [d[0] * k, d[1] * k], s: [w.n[0] * m, w.n[1] * m] };
+  }
+  var isDoorway = (o) => o.sill <= 0.3 && o.sill + o.h >= 1.5;
+  var clearWidth = (o) => o.kind === "door" ? Math.max(0, o.w - LEAF) : o.w;
+  function overlap(P, Q) {
+    for (const [A, B] of [
+      [P, Q],
+      [Q, P]
+    ])
+      for (let i = 0; i < A.length; i++) {
+        const a = A[i], b = A[(i + 1) % A.length], nx = b[1] - a[1], nz = a[0] - b[0];
+        const span = (R) => {
+          const v = R.map((p) => p[0] * nx + p[1] * nz);
+          return [Math.min(...v), Math.max(...v)];
+        };
+        const [a0, a1] = span(A), [b0, b1] = span(B), tol = EPS * Math.hypot(nx, nz);
+        if (a1 <= b0 + tol || b1 <= a0 + tol) return false;
+      }
+    return true;
+  }
+  function inTheWay(o, p, w, things2) {
+    if (!isDoorway(o)) return { way: [], swing: [] };
+    const way = [onWall(w, p.x0, WAY), onWall(w, p.x1, WAY), onWall(w, p.x1, -WAY), onWall(w, p.x0, -WAY)];
+    let fan = null;
+    if (o.kind === "door") {
+      const { h, c, s } = leafOf(o, p, w);
+      fan = [h];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8 * (Math.PI / 2), [k, m] = [Math.cos(t) * o.w, Math.sin(t) * o.w];
+        fan.push([h[0] + c[0] * k + s[0] * m, h[1] + c[1] * k + s[1] * m]);
+      }
+    }
+    const hits = (zone) => things2.filter((t) => t.y1 > p.y0 + 0.02 && t.y0 < p.y1 && t.shapes.some((q) => overlap(zone, q)));
+    const a = hits(way), b = fan ? hits(fan).filter((t) => !a.includes(t)) : [];
+    return { way: a.map((t) => t.name), swing: b.map((t) => t.name) };
+  }
+  function doorwayHit(walls, clr, jamb) {
+    const boxes = walls.flatMap((w) => {
+      const out = [], d = along(w), solid = (s0, s1) => s1 > s0 && out.push({ c: onWall(w, (s0 + s1) / 2), d, hs: (s1 - s0) / 2 });
+      let s = -clr;
+      for (const [g0, g1] of [...w.gaps].sort((p, q) => p[0] - q[0])) {
+        solid(s, g0 + jamb);
+        s = Math.max(s, g1 - jamb);
+      }
+      solid(s, w.len + clr);
+      return out;
+    });
+    return (p, q) => {
+      let best = null;
+      for (const { c, d, hs } of boxes) {
+        const x = (p.x - c[0]) * d[0] + (p.z - c[1]) * d[1], y = -(p.x - c[0]) * d[1] + (p.z - c[1]) * d[0], dx = (q.x - p.x) * d[0] + (q.z - p.z) * d[1], dy = -(q.x - p.x) * d[1] + (q.z - p.z) * d[0];
+        const t = enter(x, y, dx, dy, hs, clr);
+        if (t != null && (best == null || t < best)) best = t;
+      }
+      return best;
     };
   }
-  function regroup(msg) {
-    changed("obj");
-    render();
-    if (msg) toast(msg);
-  }
-  function toggleGrouped(pk) {
-    const all = groupables(), a = all.find((m) => m.o.id === S.sel.id), b = all.find((m) => m.o.id === pk.id);
-    if (!a || !b) {
-      toast("People in a crowd area move with that area, so they can’t be grouped.");
-      return;
+  function enter(x, y, dx, dy, hx, hy) {
+    const ex = hx - Math.abs(x), ey = hy - Math.abs(y);
+    if (ex > 0 && ey > 0) return (ey <= ex ? y * dy : x * dx) < 0 ? 0 : null;
+    let t0 = 0, t1 = 1;
+    for (const [v, d, h] of [
+      [x, dx, hx],
+      [y, dy, hy]
+    ]) {
+      if (Math.abs(d) < 1e-12) {
+        if (Math.abs(v) >= h) return null;
+        continue;
+      }
+      const a = (-h - v) / d, b = (h - v) / d;
+      t0 = Math.max(t0, Math.min(a, b));
+      t1 = Math.min(t1, Math.max(a, b));
     }
-    const g = groupOf(a.o.id);
-    if (g && g.ids.includes(b.o.id)) {
-      leaveGroup(b.o.id);
-      regroup(`${nameOf(b)} is out of the group.`);
-    } else {
-      joinGroup(a.o.id, b.o.id);
-      regroup(`${nameOf(a)} and ${nameOf(b)} now move together.`);
-    }
-  }
-  function groupSec(kind, o) {
-    const s = sec("Group"), g = groupOf(o.id), mates = g ? membersOf(g).filter((m) => m.o !== o) : [];
-    if (!g) s.append(el("p", "note", "Group this with its screen, projector or anything else and they move as one."));
-    else {
-      const list = el("ul", "gmates");
-      mates.forEach((m) => {
-        const li = el("li", "", `<span>${esc(nameOf(m))}</span>`);
-        const b = btn("Take out", () => {
-          leaveGroup(m.o.id);
-          regroup();
-        });
-        b.setAttribute("aria-label", `Take ${nameOf(m)} out of the group`);
-        li.append(b);
-        list.append(li);
-      });
-      s.append(el("p", "note", "Grouped with:"), list);
-      const l = el("label", "check"), i = el("input");
-      i.type = "checkbox";
-      i.id = `f-${o.id}-together`;
-      i.checked = g.together;
-      i.addEventListener("change", () => {
-        g.together = i.checked;
-        changed("obj");
-      });
-      l.append(i, document.createTextNode("Move together (untick to move one at a time)"));
-      s.append(l);
-    }
-    const row = el("div", "row");
-    const st = kind === "proj" && stats.proj[o.id], scr = st && st.tgt && st.tgt.kind === "screen" ? st.tgt.ref : null;
-    if (scr && !mates.some((m) => m.o === scr))
-      row.append(
-        btn(`Group with ${scr.name}`, () => {
-          joinGroup(o.id, scr.id);
-          regroup(`${o.name} and ${scr.name} now move together.`);
-        })
-      );
-    if (g)
-      row.append(
-        btn(`Take ${nameOf({ kind, o })} out`, () => {
-          leaveGroup(o.id);
-          regroup();
-        }),
-        btn("Ungroup all", () => {
-          ungroup(g);
-          regroup();
-        })
-      );
-    if (row.children.length) s.append(row);
-    const rest = groupables().filter((m) => m.o !== o && !mates.some((x) => x.o === m.o));
-    if (rest.length) {
-      const add2 = el("select");
-      add2.id = `f-${o.id}-group`;
-      add2.append(new Option("Choose an object…", ""), ...rest.map((m) => new Option(nameOf(m), m.o.id)));
-      add2.addEventListener("change", () => {
-        if (!add2.value) return;
-        joinGroup(o.id, add2.value);
-        regroup();
-      });
-      s.append(fld("Add to group", add2));
-    }
-    s.append(
-      el(
-        "p",
-        "note",
-        "In the 3D view, Shift-click another object to add it or take it out. Aim, fit and wall buttons still move only the object they belong to."
-      )
-    );
-    return s;
+    return t0 < t1 ? t0 : null;
   }
 
   // src/scene/venue.js
@@ -10809,8 +10660,45 @@ textarea.notes {
     sl.computeLineDistances();
     G.aux.add(sl);
   }
+  function quad(owner, o, a, b) {
+    const n = a.clone().cross(b);
+    return {
+      owner,
+      ox: o.x,
+      oy: o.y,
+      oz: o.z,
+      ax: a.x,
+      ay: a.y,
+      az: a.z,
+      bx: b.x,
+      by: b.y,
+      bz: b.z,
+      nx: n.x,
+      ny: n.y,
+      nz: n.z,
+      aa: a.lengthSq(),
+      bb: b.lengthSq()
+    };
+  }
+  function wallOccluders() {
+    const walls = roomWalls(), ops = openingsNow(walls).filter((x) => x.p);
+    for (const w of walls) {
+      const holes = ops.filter((x) => x.wall === w).map((x) => x.p);
+      if (!holes.length) continue;
+      for (const { x0, x1, y0, y1 } of wallPieces(w.len, S.room.H, holes)) {
+        const [p, q] = [onWall(w, x0), onWall(w, x1)];
+        quads.push(quad(w.key, V(p[0], y0, p[1]), V(q[0] - p[0], 0, q[1] - p[1]), V(0, y1 - y0, 0)));
+      }
+    }
+    for (const { o, p, wall } of ops) {
+      if (o.kind !== "door") continue;
+      const { h, c, s } = leafOf(o, p, wall), d = o.open ? s : c;
+      quads.push(quad("op:" + o.id, V(h[0], p.y0, h[1]), V(d[0] * o.w, 0, d[1] * o.w), V(0, o.h, 0)));
+    }
+  }
   function buildOccluders() {
     setQuads([]);
+    wallOccluders();
     if (S.mode === "theatre")
       for (const q of thOcc) {
         const nn = q.a.clone().cross(q.b);
@@ -10924,12 +10812,33 @@ textarea.notes {
       g.setDrawRange(0, Infinity);
     };
   }
-  function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick2) {
+  function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick2, holes) {
+    let at = null, hole = null, holeN = 0;
+    if (holes) {
+      const { len, H, list: list2 } = holes;
+      at = {
+        x: gridLines(
+          nu,
+          len,
+          list2.flatMap((h) => [h.x0, h.x1])
+        ),
+        y: gridLines(
+          nv,
+          H,
+          list2.flatMap((h) => [h.y0, h.y1])
+        ),
+        list: list2
+      };
+      nu = at.x.length;
+      nv = at.y.length;
+      hole = new Uint8Array(nu * nv);
+      for (let k = 0; k < nu * nv; k++) if (inHole(list2, at.x[k % nu], at.y[Math.floor(k / nu)])) holeN += hole[k] = 1;
+    }
     const N = nu * nv, P = new Float32Array(N * 3), Nn = new Float32Array(N * 3);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const k = j * nu + i;
-        const r = fn(i / (nu - 1), j / (nv - 1));
+        const r = at ? fn(at.x[i] / holes.len, at.y[j] / holes.H) : fn(i / (nu - 1), j / (nv - 1));
         P[k * 3] = r.p.x;
         P[k * 3 + 1] = r.p.y;
         P[k * 3 + 2] = r.p.z;
@@ -10949,7 +10858,8 @@ textarea.notes {
     for (let j = 0; j < nv - 1; j++)
       for (let i = 0; i < nu - 1; i++) {
         const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1;
-        if (flip) idx.push(a, d, b, a, c, d);
+        if (at && inHole(at.list, (at.x[i] + at.x[i + 1]) / 2, (at.y[j] + at.y[j + 1]) / 2)) idx.push(a, a, a, a, a, a);
+        else if (flip) idx.push(a, d, b, a, c, d);
         else idx.push(a, b, d, a, d, c);
       }
     geo.setIndex(idx);
@@ -10983,8 +10893,35 @@ textarea.notes {
       E: new Float32Array(N),
       cnt: new Uint8Array(N),
       src: new Int8Array(N),
-      sh: new Uint8Array(N)
+      sh: new Uint8Array(N),
+      at,
+      hole,
+      holeN
     };
+  }
+  function buildLeaf({ o, p, wall }, step2, gain) {
+    const { h, c, s } = leafOf(o, p, wall), d = o.open ? s : c, nn = o.open ? c : s, n = (a) => clamp(Math.round(a / step2), 6, 48);
+    for (const [side, k] of [
+      ["a", 1],
+      ["b", -1]
+    ])
+      surfaces.push(
+        makeSurface(
+          `op:${o.id}:${side}`,
+          "room",
+          o.name,
+          n(o.w),
+          n(o.h),
+          (u, v) => ({
+            p: V(h[0] + d[0] * u * o.w + nn[0] * 0.02 * k, p.y0 + v * o.h, h[1] + d[1] * u * o.w + nn[1] * 0.02 * k),
+            n: V(nn[0] * k, 0, nn[1] * k)
+          }),
+          gain,
+          null,
+          "op:" + o.id,
+          { kind: "opn", id: o.id }
+        )
+      );
   }
   function buildSurfaces() {
     disposeGroup(G.surf);
@@ -11038,8 +10975,21 @@ textarea.notes {
       const { H } = S.room, { W: W2, L: L2 } = siteDims(), pts3 = roomPts();
       const R = S.room;
       const n = (a) => clamp(Math.round(a / rs), 8, 90);
-      const mk = (k, lab, a, b, fn, g) => {
-        const sf = makeSurface(k, "room", lab, n(a), n(b), fn, g, null, null, null);
+      const mk = (k, lab, a, b, fn, g, list2 = []) => {
+        const cut = list2.length > 0;
+        const sf = makeSurface(
+          k,
+          "room",
+          lab,
+          n(a),
+          n(b),
+          fn,
+          g,
+          null,
+          cut ? k : null,
+          null,
+          cut && { len: a, H: b, list: list2 }
+        );
         surfaces.push(sf);
         return sf;
       };
@@ -11064,24 +11014,29 @@ textarea.notes {
       };
       if (R.floor) plane("floor", "Floor", 0, 1, R.floorGain);
       if (R.ceil) plane("ceil", "Ceiling", H, -1, R.ceilGain);
-      if (R.walls && pts3)
-        edges(pts3).forEach(({ a, b, n: nn }, i) => {
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          mk(
-            "w" + (i + 1),
-            "Wall " + (i + 1),
-            len,
+      const walls = roomWalls(), ops = openingsNow(walls).filter((x) => x.p);
+      if (R.walls)
+        walls.forEach((w) => {
+          const { a, b, n: nn } = w;
+          const sf = mk(
+            w.key,
+            w.label,
+            w.len,
             H,
             (u, v) => ({ p: V(a[0] + (b[0] - a[0]) * u, v * H, a[1] + (b[1] - a[1]) * u), n: V(nn[0], 0, nn[1]) }),
-            R.wallGain
+            R.wallGain,
+            ops.filter((x) => x.wall === w).map((x) => x.p)
           );
+          if (!ops.length) return;
+          const back = new THREE.Mesh(
+            sf.mesh.geometry,
+            new THREE.MeshBasicMaterial({ color: TC["--edge"], side: THREE.BackSide })
+          );
+          back.userData.outside = true;
+          back.visible = camMode === "person";
+          G.aux.add(back);
         });
-      else if (R.walls) {
-        mk("wF", "Front wall", W2, H, (u, v) => ({ p: V(u * W2, v * H, 0), n: V(0, 0, 1) }), R.wallGain);
-        mk("wB", "Back wall", W2, H, (u, v) => ({ p: V(u * W2, v * H, L2), n: V(0, 0, -1) }), R.wallGain);
-        mk("wL", "Left wall", L2, H, (u, v) => ({ p: V(0, v * H, u * L2), n: V(1, 0, 0) }), R.wallGain);
-        mk("wR", "Right wall", L2, H, (u, v) => ({ p: V(W2, v * H, u * L2), n: V(-1, 0, 0) }), R.wallGain);
-      }
+      ops.filter((x) => x.o.kind === "door").forEach((x) => buildLeaf(x, step2 * 2, R.wallGain));
       const C = pts3 || [
         [0, 0],
         [W2, 0],
@@ -11148,6 +11103,335 @@ textarea.notes {
       );
     }
     buildOccluders();
+  }
+
+  // src/state/groups.js
+  var LISTS = [
+    ["proj", "projectors"],
+    ["scr", "screens"],
+    ["rsr", "risers"],
+    ["ppl", "people"]
+  ];
+  function groupables() {
+    return LISTS.flatMap(
+      ([kind, k]) => (S[k] || []).filter((o) => !String(o.aud || "").startsWith("c:")).map((o) => ({ kind, o }))
+    );
+  }
+  function groupOf(id) {
+    const g = (S.groups || []).find((x) => x.ids.includes(id));
+    return g && membersOf(g).length > 1 ? g : null;
+  }
+  function membersOf(g) {
+    return groupables().filter((x) => g.ids.includes(x.o.id));
+  }
+  function joinGroup(a, b) {
+    const ga = groupOf(a), gb = groupOf(b), ids = /* @__PURE__ */ new Set([a, b]);
+    for (const g of [ga, gb]) if (g) membersOf(g).forEach((x) => ids.add(x.o.id));
+    const id = (ga || gb || { id: uid("g") }).id;
+    S.groups = (S.groups || []).filter((g) => !g.ids.some((i) => ids.has(i)));
+    S.groups.push({ id, ids: [...ids], together: true });
+    tidy();
+  }
+  function leaveGroup(id) {
+    (S.groups || []).forEach((g) => g.ids = g.ids.filter((i) => i !== id));
+    tidy();
+  }
+  function ungroup(g) {
+    S.groups = S.groups.filter((x) => x !== g);
+    tidy();
+  }
+  function tidy() {
+    const gs = (S.groups || []).filter((g) => membersOf(g).length > 1);
+    if (gs.length) S.groups = gs;
+    else delete S.groups;
+  }
+
+  // src/core/collide.js
+  var add = (p, o) => ({ x: p.x + o.x, y: p.y + o.y, z: p.z + o.z });
+  var lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+  var ZERO = [{ x: 0, y: 0, z: 0 }];
+  function boxHit(box, clr) {
+    const lo = { x: box.x0 + clr, y: box.y0 + clr, z: box.z0 + clr }, hi = { x: box.x1 - clr, y: box.y1 - clr, z: box.z1 - clr };
+    return (a, b) => {
+      for (const k of ["x", "y", "z"]) if (a[k] < lo[k] - 1e-3 || a[k] > hi[k] + 1e-3) return null;
+      let t = null;
+      for (const k of ["x", "y", "z"]) {
+        const d = b[k] - a[k];
+        let s = null;
+        if (d > 0 && b[k] > hi[k]) s = (hi[k] - a[k]) / d;
+        else if (d < 0 && b[k] < lo[k]) s = (lo[k] - a[k]) / d;
+        if (s != null && (t == null || s < t)) t = Math.max(0, s);
+      }
+      return t;
+    };
+  }
+  function hitAll(a, b, firstHit, pts2) {
+    let t = null;
+    for (const o of pts2) {
+      const s = firstHit(add(a, o), add(b, o));
+      if (s != null && (t == null || s < t)) t = s;
+    }
+    return t;
+  }
+  function upTo(a, b, firstHit, pts2) {
+    const t = hitAll(a, b, firstHit, pts2);
+    return t == null ? { p: b, blocked: false } : { p: lerp(a, b, Math.max(0, t - 1e-3)), blocked: true };
+  }
+  function sweep(from, to, firstHit, pts2 = ZERO) {
+    const r = upTo(from, to, firstHit, pts2);
+    if (!r.blocked) return { x: to.x, z: to.z, blocked: false };
+    const s = r.p;
+    const ax = upTo(s, { x: to.x, y: s.y, z: s.z }, firstHit, pts2).p, az = upTo(s, { x: s.x, y: s.y, z: to.z }, firstHit, pts2).p;
+    const best = Math.abs(ax.x - s.x) >= Math.abs(az.z - s.z) ? ax : az;
+    return { x: best.x, z: best.z, blocked: true };
+  }
+  var WALL_MAX = 1.5;
+  function insideFromProbes(probes2) {
+    const hits = probes2.filter((p) => p.hit);
+    if (hits.length < 3 || hits.filter((p) => p.back).length < 3) return false;
+    const thin = (i, j) => {
+      const a = probes2[i], b = probes2[j];
+      return a.back && b.back && (a.t ?? 0) + (b.t ?? 0) <= WALL_MAX;
+    };
+    return thin(0, 1) || thin(2, 3);
+  }
+
+  // src/scene/collide.js
+  var PROJ_CLR = 0.3;
+  var SCR_CLR = 0.02;
+  var HUGE = 1e9;
+  var HORIZ = null;
+  var HINT = ` If that's intended (a booth or window), turn on "Can sit past walls".`;
+  var UV = [0, 0.5, 1];
+  var hasMesh = () => S.mode === "model" && !!(BVH && MODELGEO);
+  var noWalls = () => S.mode === "outdoor" || S.mode === "model" && !MODELGEO;
+  function planBox() {
+    const { W, L } = siteDims();
+    return { x0: 0, x1: W, y0: -HUGE, y1: HUGE, z0: 0, z1: L };
+  }
+  function ceilAt() {
+    if (S.mode === "theatre") return thG().H;
+    if (S.mode === "indoor") return S.room.H;
+    return Infinity;
+  }
+  function venueHit(clr) {
+    if (noWalls()) return null;
+    const pts2 = roomPts();
+    if (pts2) return shapeHit(pts2, clr);
+    const box = boxHit(planBox(), clr);
+    if (!hasMesh()) return box;
+    return (a, b) => {
+      const t0 = box(a, b);
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz);
+      if (len < 1e-9) return t0;
+      const ahead = clr / len;
+      let from = 1e-6, h = null;
+      for (let i = 0; i < 8; i++) {
+        h = bvhTrace(a.x, a.y, a.z, dx, dy, dz, from, 1 + ahead, false);
+        if (!h || !flat(h.tri)) break;
+        from = h.t + 1e-6;
+        h = null;
+      }
+      const t1 = h ? Math.max(0, h.t - ahead) : null;
+      return t0 == null ? t1 : t1 == null ? t0 : Math.min(t0, t1);
+    };
+  }
+  function flat(tri) {
+    const T = BVH.tris, i = tri * 9;
+    const ux = T[i + 3] - T[i], uy = T[i + 4] - T[i + 1], uz = T[i + 5] - T[i + 2], vx = T[i + 6] - T[i], vy = T[i + 7] - T[i + 1], vz = T[i + 8] - T[i + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    return Math.abs(ny) > 0.7 * Math.hypot(nx, ny, nz);
+  }
+  function probes(o) {
+    HORIZ = HORIZ || [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)];
+    return HORIZ.map((d) => {
+      const h = bvhRay(o, d, 50);
+      return h ? { hit: true, back: h.n.dot(d) > 0, t: h.distance } : { hit: false, back: false, t: Infinity };
+    });
+  }
+  var insideMesh = (o) => hasMesh() && insideFromProbes(probes(o));
+  var outside = (P, tol = 5e-3) => {
+    const pts2 = roomPts();
+    if (pts2) {
+      const [x, z] = clampToShape(pts2, P.x, P.z);
+      return Math.hypot(x - P.x, z - P.z) > tol;
+    }
+    const B = planBox();
+    return P.x < B.x0 - tol || P.x > B.x1 + tol || P.z < B.z0 - tol || P.z > B.z1 + tol;
+  };
+  function screenPts(s) {
+    const M = screenMatrix(s), out = [];
+    for (const u of UV) for (const w of UV) out.push(screenWorld(s, u, w, M).p);
+    return out;
+  }
+  function dragPoints(obj, kind) {
+    if (kind === "proj") return { y: lensPos(obj).y, pts: [{ x: 0, y: 0, z: 0 }] };
+    const P = screenPts(obj), y = P[4].y;
+    return { y, pts: P.map((p) => ({ x: p.x - obj.x, y: p.y - y, z: p.z - obj.z })) };
+  }
+  function startsInside(obj, kind) {
+    if (!hasMesh()) return false;
+    return insideMesh(kind === "proj" ? lensPos(obj) : screenPts(obj)[4]);
+  }
+  function wallWarning(obj, kind) {
+    if (obj.pastWalls || noWalls()) return null;
+    const n = obj.name;
+    if (kind === "proj") {
+      const L = lensPos(obj);
+      if (outside(L)) return `${n} is outside the room.` + HINT;
+      if (L.y < baseAt(L.x, L.z, obj.lvl) - 1e-3) return `${n}'s lens is below the floor.` + HINT;
+      if (L.y > ceilAt() + 1e-3) return `${n}'s lens is above the ceiling.` + HINT;
+      if (insideMesh(L)) return `${n} is inside a wall or behind one.` + HINT;
+      return null;
+    }
+    const P = screenPts(obj);
+    if (P.some((p) => outside(p))) return `${n} is outside the room.` + HINT;
+    if (insideMesh(P[4])) return `${n} is inside a wall or behind one.` + HINT;
+    return null;
+  }
+
+  // src/ui/groups.js
+  var YK = { proj: "h", scr: "elev" };
+  var CEIL_GAP = 0.1;
+  var nameOf = ({ kind, o }) => kind === "ppl" ? personLabel(o, S.people.indexOf(o)) : o.name;
+  var sitePad = () => S.mode === "outdoor" ? 50 : S.mode === "model" ? 20 : 0;
+  function grabGroup(o) {
+    const g = groupOf(o.id);
+    if (!g || !g.together) return null;
+    const all = membersOf(g), me2 = all.find((m) => m.o === o);
+    if (!me2) return null;
+    const at = (m) => ({ ...m, x: m.o.x, z: m.o.z, yk: YK[m.kind], y: YK[m.kind] ? m.o[YK[m.kind]] : 0 });
+    const a = at(me2), others = all.filter((m) => m !== me2).map((m) => ({ ...at(m), walls: YK[m.kind] && !m.o.pastWalls && !startsInside(m.o, m.kind) }));
+    return {
+      surf: all.some((m) => m.kind === "scr" || m.kind === "rsr"),
+      limit(x, z) {
+        let dx = x - o.x, dz = z - o.z;
+        const { W, L } = siteDims(), pad = sitePad();
+        for (const m of others) {
+          const p = m.o;
+          dx = clamp(p.x + dx, Math.min(-pad, p.x), Math.max(W + pad, p.x)) - p.x;
+          dz = clamp(p.z + dz, Math.min(-pad, p.z), Math.max(L + pad, p.z)) - p.z;
+          const hit = m.walls && venueHit(m.kind === "proj" ? PROJ_CLR : SCR_CLR);
+          if (!hit) continue;
+          const { y, pts: pts2 } = dragPoints(p, m.kind);
+          const r = sweep({ x: p.x, y, z: p.z }, { x: p.x + dx, y, z: p.z + dz }, hit, pts2);
+          dx = r.x - p.x;
+          dz = r.z - p.z;
+        }
+        return { x: o.x + dx, z: o.z + dz };
+      },
+      limitY(v) {
+        let lo = -Infinity, hi = Infinity;
+        for (const m of others) {
+          if (!m.yk) continue;
+          const { y, pts: pts2 } = dragPoints(m.o, m.kind), top = y + Math.max(...pts2.map((p) => p.y));
+          lo = Math.max(lo, -Math.max(0, m.o[m.yk]));
+          hi = Math.min(hi, Math.max(0, ceilAt() - top - (m.kind === "proj" ? CEIL_GAP : 0)));
+        }
+        return o[a.yk] + clamp(v - o[a.yk], lo, hi);
+      },
+      follow() {
+        const dx = o.x - a.x, dz = o.z - a.z, dy = a.yk ? o[a.yk] - a.y : 0;
+        for (const m of others) {
+          m.o.x = +(m.x + dx).toFixed(4);
+          m.o.z = +(m.z + dz).toFixed(4);
+          if (m.yk) m.o[m.yk] = +(m.y + dy).toFixed(4);
+        }
+      }
+    };
+  }
+  function regroup(msg) {
+    changed("obj");
+    render();
+    if (msg) toast(msg);
+  }
+  function toggleGrouped(pk) {
+    if (pk.kind === "opn" || S.sel.kind === "opn") {
+      toast("Doors and openings belong to their wall, so they can’t be grouped.");
+      return;
+    }
+    const all = groupables(), a = all.find((m) => m.o.id === S.sel.id), b = all.find((m) => m.o.id === pk.id);
+    if (!a || !b) {
+      toast("People in a crowd area move with that area, so they can’t be grouped.");
+      return;
+    }
+    const g = groupOf(a.o.id);
+    if (g && g.ids.includes(b.o.id)) {
+      leaveGroup(b.o.id);
+      regroup(`${nameOf(b)} is out of the group.`);
+    } else {
+      joinGroup(a.o.id, b.o.id);
+      regroup(`${nameOf(a)} and ${nameOf(b)} now move together.`);
+    }
+  }
+  function groupSec(kind, o) {
+    const s = sec("Group"), g = groupOf(o.id), mates = g ? membersOf(g).filter((m) => m.o !== o) : [];
+    if (!g) s.append(el("p", "note", "Group this with its screen, projector or anything else and they move as one."));
+    else {
+      const list2 = el("ul", "gmates");
+      mates.forEach((m) => {
+        const li = el("li", "", `<span>${esc(nameOf(m))}</span>`);
+        const b = btn("Take out", () => {
+          leaveGroup(m.o.id);
+          regroup();
+        });
+        b.setAttribute("aria-label", `Take ${nameOf(m)} out of the group`);
+        li.append(b);
+        list2.append(li);
+      });
+      s.append(el("p", "note", "Grouped with:"), list2);
+      const l = el("label", "check"), i = el("input");
+      i.type = "checkbox";
+      i.id = `f-${o.id}-together`;
+      i.checked = g.together;
+      i.addEventListener("change", () => {
+        g.together = i.checked;
+        changed("obj");
+      });
+      l.append(i, document.createTextNode("Move together (untick to move one at a time)"));
+      s.append(l);
+    }
+    const row = el("div", "row");
+    const st = kind === "proj" && stats.proj[o.id], scr = st && st.tgt && st.tgt.kind === "screen" ? st.tgt.ref : null;
+    if (scr && !mates.some((m) => m.o === scr))
+      row.append(
+        btn(`Group with ${scr.name}`, () => {
+          joinGroup(o.id, scr.id);
+          regroup(`${o.name} and ${scr.name} now move together.`);
+        })
+      );
+    if (g)
+      row.append(
+        btn(`Take ${nameOf({ kind, o })} out`, () => {
+          leaveGroup(o.id);
+          regroup();
+        }),
+        btn("Ungroup all", () => {
+          ungroup(g);
+          regroup();
+        })
+      );
+    if (row.children.length) s.append(row);
+    const rest = groupables().filter((m) => m.o !== o && !mates.some((x) => x.o === m.o));
+    if (rest.length) {
+      const add3 = el("select");
+      add3.id = `f-${o.id}-group`;
+      add3.append(new Option("Choose an object…", ""), ...rest.map((m) => new Option(nameOf(m), m.o.id)));
+      add3.addEventListener("change", () => {
+        if (!add3.value) return;
+        joinGroup(o.id, add3.value);
+        regroup();
+      });
+      s.append(fld("Add to group", add3));
+    }
+    s.append(
+      el(
+        "p",
+        "note",
+        "In the 3D view, Shift-click another object to add it or take it out. Aim, fit and wall buttons still move only the object they belong to."
+      )
+    );
+    return s;
   }
 
   // src/core/aim.js
@@ -11336,8 +11620,8 @@ textarea.notes {
     );
   }
   function crowdDens(c) {
-    const list = CROWD_DENS[c.kind] || CROWD_DENS.standing;
-    return list.find((x) => x[0] === c.density) || list[0];
+    const list2 = CROWD_DENS[c.kind] || CROWD_DENS.standing;
+    return list2.find((x) => x[0] === c.density) || list2[0];
   }
   function crowdCount(c) {
     return Math.floor(c.w * c.d * FT * FT / crowdDens(c)[2]);
@@ -11556,7 +11840,7 @@ textarea.notes {
         "Click a button, then drag a rectangle on the floor. It fills with people at the occupant load allowed by the building code (IBC Table 1004.5, net floor area): 5 sq ft each standing, 7 sq ft each on chairs, 15 sq ft at tables and chairs. Heights vary across adult sizes. Everyone faces the nearest screen unless you pick a compass direction (north is the top of the Top view) or Random, where each person faces their own way, as in an installation. Check your local code and fire marshal for the real limit."
       )
     );
-    const list = el("div", "list");
+    const list2 = el("div", "list");
     (S.crowds || []).forEach((c2) => {
       const it = el("button", "item");
       it.type = "button";
@@ -11578,10 +11862,10 @@ textarea.notes {
         crowdSel = c2.id === crowdSel ? null : c2.id;
         render();
       });
-      list.append(it);
+      list2.append(it);
     });
-    if (!(S.crowds || []).length) list.append(el("p", "note", "No crowd areas yet."));
-    s.append(list);
+    if (!(S.crowds || []).length) list2.append(el("p", "note", "No crowd areas yet."));
+    s.append(list2);
     panel.append(s);
     const c = (S.crowds || []).find((x) => x.id === crowdSel);
     if (!c) return;
@@ -11683,7 +11967,7 @@ textarea.notes {
       } catch (e) {
       }
     });
-    const add2 = (n) => {
+    const add3 = (n) => {
       const { W, L } = siteDims();
       const ref = S.sel && S.sel.kind === "ppl" && S.people.find((h2) => h2.id === S.sel.id);
       const z = ref ? ref.z : L * 0.5;
@@ -11702,8 +11986,8 @@ textarea.notes {
     };
     g.append(
       ty,
-      btn("+ Add one", () => add2(1)),
-      btn("+ Add row of 8", () => add2(8)),
+      btn("+ Add one", () => add3(1)),
+      btn("+ Add row of 8", () => add3(8)),
       btn(
         "Clear people",
         () => {
@@ -11726,7 +12010,7 @@ textarea.notes {
     const sum = el("ul", "msgs");
     sum.dataset.ro = "pplsum";
     s.append(sum);
-    const list = el("div", "list");
+    const list2 = el("div", "list");
     S.people.forEach((h2, i) => {
       if (crowdOf(h2)) return;
       const it = el("button", "item");
@@ -11749,11 +12033,11 @@ textarea.notes {
       ro.dataset.ro = "hlist-" + h2.id;
       it.append(d, mid, ro);
       it.addEventListener("click", () => select("ppl", h2.id));
-      list.append(it);
+      list2.append(it);
     });
     const inCrowds = S.people.filter(crowdOf).length;
-    if (inCrowds) list.append(el("p", "note", `Plus ${inCrowds} people in crowd areas (below).`));
-    s.append(list);
+    if (inCrowds) list2.append(el("p", "note", `Plus ${inCrowds} people in crowd areas (below).`));
+    s.append(list2);
     panel.append(s);
     renderCrowds();
     const h = S.sel && S.sel.kind === "ppl" && S.people.find((a) => a.id === S.sel.id);
@@ -12020,17 +12304,17 @@ textarea.notes {
     alt.sort((a, b) => a.d - b.d);
     return { fits, near, k, alt };
   }
-  function pickWithAlternatives(list) {
-    if (!list.length) return [];
-    const res = [list[0]], seen = /* @__PURE__ */ new Set([list[0].m.mfr]);
-    for (const c of list) {
+  function pickWithAlternatives(list2) {
+    if (!list2.length) return [];
+    const res = [list2[0]], seen = /* @__PURE__ */ new Set([list2[0].m.mfr]);
+    for (const c of list2) {
       if (res.length >= 4) break;
       if (!seen.has(c.m.mfr)) {
         res.push(c);
         seen.add(c.m.mfr);
       }
     }
-    for (const c of list) {
+    for (const c of list2) {
       if (res.length >= 4) break;
       if (!res.includes(c) && res.every((x) => x.m.series !== c.m.series || x.m.mfr !== c.m.mfr)) res.push(c);
     }
@@ -12356,6 +12640,219 @@ textarea.notes {
     p.zoom = clamp((tr - a) / (b - a), 0, 1);
   }
 
+  // src/ui/panels/doors.js
+  function settle(o, first) {
+    const walls = roomWalls(), all = openingsNow(walls);
+    const order = [...walls].sort(
+      (a, b) => (b.key === first) - (a.key === first) || (b.key === "wB") - (a.key === "wB") || b.len - a.len
+    );
+    if (o.sill + o.h > S.room.H) o.h = Math.max(0.3, S.room.H - o.sill);
+    for (const w of order) {
+      const at = freeSpot(
+        w.len,
+        o.w,
+        all.filter((x) => x.wall === w && x.p && x.o !== o).map((x) => x.p)
+      );
+      if (at == null) continue;
+      o.wall = w.key;
+      o.at = +at.toFixed(4);
+      return true;
+    }
+    return false;
+  }
+  function add2(o) {
+    if (!settle(o, o.wall)) {
+      toast("No wall has room for another one. Make a wall longer, or move a door along.");
+      return;
+    }
+    S.room.openings = [...S.room.openings || [], o];
+    S.sel = { kind: "opn", id: o.id };
+    changed("surf");
+    render();
+    const f = $("#f-" + o.id + "-name");
+    if (f) f.focus();
+  }
+  function startOf(wall, walls) {
+    if (!wall) return "wall start";
+    if (wall.key === "wF" || wall.key === "wB") return "left wall";
+    if (wall.key === "wL" || wall.key === "wR") return "front wall";
+    const i = walls.indexOf(wall);
+    return walls[(i + walls.length - 1) % walls.length].label;
+  }
+  var said = "";
+  function updateDoors() {
+    if (tab !== "venue") return;
+    const ul = $("#doorwarn");
+    if (!ul) return;
+    const ws = openingWarnings(), all = openingsNow();
+    const html = ws.length ? ws.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("") : all.length ? '<li class="ok">Nothing stands in a doorway.</li>' : "";
+    if (html !== said || !ul.childNodes.length) ul.innerHTML = said = html;
+    for (const x of all) {
+      const t = $(`[data-op="${x.o.id}"]`);
+      if (t) t.textContent = openingText(x);
+      const c = $("#opclear");
+      if (c && S.sel && S.sel.id === x.o.id)
+        c.textContent = isDoorway(x.o) ? `Clear width to walk through: about ${fmtLen(clearWidth(x.o))}${x.o.kind === "door" ? " with the door fully open" : ""}.` : "Too high or too low to walk through, so it works as a window or hatch.";
+    }
+  }
+  function renderDoors() {
+    const walls = roomWalls(), all = openingsNow(walls);
+    const s = sec("Doors & openings", [
+      btn("+ Add door", () => add2(newOpening("door"))),
+      btn("+ Add opening", () => add2(newOpening("opening")))
+    ]);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Real holes in the wall: you can see, walk and project through them, and a closed door blocks light and sight. Drag one along its wall in the 3D view. A wall with an opening blocks light from behind it everywhere else."
+      )
+    );
+    const list2 = el("div", "list");
+    all.forEach((x2) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", S.sel && S.sel.id === x2.o.id ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = x2.o.kind === "door" ? "var(--prop)" : "transparent";
+      d.style.border = "1px solid var(--edge)";
+      const mid = el("div"), sub = el("div", "sub");
+      mid.style.minWidth = "0";
+      sub.dataset.op = x2.o.id;
+      mid.append(el("div", "nm", esc(x2.o.name)), sub);
+      it.append(d, mid, el("div", "ro"));
+      it.addEventListener("click", () => select("opn", x2.o.id));
+      list2.append(it);
+    });
+    if (!all.length) list2.append(el("p", "note", "No doors or openings yet."));
+    const warn = el("ul", "msgs");
+    warn.id = "doorwarn";
+    warn.setAttribute("role", "status");
+    s.append(list2, warn);
+    if (all.length)
+      s.append(
+        el(
+          "p",
+          "note",
+          "Clear widths and blocked-door warnings are a planning aid, not a code check. Confirm exits, door widths and routes with the venue and your local fire authority."
+        )
+      );
+    panel.append(s);
+    const x = S.sel && S.sel.kind === "opn" && all.find((a) => a.o.id === S.sel.id);
+    if (x) panel.append(editor(x, walls));
+  }
+  function editor({ o, wall }, walls) {
+    const door = o.kind === "door", on = "surf";
+    const e = sec(o.name, [
+      btn("Duplicate", () => add2({ ...o, id: uid("d"), name: o.name + " copy" })),
+      btn(
+        "Delete",
+        () => {
+          S.room.openings = S.room.openings.filter((a) => a !== o);
+          if (!S.room.openings.length) delete S.room.openings;
+          S.sel = null;
+          changed(on);
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    const nm = el("input");
+    nm.type = "text";
+    nm.id = "f-" + o.id + "-name";
+    nm.value = o.name;
+    nm.addEventListener("input", () => {
+      o.name = nm.value;
+      changed(on);
+    });
+    const place = {
+      id: o.id,
+      get at() {
+        const x = openingsNow().find((a) => a.o === o);
+        return x && x.p ? x.p.x0 : o.at;
+      },
+      set at(v) {
+        o.at = v;
+      },
+      wall: o.wall || ""
+    };
+    const g = el("div", "grid2");
+    g.append(
+      fld("Name", nm, { wide: true }),
+      fld(
+        "Type",
+        sel(
+          o,
+          "kind",
+          [
+            ["door", "Door"],
+            ["opening", "Opening (no door)"]
+          ],
+          { on, after: () => render() }
+        )
+      ),
+      fld(
+        "Wall",
+        sel(
+          place,
+          "wall",
+          [...wall ? [] : [["", "Choose a wall…"]], ...walls.map((w) => [w.key, `${w.label} (${fmtLen(w.len, 1)})`])],
+          {
+            on,
+            after: () => {
+              const w = walls.find((a) => a.key === place.wall);
+              if (!w) return;
+              o.wall = w.key;
+              const near = openingsNow().find((a) => a.o === o);
+              const taken = openingsNow().some(
+                (a) => a.o !== o && a.p && near.p && a.wall === near.wall && holesOverlap(a.p, near.p)
+              );
+              if (taken) settle(o, w.key);
+              render();
+            }
+          }
+        )
+      ),
+      fld(`Distance from ${startOf(wall, walls)}`, num(place, "at", { min: 0, max: 500, on })),
+      fld("Width", num(o, "w", { min: 0.3, max: 100, on })),
+      fld("Height", num(o, "h", { min: 0.3, max: 60, on })),
+      fld("Bottom above floor", num(o, "sill", { min: 0, max: 59, on }))
+    );
+    if (door)
+      g.append(
+        fld(
+          "Hinges, seen from inside",
+          sel(
+            o,
+            "hinge",
+            [
+              ["l", "On the left"],
+              ["r", "On the right"]
+            ],
+            { on }
+          )
+        ),
+        fld(
+          "Opens",
+          sel(
+            o,
+            "swing",
+            [
+              ["in", "Into the room"],
+              ["out", "Out of the room"]
+            ],
+            { on }
+          )
+        )
+      );
+    e.append(g);
+    if (door) e.append(chk(o, "open", "Door is open", { on }));
+    const c = el("p", "note");
+    c.id = "opclear";
+    e.append(c);
+    return e;
+  }
+
   // src/ui/readouts.js
   function setRO(k, html) {
     document.querySelectorAll(`[data-ro="${k}"]`).forEach((e) => e.innerHTML = html);
@@ -12568,6 +13065,7 @@ textarea.notes {
         ws.length ? ws.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("") : S.people.length ? '<li class="ok">Nobody blocks a beam or stands in one.</li>' : ""
       );
     }
+    updateDoors();
     if (tab === "rep") buildReportTables();
     $("#perf").textContent = `${surfaces.reduce((a, s) => a + s.N, 0).toLocaleString()} sample points · ${stats.ms ? stats.ms.toFixed(0) : 0} ms`;
   }
@@ -12740,7 +13238,7 @@ textarea.notes {
     return p;
   }
   function wzRun(a) {
-    const sc = wzScene(a), spot = wzSpot(a, sc), list = pickProjector(sc, spot, a), ch = wzChoices(list);
+    const sc = wzScene(a), spot = wzSpot(a, sc), list2 = pickProjector(sc, spot, a), ch = wzChoices(list2);
     WZ.sc = sc;
     WZ.spot = spot;
     WZ.choices = ch;
@@ -13314,6 +13812,7 @@ textarea.notes {
       const v = !st.cov ? '<span class="pill bad">Unlit</span>' : st.avg >= S.target ? '<span class="pill ok">Meets target</span>' : st.avg >= S.target * 0.7 ? '<span class="pill warn">Close to target</span>' : '<span class="pill bad">Too dim</span>';
       return `<tr><td>${esc(x.name)}</td><td class="n">${fmtL(st.avg, x.gain)}</td><td>${v}</td><td class="n">${pct(st.cov)}</td><td class="n">${st.mx > 0 ? pct(st.mn / st.mx) : "—"}</td><td class="n">${isFinite(st.contrast) ? st.contrast.toFixed(0) + ":1" : "∞"}</td></tr>`;
     }).join("");
+    const ops = openingsNow();
     const ws = allWarnings().sort((a, b) => (a.lvl === "bad" ? 0 : 1) - (b.lvl === "bad" ? 0 : 1));
     const cmp = S.options.length && P.compare ? `<section><h2>Options compared</h2><div class="sh-tbl">${compareHTML(compareCols())}</div><p class="sh-small">Best value in each row is highlighted.</p></section>` : "";
     return `<div class="sh-bar"><b>Proposal sheet</b><span>Print it, or choose “Save as PDF” in the print dialog.</span><span class="sp"></span><button class="btn pri" type="button" data-sh="print">Print / save PDF</button><button class="btn" type="button" data-sh="close">Close</button></div>
@@ -13322,7 +13821,7 @@ textarea.notes {
 <figure class="sh-hero"><img src="${hero}" alt="3D view of the plan"><figcaption>${VIEW_CAP[v1] || ""}</figcaption></figure>
 <div class="sh-two"><figure><img src="${img2}" alt=""><figcaption>${VIEW_CAP[v2]}</figcaption></figure><figure><img src="${img3}" alt=""><figcaption>Plan view from above, brightness</figcaption></figure></div>
 ${lumBar()}
-<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p></section>
+<section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join("")}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ""}</section>
 ${S.projectors.length ? `<section><h2>Artwork</h2><div class="sh-art">${art}</div></section>` : ""}
 <section><h2>Equipment</h2><div class="sh-tbl"><table><thead><tr><th>Qty</th><th>Item</th><th>Detail</th><th>Cost</th></tr></thead><tbody>${eq || '<tr><td colspan="4">No equipment in this plan.</td></tr>'}</tbody></table></div></section>
 ${S.screens.length ? `<section><h2>How it performs</h2><div class="sh-tbl"><table><thead><tr><th>Screen</th><th>Average</th><th>Against target</th><th>Covered</th><th>Uniformity</th><th>Contrast</th></tr></thead><tbody>${perf}</tbody></table></div>${sum.pix ? `<p class="sh-small">Largest projected pixel about ${fmtPix(sum.pix)} across (measured on the lens axis).</p>` : ""}</section>` : ""}
@@ -13594,7 +14093,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     );
     const cur = savedAs();
     if (S.options.length) {
-      const list = el("div", "list");
+      const list2 = el("div", "list");
       S.options.forEach((o) => {
         const it = el("div", "item optrow");
         it.setAttribute("aria-current", cur === o ? "true" : "false");
@@ -13628,9 +14127,9 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         acts.append(btn("×", () => deleteOption(o), "btn sm danger"));
         acts.lastChild.setAttribute("aria-label", "Delete " + o.name);
         it.append(t, mid, acts);
-        list.append(it);
+        list2.append(it);
       });
-      s.append(list);
+      s.append(list2);
     }
     const w = el("div", "tblwrap");
     w.dataset.ro = "rcmp";
@@ -13815,7 +14314,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         render();
       })
     ]);
-    const list = el("div", "list");
+    const list2 = el("div", "list");
     S.projectors.forEach((p2) => {
       const m2 = modelOf2(p2);
       const it = el("button", "item");
@@ -13833,11 +14332,11 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       ro.dataset.ro = "plist-" + p2.id;
       it.append(d, mid, ro);
       it.addEventListener("click", () => select("proj", p2.id));
-      list.append(it);
+      list2.append(it);
     });
     if (!S.projectors.length)
-      list.append(el("p", "note", "No projectors yet. Add one, then aim it at a screen with “Aim at target”."));
-    s.append(list);
+      list2.append(el("p", "note", "No projectors yet. Add one, then aim it at a screen with “Aim at target”."));
+    s.append(list2);
     panel.append(s);
     const p = S.sel && S.sel.kind === "proj" && S.projectors.find((x) => x.id === S.sel.id);
     if (!p) return;
@@ -14470,6 +14969,15 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     w2.dataset.ro = "rproj";
     s2.append(w2);
     panel.append(s2);
+    const ops = openingsNow();
+    if (ops.length) {
+      const so = sec("Doors & openings");
+      so.append(
+        el("ul", "msgs", ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join("")),
+        el("p", "note", "Clear widths are a planning aid, not a code check.")
+      );
+      panel.append(so);
+    }
     if (S.guides.length) {
       const sg = sec("Guides");
       const wg = el("div", "tblwrap");
@@ -14664,7 +15172,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
           t: `${x.name} averages ${fmtL(st.avg, x.gain)}, below the ${fmtL(S.target, x.gain)} target.`
         });
     });
-    w.push(...stats.warn);
+    w.push(...openingWarnings(), ...stats.warn);
     return w;
   }
   function copyReport() {
@@ -14691,6 +15199,11 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         `- ${p.name}: ${q.m.mfr} ${q.m.name}, ${q.lens.name} at ${q.tr.toFixed(2)}:1; position X ${fmtLen(p.x)} Z ${fmtLen(p.z)} H ${fmtLen(p.h)} yaw ${p.yaw}° pitch ${p.pitch}°; throw ${fmtLen(st.dist)}; lands on ${st.tgt ? st.tgt.label : "nothing"}`
       );
     });
+    const ops = openingsNow();
+    if (ops.length) {
+      lines.push("", "DOORS AND OPENINGS (planning aid, not a code check)");
+      ops.forEach((x) => lines.push(`- ${x.o.name}: ${openingText(x)}`));
+    }
     if (S.guides.length) {
       lines.push("", "GUIDES");
       S.guides.forEach((g) => lines.push(`- ${g.name}: ${RUN_NAME[g.run]}, ${guideText(g)}`));
@@ -15328,15 +15841,18 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         l,
         () => {
           if (v === custom) return;
-          if (v) {
-            const { W, L } = S.room;
-            S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
-          } else {
-            syncRoom();
-            S.room.shape = null;
-          }
+          const lost = keepOpenings(() => {
+            if (v) {
+              const { W, L } = S.room;
+              S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
+            } else {
+              syncRoom();
+              S.room.shape = null;
+            }
+          });
           changed("surf");
           render();
+          if (lost) toast(lost);
         },
         ""
       );
@@ -15344,6 +15860,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       seg.append(b);
     });
     return seg;
+  }
+  function renumber(to) {
+    for (const o of S.room.openings || []) {
+      const k = o.wall && to(+o.wall.slice(1));
+      o.wall = k ? "w" + k : null;
+    }
   }
   function wallRows() {
     const walls = S.room.shape, out = [];
@@ -15372,6 +15894,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
           "Remove",
           () => {
             walls.splice(i, 1);
+            renumber((k) => k === n ? null : k > n ? k - 1 : k);
             syncRoom();
             changed("surf");
             render();
@@ -15383,8 +15906,9 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       }
       out.push(g);
     });
-    const add2 = btn("+ Add wall", () => {
+    const add3 = btn("+ Add wall", () => {
       walls.push({ len: 2, ang: 90 });
+      renumber((k) => k === walls.length ? k + 1 : k);
       syncRoom();
       changed("surf");
       render();
@@ -15392,7 +15916,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     });
     update();
     out.push(
-      add2,
+      add3,
       status,
       el(
         "p",
@@ -15588,6 +16112,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         )
       );
       panel.append(s);
+      renderDoors();
     } else {
       const s = sec("Site & ground slope");
       const g = el("div", "grid2");
@@ -15997,15 +16522,22 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       toast(r.err);
       return;
     }
-    shiftPlan(-Math.min(...pts.map((p) => p[0])), -Math.min(...pts.map((p) => p[1])));
+    const dx = -Math.min(...pts.map((p) => p[0])), dz = -Math.min(...pts.map((p) => p[1]));
+    shiftPlan(dx, dz);
     S.mode = "indoor";
-    S.room.shape = walls;
-    syncRoom();
+    const lost = keepOpenings(
+      () => {
+        S.room.shape = walls;
+        syncRoom();
+      },
+      dx,
+      dz
+    );
     setDrawTool(false);
     changed("surf");
     if (tab !== "venue") setTab("venue");
     else render();
-    toast(`Room drawn with ${walls.length + 1} walls. Fine-tune each length and corner in Venue → Room.`);
+    toast(lost || `Room drawn with ${walls.length + 1} walls. Fine-tune each length and corner in Venue → Room.`);
   }
   function drawSegs(seg) {
     if (!drawTool) return;
@@ -16483,6 +17015,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var TURN = 80;
   var CLEAR = 0.3;
   var WAIST = 1;
+  var OUT = 8;
   var HEIGHTS = [
     ["Standing", "standing"],
     ["Seated", "chair"],
@@ -16547,7 +17080,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   var floorAt = (x, z, lvl) => Math.max(baseAt(x, z, lvl), onBalcony(x, z, lvl) ? -Infinity : riserTopAt(x, z));
   function stroll(a, x, z) {
-    const y = floorAt(a.x, a.z, a.lvl) + WAIST, hit = venueHit(CLEAR);
+    const y = floorAt(a.x, a.z, a.lvl) + WAIST, hit = walkHit(CLEAR) || venueHit(CLEAR);
     return hit ? sweep({ x: a.x, y, z: a.z }, { x, y, z }, hit) : { x, z };
   }
   function watched() {
@@ -16599,10 +17132,11 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const fw = on("w", "arrowup") - on("s", "arrowdown"), rt = on("d") - on("a"), n = Math.hypot(fw, rt);
     if (!n) return;
     const d = (KEYS.has("shift") ? FAST : PACE) * dt / n, c = Math.cos(me.yaw), s = Math.sin(me.yaw), { W, L } = siteDims(), x = me.x + (rt * c - fw * s) * d, z = me.z + (-rt * s - fw * c) * d;
+    const out = walkHit(CLEAR) ? OUT : 0;
     const r = stroll(
       me,
-      clamp(x, Math.min(0, me.x), Math.max(W, me.x)),
-      clamp(z, Math.min(me.z0, me.z), Math.max(L, me.z))
+      clamp(x, Math.min(-out, me.x), Math.max(W + out, me.x)),
+      clamp(z, Math.min(me.z0 - out, me.z), Math.max(L + out, me.z))
     );
     me.x = r.x;
     me.z = r.z;
@@ -16748,6 +17282,587 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     }
     placeHandles();
     placeCard();
+  }
+
+  // src/ui/guides.js
+  function initGuides() {
+    labelsEl.addEventListener("pointerdown", (e) => {
+      const t = e.target.closest(".gtag");
+      if (!t || e.target.closest(".edin")) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const del = e.target.closest("[data-gdel]");
+      if (del) {
+        deleteGuide(del.dataset.gdel);
+        return;
+      }
+      selectGuide(t.dataset.id.slice(2));
+    });
+    labelsEl.addEventListener("dblclick", (e) => {
+      const t = e.target.closest(".gtag");
+      if (!t || e.target.closest(".edin,[data-gdel]")) return;
+      const g = S.guides.find((x) => x.id === t.dataset.id.slice(2));
+      if (g) renameGuide(t, g);
+    });
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (!guideTool || typing(e)) return;
+        if (e.key === "Escape") {
+          if (gDrag) cancelGuide();
+          else setGuideTool(false);
+          e.preventDefault();
+          return;
+        }
+        if (!gDrag) {
+          if ((e.key === "Delete" || e.key === "Backspace") && guideSel) {
+            deleteGuide(guideSel);
+            e.preventDefault();
+          }
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === "v") {
+          gDrag.run = gDrag.run === "y" ? gDrag.ax === "x" ? "z" : "x" : "y";
+        } else if (/^[0-9.]$/.test(e.key)) {
+          gDrag.typed += e.key;
+        } else if (e.key === "Backspace") {
+          gDrag.typed = gDrag.typed.slice(0, -1);
+        } else if (e.key === "Enter") {
+          const v = parseFloat(gDrag.typed);
+          if (isFinite(v) && v >= 0) {
+            gDrag.t = fromD(v);
+            gDrag.g = guideFromDrag(gDrag);
+            gDrag.typed = "";
+            commitGuide();
+          }
+          e.preventDefault();
+          return;
+        } else return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        gDrag.g = guideFromDrag(gDrag);
+        buildGuides();
+      },
+      true
+    );
+  }
+  var GUIDE_COLORS = ["#3E8FD8", "#E8873A", "#3FB27F", "#C55BC4", "#D9C14A", "#E05A5A"];
+  var RUN_NAME = { x: "across", z: "front to back", y: "vertical" };
+  var guideSel = null;
+  var guideTool = false;
+  var gDrag = null;
+  function wallNames() {
+    return S.mode === "indoor" ? { left: "left wall", right: "right wall", front: "front wall", back: "back wall" } : S.mode === "theatre" ? { left: "left side", right: "right side", front: "upstage wall", back: "house back wall" } : { left: "left edge", right: "right edge", front: "front edge", back: "back edge" };
+  }
+  function siteH() {
+    return S.mode === "indoor" ? S.room.H : S.mode === "theatre" ? thG().H : S.mode === "model" && MODELGEO ? MODELGEO.size[1] : 10;
+  }
+  function newGuide(run, over = {}) {
+    const { W, L } = siteDims();
+    return Object.assign(
+      {
+        id: uid("g"),
+        name: "Guide " + (S.guides.length + 1),
+        run,
+        x: +(W / 2).toFixed(3),
+        z: +(L / 2).toFixed(3),
+        y: 2.4,
+        floor: true,
+        refX: "left",
+        refZ: "front",
+        color: GUIDE_COLORS[S.guides.length % GUIDE_COLORS.length]
+      },
+      over
+    );
+  }
+  function gFrom(g, ax) {
+    const { W, L } = siteDims();
+    return ax === "x" ? g.refX === "right" ? W - g.x : g.x : ax === "z" ? g.refZ === "back" ? L - g.z : g.z : g.y;
+  }
+  function gSetFrom(g, ax, v) {
+    const { W, L } = siteDims();
+    if (ax === "x") g.x = +(g.refX === "right" ? W - v : v).toFixed(4);
+    else if (ax === "z") g.z = +(g.refZ === "back" ? L - v : v).toFixed(4);
+    else g.y = +v.toFixed(4);
+  }
+  function guideText(g) {
+    const w = wallNames(), p = [];
+    if (g.run !== "x") p.push(`${fmtLen(gFrom(g, "x"))} from ${w[g.refX]}`);
+    if (g.run !== "z") p.push(`${fmtLen(gFrom(g, "z"))} from ${w[g.refZ]}`);
+    if (g.run !== "y") p.push(g.floor ? "on the floor" : `${fmtLen(g.y)} high`);
+    return p.join(", ");
+  }
+  function guideEnds(g) {
+    const { W, L } = siteDims(), pad = S.mode === "outdoor" || S.mode === "model" ? 2 : 0;
+    if (g.run === "x") return [V(-pad, g.y, g.z), V(W + pad, g.y, g.z)];
+    if (g.run === "z") return [V(g.x, g.y, -pad), V(g.x, g.y, L + pad)];
+    return [V(g.x, groundY(g.x, g.z), g.z), V(g.x, Math.max(siteH(), groundY(g.x, g.z) + 1), g.z)];
+  }
+  function guideAt(g, k) {
+    const [a, b] = guideEnds(g), p = a.lerp(b, k);
+    if (g.floor && g.run !== "y") p.y = groundY(p.x, p.z) + 0.01;
+    return p;
+  }
+  function guidePoints(g) {
+    if (!g.floor || g.run === "y") return guideEnds(g);
+    const n = 64, out = [];
+    for (let i = 0; i <= n; i++) out.push(guideAt(g, i / n));
+    return out;
+  }
+  function guideLine(pts2, color, opacity, solid) {
+    const m = solid ? new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false }) : new THREE.LineDashedMaterial({
+      color,
+      dashSize: 0.3,
+      gapSize: 0.18,
+      transparent: true,
+      opacity,
+      depthTest: false
+    });
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), m);
+    if (!solid) l.computeLineDistances();
+    l.renderOrder = 9;
+    l.frustumCulled = false;
+    return l;
+  }
+  function tapeEnds(d) {
+    const A = d.P.clone(), B = d.P.clone().addScaledVector(d.a, d.t);
+    if (d.g && d.g.floor && d.g.run !== "y") {
+      A.y = groundY(A.x, A.z) + 0.01;
+      B.y = groundY(B.x, B.z) + 0.01;
+    }
+    return [A, B];
+  }
+  function buildGuides() {
+    disposeGroup(G.guides);
+    (S.guides || []).forEach((g) => {
+      const hi = g.id === guideSel || g.id === guideSnap;
+      G.guides.add(guideLine(guidePoints(g), new THREE.Color(g.color), hi ? 1 : 0.7));
+    });
+    if (gDrag && gDrag.g) {
+      G.guides.add(guideLine(guidePoints(gDrag.g), TC["--accent"], 1));
+      G.guides.add(guideLine(tapeEnds(gDrag), TC["--accent"], 1, true));
+    }
+  }
+  function guideLabels(items) {
+    if (S.guideText !== false)
+      (S.guides || []).forEach((g) => {
+        const [a, b] = guideEnds(g), d = b.clone().sub(a), k = clamp(controls.target.clone().sub(a).dot(d) / Math.max(1e-9, d.lengthSq()), 0.04, 0.96);
+        items.push({
+          id: "g:" + g.id,
+          dist: true,
+          cls: "gtag",
+          sel: g.id === guideSel,
+          pos: guideAt(g, k),
+          h: `<i class="d gname" title="Double-click to rename">${esc(g.name)}</i>${esc(guideText(g))}${guideTool || g.id === guideSel ? `<button type="button" class="gx" data-gdel="${g.id}" title="Delete this guide" aria-label="Delete ${esc(g.name)}">×</button>` : ""}`
+        });
+      });
+    if (gDrag && gDrag.g)
+      items.push({
+        id: "g:drag",
+        dist: true,
+        pos: (([A, B]) => A.lerp(B, 0.5))(tapeEnds(gDrag)),
+        h: `<i class="d">${esc(gDrag.from)}</i>${gDrag.typed ? esc(gDrag.typed) + " " + S.units + " ↵" : fmtLen(gDrag.t)}`
+      });
+  }
+  function selectGuide(id) {
+    guideSel = id;
+    buildGuides();
+    if (tab === "venue") render();
+  }
+  function deleteGuide(id) {
+    const g = S.guides.find((x) => x.id === id);
+    if (!g) return;
+    S.guides = S.guides.filter((x) => x !== g);
+    if (guideSel === id) guideSel = null;
+    changed("obj");
+    render();
+    toast(`Deleted ${g.name}`);
+  }
+  function renameGuide(tag, g) {
+    const nm = tag.querySelector(".gname");
+    if (!nm || tag._edit) return;
+    tag._edit = true;
+    const inp = el("input", "edin");
+    inp.type = "text";
+    inp.value = g.name;
+    inp.size = Math.max(8, g.name.length + 2);
+    inp.setAttribute("aria-label", "Guide name");
+    nm.replaceWith(inp);
+    tag._bw = 0;
+    inp.focus();
+    inp.select();
+    const done = (ok) => {
+      if (!tag._edit) return;
+      tag._edit = false;
+      tag._h = "";
+      const v = inp.value.trim();
+      if (ok && v && v !== g.name) {
+        g.name = v;
+        save();
+        if (tab === "venue") render();
+      }
+    };
+    inp.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        done(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        done(false);
+      }
+    });
+    inp.addEventListener("blur", () => done(true));
+  }
+  function addGuide(run, over) {
+    const g = newGuide(run, over);
+    const dup = S.guides.find((x) => sameGuide(x, g));
+    if (dup) {
+      guideSel = dup.id;
+      buildGuides();
+      toast(`${dup.name} is already there`);
+      if (tab !== "venue") setTab("venue");
+      else render();
+      return dup;
+    }
+    S.guides.push(g);
+    guideSel = g.id;
+    changed("obj");
+    if (tab !== "venue") setTab("venue");
+    else render();
+    return g;
+  }
+  var GUIDE_HINT = "Guide tool: drag out guides from a wall, screen or the floor (keys below)";
+  function setGuideTool(on) {
+    guideTool = on;
+    if (on && crowdTool) setCrowdTool(null);
+    if (on && measTool) setMeasTool(false);
+    if (on && drawTool) setDrawTool(false);
+    $("#guideBtn").setAttribute("aria-pressed", on ? "true" : "false");
+    $("#guideHelp").hidden = !on;
+    renderer.domElement.style.cursor = on ? "crosshair" : "";
+    if (!on) cancelGuide();
+    $("#hint").textContent = on ? GUIDE_HINT : VIEW_HINT;
+  }
+  var roundT = (t) => {
+    const st = S.units === "ft" ? 1 / 12 / FT : 0.01;
+    return Math.max(0, Math.round(t / st) * st);
+  };
+  function guideStart(hit, viewDir) {
+    const { W, L } = siteDims(), w = wallNames(), n = hit.n.clone();
+    if (n.dot(viewDir) > 0) n.negate();
+    let ax = Math.abs(n.y) >= Math.max(Math.abs(n.x), Math.abs(n.z)) ? "y" : Math.abs(n.x) >= Math.abs(n.z) ? "x" : "z";
+    const P = hit.point.clone(), scr = String(hit.key || "").startsWith("scr:"), onFloor = ax === "y";
+    let t = 0;
+    if (onFloor) {
+      const c = [
+        ["x", P.x, 1],
+        ["x", W - P.x, -1],
+        ["z", P.z, 1],
+        ["z", L - P.z, -1]
+      ].sort((u, v) => u[1] - v[1])[0];
+      ax = c[0];
+      t = c[1];
+      P[ax] = c[2] > 0 ? 0 : ax === "x" ? W : L;
+      n.set(ax === "x" ? c[2] : 0, 0, ax === "z" ? c[2] : 0);
+    }
+    const a = V(ax === "x" ? Math.sign(n.x) || 1 : 0, 0, ax === "z" ? Math.sign(n.z) || 1 : 0);
+    P[ax] = +P[ax].toFixed(4);
+    const from = ax === "x" ? w[P.x < W / 2 ? "left" : "right"] : scr ? "screen" : w[P.z < L / 2 ? "front" : "back"];
+    return {
+      P,
+      a,
+      ax,
+      run: ax === "x" ? "z" : "x",
+      t: roundT(t),
+      typed: "",
+      from,
+      onFloor,
+      y0: hit.point.y,
+      refX: P.x < W / 2 ? "left" : "right",
+      refZ: P.z < L / 2 ? "front" : "back",
+      moved: false,
+      sx: 0,
+      sy: 0
+    };
+  }
+  function guideFromDrag(d) {
+    const Q = d.P.clone().addScaledVector(d.a, d.t);
+    return {
+      id: "drag",
+      name: "",
+      run: d.run,
+      x: +Q.x.toFixed(4),
+      z: +Q.z.toFixed(4),
+      y: 0,
+      floor: true,
+      refX: d.refX,
+      refZ: d.refZ,
+      color: "#000"
+    };
+  }
+  function guideDown(e) {
+    setMouse(e);
+    const hit = castRay(
+      ray.ray.origin,
+      ray.ray.direction,
+      surfaces.filter((s) => !s.isModel).map((s) => s.mesh)
+    );
+    if (gDrag) {
+      commitGuide();
+      return;
+    }
+    if (!hit) {
+      toast("Click a wall, screen or the floor to measure from it.");
+      return;
+    }
+    gDrag = guideStart(hit, ray.ray.direction);
+    gDrag.sx = e.clientX;
+    gDrag.sy = e.clientY;
+    gDrag.g = guideFromDrag(gDrag);
+    controls.enabled = false;
+    renderer.domElement.setPointerCapture(e.pointerId);
+    buildGuides();
+  }
+  function guideMove(e) {
+    if (!gDrag) return;
+    setMouse(e);
+    if (Math.hypot(e.clientX - gDrag.sx, e.clientY - gDrag.sy) > 4) gDrag.moved = true;
+    if (gDrag.typed) return;
+    const a = gDrag.a, cd = ray.ray.direction, Q = V();
+    let pl;
+    if (gDrag.onFloor) pl = new THREE.Plane(V(0, 1, 0), -gDrag.y0);
+    else {
+      const m = cd.clone().sub(a.clone().multiplyScalar(cd.dot(a)));
+      if (m.lengthSq() < 1e-6) return;
+      pl = new THREE.Plane().setFromNormalAndCoplanarPoint(m.normalize(), gDrag.P);
+    }
+    if (!ray.ray.intersectPlane(pl, Q)) return;
+    gDrag.t = roundT(Q.clone().sub(gDrag.P).dot(a));
+    gDrag.g = guideFromDrag(gDrag);
+    buildGuides();
+  }
+  function guideUp() {
+    if (!gDrag) return;
+    if (gDrag.moved && !gDrag.typed) commitGuide();
+  }
+  function commitGuide() {
+    const d = gDrag;
+    if (!d) return;
+    gDrag = null;
+    controls.enabled = camMode === "orbit" || camMode === "top";
+    if (d.t <= 0 && !d.typed) {
+      buildGuides();
+      return;
+    }
+    const g = d.g;
+    addGuide(g.run, { x: g.x, z: g.z, floor: true, refX: g.refX, refZ: g.refZ, name: `Guide ${S.guides.length + 1}` });
+  }
+  function cancelGuide() {
+    if (!gDrag) return;
+    gDrag = null;
+    controls.enabled = camMode === "orbit" || camMode === "top";
+    buildGuides();
+  }
+  function objSpan(kind, o) {
+    if (kind === "proj") {
+      const y = lensPos(o).y;
+      return [y - 0.6, y + 0.6];
+    }
+    if (kind === "scr") {
+      const b2 = groundY(o.x, o.z) + o.elev;
+      return [b2, b2 + o.h];
+    }
+    if (kind === "rsr") {
+      const b2 = groundY(o.x, o.z);
+      return [b2, b2 + o.h];
+    }
+    const b = personBase(o);
+    return [b, b + personH(o)];
+  }
+  function snapToGuides(kind, o, alt) {
+    setGuideSnap(null);
+    if (!S.snap || alt || !S.guides.length) return;
+    const { W, L } = siteDims(), tol = clamp(Math.max(W, L) * 0.015, 0.1, 0.5), [lo, hi] = objSpan(kind, o);
+    let bx = null, bz = null;
+    for (const g of S.guides) {
+      if (g.run !== "y" && !g.floor && (g.y < lo - 1 || g.y > hi + 1)) continue;
+      if (g.run !== "x") {
+        const d = Math.abs(o.x - g.x);
+        if (d < tol && (!bx || d < bx.d)) bx = { d, v: g.x, id: g.id };
+      }
+      if (g.run !== "z") {
+        const d = Math.abs(o.z - g.z);
+        if (d < tol && (!bz || d < bz.d)) bz = { d, v: g.z, id: g.id };
+      }
+    }
+    if (bx) {
+      o.x = bx.v;
+      setGuideSnap(bx.id);
+    }
+    if (bz) {
+      o.z = bz.v;
+      setGuideSnap(bz.id);
+    }
+  }
+  function renderGuides() {
+    const w = wallNames();
+    const s = sec("Guides", [
+      btn("+ Across", () => addGuide("x")),
+      btn("+ Front–back", () => addGuide("z")),
+      btn("+ Vertical", () => addGuide("y"))
+    ]);
+    s.append(
+      el(
+        "p",
+        "note",
+        "Dotted lines on the floor at set distances from the walls, like a floor plan or tape on the deck. Add one here, or turn on Guide in the 3D view and drag one out from a wall, screen or the floor. Dragged projectors, screens, risers and people snap over nearby guides at any height (hold Alt to drag without snapping). To rename a guide, double-click its name in the 3D view, or select it here and change Name."
+      )
+    );
+    const list2 = el("div", "list");
+    S.guides.forEach((g2) => {
+      const it = el("button", "item");
+      it.type = "button";
+      it.setAttribute("aria-current", g2.id === guideSel ? "true" : "false");
+      const d = el("span", "dot");
+      d.style.background = g2.color;
+      const mid = el("div");
+      mid.style.minWidth = "0";
+      mid.append(el("div", "nm", esc(g2.name)), el("div", "sub", esc(RUN_NAME[g2.run] + " · " + guideText(g2))));
+      it.append(d, mid, el("div", "ro"));
+      it.addEventListener("click", () => {
+        guideSel = g2.id === guideSel ? null : g2.id;
+        buildGuides();
+        render();
+      });
+      const row = el("div", "grow"), x = btn("×", () => deleteGuide(g2.id), "btn sm danger");
+      x.title = "Delete " + g2.name;
+      x.setAttribute("aria-label", "Delete " + g2.name);
+      row.append(it, x);
+      list2.append(row);
+    });
+    if (!S.guides.length) list2.append(el("p", "note", "No guides yet."));
+    s.append(
+      list2,
+      chk(S, "guideText", "Show guide measurements in the 3D view", { on: "none" }),
+      chk(S, "snap", "Snap dragged objects to guides", { on: "none" })
+    );
+    panel.append(s);
+    const g = S.guides.find((x) => x.id === guideSel);
+    if (!g) return;
+    const e = sec(g.name, [
+      btn("Duplicate", () => {
+        const c = { ...g, id: uid("g"), name: g.name + " copy" };
+        if (g.run === "x") c.z = +(g.z + 0.5).toFixed(4);
+        else c.x = +(g.x + 0.5).toFixed(4);
+        S.guides.push(c);
+        guideSel = c.id;
+        changed("obj");
+        render();
+      }),
+      btn(
+        "Delete",
+        () => {
+          S.guides = S.guides.filter((x) => x !== g);
+          guideSel = null;
+          changed("obj");
+          render();
+        },
+        "btn sm danger"
+      )
+    ]);
+    const gr = el("div", "grid2");
+    const nm = el("input");
+    nm.type = "text";
+    nm.id = "f-" + g.id + "-name";
+    nm.value = g.name;
+    nm.addEventListener("input", () => {
+      g.name = nm.value;
+      changed();
+    });
+    const cl = el("input");
+    cl.type = "color";
+    cl.id = "f-" + g.id + "-color";
+    cl.value = g.color;
+    cl.style.height = "28px";
+    cl.addEventListener("input", () => {
+      g.color = cl.value;
+      changed("obj");
+    });
+    gr.append(
+      fld("Name", nm),
+      fld("Colour", cl),
+      fld(
+        "Runs",
+        sel(
+          g,
+          "run",
+          [
+            ["x", "Across the room"],
+            ["z", "Front to back"],
+            ["y", "Vertical (floor to ceiling)"]
+          ],
+          { on: "obj", after: render }
+        ),
+        { wide: true }
+      )
+    );
+    const proxy = (ax) => ({
+      get v() {
+        return gFrom(g, ax);
+      },
+      set v(val) {
+        gSetFrom(g, ax, val);
+      }
+    });
+    if (g.run !== "x")
+      gr.append(
+        fld("Across", num(proxy("x"), "v", { id: "f-" + g.id + "-x", min: -500, max: 1500 })),
+        fld(
+          "Measured from",
+          sel(
+            g,
+            "refX",
+            [
+              ["left", w.left],
+              ["right", w.right]
+            ],
+            { on: "obj", after: render }
+          )
+        )
+      );
+    if (g.run !== "z")
+      gr.append(
+        fld("Depth", num(proxy("z"), "v", { id: "f-" + g.id + "-z", min: -500, max: 1500 })),
+        fld(
+          "Measured from",
+          sel(
+            g,
+            "refZ",
+            [
+              ["front", w.front],
+              ["back", w.back]
+            ],
+            { on: "obj", after: render }
+          )
+        )
+      );
+    if (g.run !== "y") {
+      const f = el("div", "fld wide");
+      f.append(chk(g, "floor", "On the floor (follows rakes and slopes)", { on: "obj", after: render }));
+      gr.append(f);
+      if (!g.floor) gr.append(fld("Height", num(g, "y", { min: -50, max: 300 })));
+    }
+    e.append(
+      gr,
+      el(
+        "p",
+        "note",
+        "Guides sit on the floor like a floor plan. Untick “On the floor” to raise one to a fixed height (above the floor datum: the room floor, or the house floor at the front of the stage in a theatre). Changing “Measured from” keeps the guide where it is and just measures it from the other wall."
+      )
+    );
+    panel.append(e);
   }
 
   // src/ui/measure.js
@@ -17267,8 +18382,30 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     });
     inp.addEventListener("blur", () => done(false));
   }
+  function openingDims() {
+    const x = openingsNow().find((a) => a.o.id === S.sel.id);
+    if (!x || !x.p) return [];
+    const at = (s) => {
+      const [px, pz] = onWall(x.wall, s, 0.08);
+      return V(px, 0.03, pz);
+    };
+    return [
+      [0, x.p.x0, "To corner"],
+      [x.p.x0, x.p.x1, "Width"],
+      [x.p.x1, x.wall.len, "To corner"]
+    ].filter(([a, b]) => b - a > 0.01).map(([a, b, t]) => ({
+      id: x.o.id,
+      k: "x",
+      m: b - a,
+      e: null,
+      a: at(a),
+      b: at(b),
+      tag: `<i class="d">${t}</i>${fmtLen(b - a)}`
+    }));
+  }
   function distPairs() {
     if (S.dist === "off" || camMode === "pov" || camMode === "person" || !S.sel) return [];
+    if (S.sel.kind === "opn") return openingDims();
     const a = dimPoints().find((o) => o.id === S.sel.id);
     return a ? liveDims(a).map((d) => ({ ...d, id: a.id })) : [];
   }
@@ -17304,11 +18441,51 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
 
   // src/scene/objects.js
+  function buildOpening({ o, p, wall }, sel2) {
+    const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: sel2 ? TC["--accent"] : TC["--edge"] }), F = 0.06, { w, h } = o;
+    const [x, z] = onWall(wall, p.x0);
+    g.position.set(x, p.y0, z);
+    g.rotation.y = -Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]);
+    const bar2 = (cx, cy, lx, ly) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, 0.1), mat);
+      m.position.set(cx, cy, 0);
+      m.userData.pick = { kind: "opn", id: o.id };
+      pickables.push(m);
+      g.add(m);
+    };
+    bar2(-F / 2, h / 2, F, h);
+    bar2(w + F / 2, h / 2, F, h);
+    bar2(w / 2, h + F / 2, w + 2 * F, F);
+    if (p.y0 > 0.02) bar2(w / 2, -F / 2, w + 2 * F, F);
+    G.objs.add(g);
+    if (o.kind !== "door") return;
+    const L = leafOf(o, p, wall), d = o.open ? L.s : L.c, knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 10), mat);
+    knob.position.set(L.h[0] + d[0] * w * 0.92, p.y0 + Math.min(1, h / 2), L.h[1] + d[1] * w * 0.92);
+    knob.quaternion.setFromUnitVectors(V(0, 1, 0), V(-d[1], 0, d[0]));
+    G.objs.add(knob);
+    const leaf = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, 0.045)),
+      new THREE.LineBasicMaterial({ color: sel2 ? TC["--accent"] : TC["--edge"] })
+    );
+    leaf.position.set(L.h[0] + d[0] * w / 2, p.y0 + h / 2, L.h[1] + d[1] * w / 2);
+    leaf.rotation.y = -Math.atan2(d[1], d[0]);
+    G.objs.add(leaf);
+    if (!isDoorway(o)) return;
+    const at = (a, b) => V(L.h[0] + (L.c[0] * a + L.s[0] * b) * w, 0.02, L.h[1] + (L.c[1] * a + L.s[1] * b) * w), pts2 = [at(0, 0)];
+    for (let i = 0; i <= 16; i++) pts2.push(at(Math.sin(i * PI / 32), Math.cos(i * PI / 32)));
+    G.objs.add(
+      new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts2),
+        new THREE.LineBasicMaterial({ color: sel2 ? TC["--accent"] : TC["--edge"] })
+      )
+    );
+  }
   function buildObjects() {
     const grp = S.sel && groupOf(S.sel.id), marked = (o) => !!S.sel && (S.sel.id === o.id || !!grp && grp.ids.includes(o.id));
     disposeGroup(G.objs);
     setPickables(pickables.filter((m) => m.userData.surfKey));
     buildGuides();
+    for (const x of openingsNow()) if (x.p) buildOpening(x, marked(x.o));
     for (const p of S.projectors) {
       const g = new THREE.Group();
       const [bw, bh, bd] = projBody(p);
@@ -17454,585 +18631,96 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     return h.hh ? h.hh : t.h;
   }
 
-  // src/ui/guides.js
-  function initGuides() {
-    labelsEl.addEventListener("pointerdown", (e) => {
-      const t = e.target.closest(".gtag");
-      if (!t || e.target.closest(".edin")) return;
-      e.stopPropagation();
-      e.preventDefault();
-      const del = e.target.closest("[data-gdel]");
-      if (del) {
-        deleteGuide(del.dataset.gdel);
-        return;
-      }
-      selectGuide(t.dataset.id.slice(2));
+  // src/scene/doors.js
+  function roomWalls() {
+    return S.mode === "indoor" ? wallsOf(roomPts(), S.room.W, S.room.L) : [];
+  }
+  function openingsNow(walls = roomWalls()) {
+    if (S.mode !== "indoor") return [];
+    return (S.room.openings || []).map((o) => {
+      const wall = walls.find((w) => w.key === o.wall) || null;
+      return { o, wall, p: wall && placeOpening(o, wall.len, S.room.H) };
     });
-    labelsEl.addEventListener("dblclick", (e) => {
-      const t = e.target.closest(".gtag");
-      if (!t || e.target.closest(".edin,[data-gdel]")) return;
-      const g = S.guides.find((x) => x.id === t.dataset.id.slice(2));
-      if (g) renameGuide(t, g);
-    });
-    window.addEventListener(
-      "keydown",
-      (e) => {
-        if (!guideTool || typing(e)) return;
-        if (e.key === "Escape") {
-          if (gDrag) cancelGuide();
-          else setGuideTool(false);
-          e.preventDefault();
-          return;
-        }
-        if (!gDrag) {
-          if ((e.key === "Delete" || e.key === "Backspace") && guideSel) {
-            deleteGuide(guideSel);
-            e.preventDefault();
-          }
-          return;
-        }
-        const k = e.key.toLowerCase();
-        if (k === "v") {
-          gDrag.run = gDrag.run === "y" ? gDrag.ax === "x" ? "z" : "x" : "y";
-        } else if (/^[0-9.]$/.test(e.key)) {
-          gDrag.typed += e.key;
-        } else if (e.key === "Backspace") {
-          gDrag.typed = gDrag.typed.slice(0, -1);
-        } else if (e.key === "Enter") {
-          const v = parseFloat(gDrag.typed);
-          if (isFinite(v) && v >= 0) {
-            gDrag.t = fromD(v);
-            gDrag.g = guideFromDrag(gDrag);
-            gDrag.typed = "";
-            commitGuide();
-          }
-          e.preventDefault();
-          return;
-        } else return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        gDrag.g = guideFromDrag(gDrag);
-        buildGuides();
-      },
-      true
+  }
+  function keepOpenings(change, dx = 0, dz = 0) {
+    const from = roomWalls();
+    change();
+    const n = reattach(S.room.openings || [], from, roomWalls(), dx, dz);
+    return n ? `${n === 1 ? "A door or opening no longer has a wall" : `${n} doors or openings no longer have a wall`}: choose one in Venue → Doors & openings.` : "";
+  }
+  function walkHit(clr) {
+    const walls = roomWalls(), ways = openingsNow(walls).filter(({ o, p }) => p && isDoorway(o) && (o.kind !== "door" || o.open));
+    if (!ways.length) return null;
+    return doorwayHit(
+      walls.map((w) => ({ ...w, gaps: ways.filter((x) => x.wall === w).map(({ p }) => [p.x0, p.x1]) })),
+      clr,
+      0.1
     );
   }
-  var GUIDE_COLORS = ["#3E8FD8", "#E8873A", "#3FB27F", "#C55BC4", "#D9C14A", "#E05A5A"];
-  var RUN_NAME = { x: "across", z: "front to back", y: "vertical" };
-  var guideSel = null;
-  var guideTool = false;
-  var gDrag = null;
-  function wallNames() {
-    return S.mode === "indoor" ? { left: "left wall", right: "right wall", front: "front wall", back: "back wall" } : S.mode === "theatre" ? { left: "left side", right: "right side", front: "upstage wall", back: "house back wall" } : { left: "left edge", right: "right edge", front: "front edge", back: "back edge" };
-  }
-  function siteH() {
-    return S.mode === "indoor" ? S.room.H : S.mode === "theatre" ? thG().H : S.mode === "model" && MODELGEO ? MODELGEO.size[1] : 10;
-  }
-  function newGuide(run, over = {}) {
-    const { W, L } = siteDims();
-    return Object.assign(
-      {
-        id: uid("g"),
-        name: "Guide " + (S.guides.length + 1),
-        run,
-        x: +(W / 2).toFixed(3),
-        z: +(L / 2).toFixed(3),
-        y: 2.4,
-        floor: true,
-        refX: "left",
-        refZ: "front",
-        color: GUIDE_COLORS[S.guides.length % GUIDE_COLORS.length]
-      },
-      over
-    );
-  }
-  function gFrom(g, ax) {
-    const { W, L } = siteDims();
-    return ax === "x" ? g.refX === "right" ? W - g.x : g.x : ax === "z" ? g.refZ === "back" ? L - g.z : g.z : g.y;
-  }
-  function gSetFrom(g, ax, v) {
-    const { W, L } = siteDims();
-    if (ax === "x") g.x = +(g.refX === "right" ? W - v : v).toFixed(4);
-    else if (ax === "z") g.z = +(g.refZ === "back" ? L - v : v).toFixed(4);
-    else g.y = +v.toFixed(4);
-  }
-  function guideText(g) {
-    const w = wallNames(), p = [];
-    if (g.run !== "x") p.push(`${fmtLen(gFrom(g, "x"))} from ${w[g.refX]}`);
-    if (g.run !== "z") p.push(`${fmtLen(gFrom(g, "z"))} from ${w[g.refZ]}`);
-    if (g.run !== "y") p.push(g.floor ? "on the floor" : `${fmtLen(g.y)} high`);
-    return p.join(", ");
-  }
-  function guideEnds(g) {
-    const { W, L } = siteDims(), pad = S.mode === "outdoor" || S.mode === "model" ? 2 : 0;
-    if (g.run === "x") return [V(-pad, g.y, g.z), V(W + pad, g.y, g.z)];
-    if (g.run === "z") return [V(g.x, g.y, -pad), V(g.x, g.y, L + pad)];
-    return [V(g.x, groundY(g.x, g.z), g.z), V(g.x, Math.max(siteH(), groundY(g.x, g.z) + 1), g.z)];
-  }
-  function guideAt(g, k) {
-    const [a, b] = guideEnds(g), p = a.lerp(b, k);
-    if (g.floor && g.run !== "y") p.y = groundY(p.x, p.z) + 0.01;
-    return p;
-  }
-  function guidePoints(g) {
-    if (!g.floor || g.run === "y") return guideEnds(g);
-    const n = 64, out = [];
-    for (let i = 0; i <= n; i++) out.push(guideAt(g, i / n));
+  var xz = (v) => [v.x, v.z];
+  var rectOf = (M, w, d) => [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1]
+  ].map(([a, b]) => xz(V(a * w / 2, 0, b * d / 2).applyMatrix4(M)));
+  function things() {
+    const out = [];
+    for (const r of S.risers || []) {
+      const y0 = groundY(r.x, r.z);
+      out.push({ name: r.name, y0, y1: y0 + r.h, shapes: [rectOf(riserMatrix(r), r.w, r.d)] });
+    }
+    for (const s of S.screens) {
+      const M = screenMatrix(s), K = segsOf(arcOf(s)), P = (k, v) => screenWorld(s, k / K, v, M).p;
+      const shapes = [], ys = [];
+      for (let k = 0; k <= K; k++) ys.push(P(k, 0).y, P(k, 1).y);
+      for (let k = 0; k < K; k++)
+        shapes.push(
+          Math.abs(s.tilt) < 0.5 ? [xz(P(k, 0)), xz(P(k + 1, 0))] : [xz(P(k, 0)), xz(P(k + 1, 0)), xz(P(k + 1, 1)), xz(P(k, 1))]
+        );
+      out.push({ name: s.name, y0: Math.min(...ys), y1: Math.max(...ys), shapes });
+    }
+    S.people.forEach((h, i) => {
+      const r = (PT[h.type] || PT.standing).r, y0 = personBase(h);
+      const ring = Array.from({ length: 12 }, (_, k) => [
+        h.x + r * Math.cos(k * 30 * D2R),
+        h.z + r * Math.sin(k * 30 * D2R)
+      ]);
+      out.push({ name: personLabel(h, i), y0, y1: y0 + personH(h), shapes: [ring] });
+    });
     return out;
   }
-  function guideLine(pts2, color, opacity, solid) {
-    const m = solid ? new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false }) : new THREE.LineDashedMaterial({
-      color,
-      dashSize: 0.3,
-      gapSize: 0.18,
-      transparent: true,
-      opacity,
-      depthTest: false
-    });
-    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), m);
-    if (!solid) l.computeLineDistances();
-    l.renderOrder = 9;
-    l.frustumCulled = false;
-    return l;
-  }
-  function tapeEnds(d) {
-    const A = d.P.clone(), B = d.P.clone().addScaledVector(d.a, d.t);
-    if (d.g && d.g.floor && d.g.run !== "y") {
-      A.y = groundY(A.x, A.z) + 0.01;
-      B.y = groundY(B.x, B.z) + 0.01;
-    }
-    return [A, B];
-  }
-  function buildGuides() {
-    disposeGroup(G.guides);
-    (S.guides || []).forEach((g) => {
-      const hi = g.id === guideSel || g.id === guideSnap;
-      G.guides.add(guideLine(guidePoints(g), new THREE.Color(g.color), hi ? 1 : 0.7));
-    });
-    if (gDrag && gDrag.g) {
-      G.guides.add(guideLine(guidePoints(gDrag.g), TC["--accent"], 1));
-      G.guides.add(guideLine(tapeEnds(gDrag), TC["--accent"], 1, true));
-    }
-  }
-  function guideLabels(items) {
-    if (S.guideText !== false)
-      (S.guides || []).forEach((g) => {
-        const [a, b] = guideEnds(g), d = b.clone().sub(a), k = clamp(controls.target.clone().sub(a).dot(d) / Math.max(1e-9, d.lengthSq()), 0.04, 0.96);
-        items.push({
-          id: "g:" + g.id,
-          dist: true,
-          cls: "gtag",
-          sel: g.id === guideSel,
-          pos: guideAt(g, k),
-          h: `<i class="d gname" title="Double-click to rename">${esc(g.name)}</i>${esc(guideText(g))}${guideTool || g.id === guideSel ? `<button type="button" class="gx" data-gdel="${g.id}" title="Delete this guide" aria-label="Delete ${esc(g.name)}">×</button>` : ""}`
-        });
+  var list = (a) => new Intl.ListFormat("en").format(a.length > 4 ? [...a.slice(0, 3), `${a.length - 3} more`] : a);
+  function openingWarnings() {
+    const all = openingsNow(), out = [];
+    if (!all.length) return out;
+    const obst = things();
+    all.forEach(({ o, wall, p }, i) => {
+      const warn = (t) => out.push({ lvl: "warn", t, id: o.id });
+      if (!wall) {
+        warn(`${o.name} isn’t on a wall, so it isn’t shown. Choose a wall for it in Venue → Doors & openings.`);
+        return;
+      }
+      if (!p) {
+        warn(
+          `${o.name} no longer fits, so it isn’t shown: ${wall.label} is ${fmtLen(wall.len)} long and ${fmtLen(S.room.H)} high. Make it smaller or move it to another wall.`
+        );
+        return;
+      }
+      all.slice(i + 1).forEach((q) => {
+        if (q.p && q.wall === wall && holesOverlap(p, q.p)) warn(`${o.name} and ${q.o.name} overlap.`);
       });
-    if (gDrag && gDrag.g)
-      items.push({
-        id: "g:drag",
-        dist: true,
-        pos: (([A, B]) => A.lerp(B, 0.5))(tapeEnds(gDrag)),
-        h: `<i class="d">${esc(gDrag.from)}</i>${gDrag.typed ? esc(gDrag.typed) + " " + S.units + " ↵" : fmtLen(gDrag.t)}`
-      });
-  }
-  function selectGuide(id) {
-    guideSel = id;
-    buildGuides();
-    if (tab === "venue") render();
-  }
-  function deleteGuide(id) {
-    const g = S.guides.find((x) => x.id === id);
-    if (!g) return;
-    S.guides = S.guides.filter((x) => x !== g);
-    if (guideSel === id) guideSel = null;
-    changed("obj");
-    render();
-    toast(`Deleted ${g.name}`);
-  }
-  function renameGuide(tag, g) {
-    const nm = tag.querySelector(".gname");
-    if (!nm || tag._edit) return;
-    tag._edit = true;
-    const inp = el("input", "edin");
-    inp.type = "text";
-    inp.value = g.name;
-    inp.size = Math.max(8, g.name.length + 2);
-    inp.setAttribute("aria-label", "Guide name");
-    nm.replaceWith(inp);
-    tag._bw = 0;
-    inp.focus();
-    inp.select();
-    const done = (ok) => {
-      if (!tag._edit) return;
-      tag._edit = false;
-      tag._h = "";
-      const v = inp.value.trim();
-      if (ok && v && v !== g.name) {
-        g.name = v;
-        save();
-        if (tab === "venue") render();
-      }
-    };
-    inp.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        done(true);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        done(false);
-      }
+      const { way, swing } = inTheWay(o, p, wall, obst);
+      if (way.length) warn(`${o.name} is blocked: ${list(way)} ${way.length > 1 ? "are" : "is"} in the doorway.`);
+      if (swing.length)
+        warn(`${o.name} can’t open fully: ${list(swing)} ${swing.length > 1 ? "are" : "is"} where the door swings.`);
     });
-    inp.addEventListener("blur", () => done(true));
+    return out;
   }
-  function addGuide(run, over) {
-    const g = newGuide(run, over);
-    const dup = S.guides.find((x) => sameGuide(x, g));
-    if (dup) {
-      guideSel = dup.id;
-      buildGuides();
-      toast(`${dup.name} is already there`);
-      if (tab !== "venue") setTab("venue");
-      else render();
-      return dup;
-    }
-    S.guides.push(g);
-    guideSel = g.id;
-    changed("obj");
-    if (tab !== "venue") setTab("venue");
-    else render();
-    return g;
-  }
-  var GUIDE_HINT = "Guide tool: drag out guides from a wall, screen or the floor (keys below)";
-  function setGuideTool(on) {
-    guideTool = on;
-    if (on && crowdTool) setCrowdTool(null);
-    if (on && measTool) setMeasTool(false);
-    if (on && drawTool) setDrawTool(false);
-    $("#guideBtn").setAttribute("aria-pressed", on ? "true" : "false");
-    $("#guideHelp").hidden = !on;
-    renderer.domElement.style.cursor = on ? "crosshair" : "";
-    if (!on) cancelGuide();
-    $("#hint").textContent = on ? GUIDE_HINT : VIEW_HINT;
-  }
-  var roundT = (t) => {
-    const st = S.units === "ft" ? 1 / 12 / FT : 0.01;
-    return Math.max(0, Math.round(t / st) * st);
-  };
-  function guideStart(hit, viewDir) {
-    const { W, L } = siteDims(), w = wallNames(), n = hit.n.clone();
-    if (n.dot(viewDir) > 0) n.negate();
-    let ax = Math.abs(n.y) >= Math.max(Math.abs(n.x), Math.abs(n.z)) ? "y" : Math.abs(n.x) >= Math.abs(n.z) ? "x" : "z";
-    const P = hit.point.clone(), scr = String(hit.key || "").startsWith("scr:"), onFloor = ax === "y";
-    let t = 0;
-    if (onFloor) {
-      const c = [
-        ["x", P.x, 1],
-        ["x", W - P.x, -1],
-        ["z", P.z, 1],
-        ["z", L - P.z, -1]
-      ].sort((u, v) => u[1] - v[1])[0];
-      ax = c[0];
-      t = c[1];
-      P[ax] = c[2] > 0 ? 0 : ax === "x" ? W : L;
-      n.set(ax === "x" ? c[2] : 0, 0, ax === "z" ? c[2] : 0);
-    }
-    const a = V(ax === "x" ? Math.sign(n.x) || 1 : 0, 0, ax === "z" ? Math.sign(n.z) || 1 : 0);
-    P[ax] = +P[ax].toFixed(4);
-    const from = ax === "x" ? w[P.x < W / 2 ? "left" : "right"] : scr ? "screen" : w[P.z < L / 2 ? "front" : "back"];
-    return {
-      P,
-      a,
-      ax,
-      run: ax === "x" ? "z" : "x",
-      t: roundT(t),
-      typed: "",
-      from,
-      onFloor,
-      y0: hit.point.y,
-      refX: P.x < W / 2 ? "left" : "right",
-      refZ: P.z < L / 2 ? "front" : "back",
-      moved: false,
-      sx: 0,
-      sy: 0
-    };
-  }
-  function guideFromDrag(d) {
-    const Q = d.P.clone().addScaledVector(d.a, d.t);
-    return {
-      id: "drag",
-      name: "",
-      run: d.run,
-      x: +Q.x.toFixed(4),
-      z: +Q.z.toFixed(4),
-      y: 0,
-      floor: true,
-      refX: d.refX,
-      refZ: d.refZ,
-      color: "#000"
-    };
-  }
-  function guideDown(e) {
-    setMouse(e);
-    const hit = castRay(
-      ray.ray.origin,
-      ray.ray.direction,
-      surfaces.filter((s) => !s.isModel).map((s) => s.mesh)
-    );
-    if (gDrag) {
-      commitGuide();
-      return;
-    }
-    if (!hit) {
-      toast("Click a wall, screen or the floor to measure from it.");
-      return;
-    }
-    gDrag = guideStart(hit, ray.ray.direction);
-    gDrag.sx = e.clientX;
-    gDrag.sy = e.clientY;
-    gDrag.g = guideFromDrag(gDrag);
-    controls.enabled = false;
-    renderer.domElement.setPointerCapture(e.pointerId);
-    buildGuides();
-  }
-  function guideMove(e) {
-    if (!gDrag) return;
-    setMouse(e);
-    if (Math.hypot(e.clientX - gDrag.sx, e.clientY - gDrag.sy) > 4) gDrag.moved = true;
-    if (gDrag.typed) return;
-    const a = gDrag.a, cd = ray.ray.direction, Q = V();
-    let pl;
-    if (gDrag.onFloor) pl = new THREE.Plane(V(0, 1, 0), -gDrag.y0);
-    else {
-      const m = cd.clone().sub(a.clone().multiplyScalar(cd.dot(a)));
-      if (m.lengthSq() < 1e-6) return;
-      pl = new THREE.Plane().setFromNormalAndCoplanarPoint(m.normalize(), gDrag.P);
-    }
-    if (!ray.ray.intersectPlane(pl, Q)) return;
-    gDrag.t = roundT(Q.clone().sub(gDrag.P).dot(a));
-    gDrag.g = guideFromDrag(gDrag);
-    buildGuides();
-  }
-  function guideUp() {
-    if (!gDrag) return;
-    if (gDrag.moved && !gDrag.typed) commitGuide();
-  }
-  function commitGuide() {
-    const d = gDrag;
-    if (!d) return;
-    gDrag = null;
-    controls.enabled = camMode === "orbit" || camMode === "top";
-    if (d.t <= 0 && !d.typed) {
-      buildGuides();
-      return;
-    }
-    const g = d.g;
-    addGuide(g.run, { x: g.x, z: g.z, floor: true, refX: g.refX, refZ: g.refZ, name: `Guide ${S.guides.length + 1}` });
-  }
-  function cancelGuide() {
-    if (!gDrag) return;
-    gDrag = null;
-    controls.enabled = camMode === "orbit" || camMode === "top";
-    buildGuides();
-  }
-  function objSpan(kind, o) {
-    if (kind === "proj") {
-      const y = lensPos(o).y;
-      return [y - 0.6, y + 0.6];
-    }
-    if (kind === "scr") {
-      const b2 = groundY(o.x, o.z) + o.elev;
-      return [b2, b2 + o.h];
-    }
-    if (kind === "rsr") {
-      const b2 = groundY(o.x, o.z);
-      return [b2, b2 + o.h];
-    }
-    const b = personBase(o);
-    return [b, b + personH(o)];
-  }
-  function snapToGuides(kind, o, alt) {
-    setGuideSnap(null);
-    if (!S.snap || alt || !S.guides.length) return;
-    const { W, L } = siteDims(), tol = clamp(Math.max(W, L) * 0.015, 0.1, 0.5), [lo, hi] = objSpan(kind, o);
-    let bx = null, bz = null;
-    for (const g of S.guides) {
-      if (g.run !== "y" && !g.floor && (g.y < lo - 1 || g.y > hi + 1)) continue;
-      if (g.run !== "x") {
-        const d = Math.abs(o.x - g.x);
-        if (d < tol && (!bx || d < bx.d)) bx = { d, v: g.x, id: g.id };
-      }
-      if (g.run !== "z") {
-        const d = Math.abs(o.z - g.z);
-        if (d < tol && (!bz || d < bz.d)) bz = { d, v: g.z, id: g.id };
-      }
-    }
-    if (bx) {
-      o.x = bx.v;
-      setGuideSnap(bx.id);
-    }
-    if (bz) {
-      o.z = bz.v;
-      setGuideSnap(bz.id);
-    }
-  }
-  function renderGuides() {
-    const w = wallNames();
-    const s = sec("Guides", [
-      btn("+ Across", () => addGuide("x")),
-      btn("+ Front–back", () => addGuide("z")),
-      btn("+ Vertical", () => addGuide("y"))
-    ]);
-    s.append(
-      el(
-        "p",
-        "note",
-        "Dotted lines on the floor at set distances from the walls, like a floor plan or tape on the deck. Add one here, or turn on Guide in the 3D view and drag one out from a wall, screen or the floor. Dragged projectors, screens, risers and people snap over nearby guides at any height (hold Alt to drag without snapping). To rename a guide, double-click its name in the 3D view, or select it here and change Name."
-      )
-    );
-    const list = el("div", "list");
-    S.guides.forEach((g2) => {
-      const it = el("button", "item");
-      it.type = "button";
-      it.setAttribute("aria-current", g2.id === guideSel ? "true" : "false");
-      const d = el("span", "dot");
-      d.style.background = g2.color;
-      const mid = el("div");
-      mid.style.minWidth = "0";
-      mid.append(el("div", "nm", esc(g2.name)), el("div", "sub", esc(RUN_NAME[g2.run] + " · " + guideText(g2))));
-      it.append(d, mid, el("div", "ro"));
-      it.addEventListener("click", () => {
-        guideSel = g2.id === guideSel ? null : g2.id;
-        buildGuides();
-        render();
-      });
-      const row = el("div", "grow"), x = btn("×", () => deleteGuide(g2.id), "btn sm danger");
-      x.title = "Delete " + g2.name;
-      x.setAttribute("aria-label", "Delete " + g2.name);
-      row.append(it, x);
-      list.append(row);
-    });
-    if (!S.guides.length) list.append(el("p", "note", "No guides yet."));
-    s.append(
-      list,
-      chk(S, "guideText", "Show guide measurements in the 3D view", { on: "none" }),
-      chk(S, "snap", "Snap dragged objects to guides", { on: "none" })
-    );
-    panel.append(s);
-    const g = S.guides.find((x) => x.id === guideSel);
-    if (!g) return;
-    const e = sec(g.name, [
-      btn("Duplicate", () => {
-        const c = { ...g, id: uid("g"), name: g.name + " copy" };
-        if (g.run === "x") c.z = +(g.z + 0.5).toFixed(4);
-        else c.x = +(g.x + 0.5).toFixed(4);
-        S.guides.push(c);
-        guideSel = c.id;
-        changed("obj");
-        render();
-      }),
-      btn(
-        "Delete",
-        () => {
-          S.guides = S.guides.filter((x) => x !== g);
-          guideSel = null;
-          changed("obj");
-          render();
-        },
-        "btn sm danger"
-      )
-    ]);
-    const gr = el("div", "grid2");
-    const nm = el("input");
-    nm.type = "text";
-    nm.id = "f-" + g.id + "-name";
-    nm.value = g.name;
-    nm.addEventListener("input", () => {
-      g.name = nm.value;
-      changed();
-    });
-    const cl = el("input");
-    cl.type = "color";
-    cl.id = "f-" + g.id + "-color";
-    cl.value = g.color;
-    cl.style.height = "28px";
-    cl.addEventListener("input", () => {
-      g.color = cl.value;
-      changed("obj");
-    });
-    gr.append(
-      fld("Name", nm),
-      fld("Colour", cl),
-      fld(
-        "Runs",
-        sel(
-          g,
-          "run",
-          [
-            ["x", "Across the room"],
-            ["z", "Front to back"],
-            ["y", "Vertical (floor to ceiling)"]
-          ],
-          { on: "obj", after: render }
-        ),
-        { wide: true }
-      )
-    );
-    const proxy = (ax) => ({
-      get v() {
-        return gFrom(g, ax);
-      },
-      set v(val) {
-        gSetFrom(g, ax, val);
-      }
-    });
-    if (g.run !== "x")
-      gr.append(
-        fld("Across", num(proxy("x"), "v", { id: "f-" + g.id + "-x", min: -500, max: 1500 })),
-        fld(
-          "Measured from",
-          sel(
-            g,
-            "refX",
-            [
-              ["left", w.left],
-              ["right", w.right]
-            ],
-            { on: "obj", after: render }
-          )
-        )
-      );
-    if (g.run !== "z")
-      gr.append(
-        fld("Depth", num(proxy("z"), "v", { id: "f-" + g.id + "-z", min: -500, max: 1500 })),
-        fld(
-          "Measured from",
-          sel(
-            g,
-            "refZ",
-            [
-              ["front", w.front],
-              ["back", w.back]
-            ],
-            { on: "obj", after: render }
-          )
-        )
-      );
-    if (g.run !== "y") {
-      const f = el("div", "fld wide");
-      f.append(chk(g, "floor", "On the floor (follows rakes and slopes)", { on: "obj", after: render }));
-      gr.append(f);
-      if (!g.floor) gr.append(fld("Height", num(g, "y", { min: -50, max: 300 })));
-    }
-    e.append(
-      gr,
-      el(
-        "p",
-        "note",
-        "Guides sit on the floor like a floor plan. Untick “On the floor” to raise one to a fixed height (above the floor datum: the room floor, or the house floor at the front of the stage in a theatre). Changing “Measured from” keeps the guide where it is and just measures it from the other wall."
-      )
-    );
-    panel.append(e);
+  function openingText({ o, wall, p }) {
+    const size = `${fmtLen(o.w)} × ${fmtLen(o.h)}`;
+    if (!p) return `${size} · ${wall ? "doesn’t fit " + wall.label : "not on a wall"}`;
+    return `${wall.label} · ${size}${o.sill > 0 ? `, ${fmtLen(o.sill)} above the floor` : ""}${isDoorway(o) ? ` · about ${fmtLen(clearWidth(o))} clear` : ""}${o.kind === "door" ? o.open ? " · open" : " · closed" : ""}`;
   }
 
   // src/ui/camera.js
@@ -18063,6 +18751,14 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         return;
       }
       const pk = hit.object.userData.pick;
+      if (pk.kind === "opn" && !(e.shiftKey && S.sel)) {
+        grabOpening(e, pk, hit.point);
+        return;
+      }
+      if (pk.kind === "opn") {
+        toggleGrouped(pk);
+        return;
+      }
       const arr = pk.kind === "proj" ? S.projectors : pk.kind === "scr" ? S.screens : pk.kind === "rsr" ? S.risers : S.people;
       const obj = arr.find((o) => o.id === pk.id);
       if (!obj) return;
@@ -18102,6 +18798,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       setMouse(e);
       const gp = V();
       if (!ray.ray.intersectPlane(drag.plane, gp)) return;
+      if (drag.wall) {
+        slideOpening(gp);
+        return;
+      }
       const { W, L } = siteDims();
       const pad = sitePad();
       moveTo(clamp(gp.x + drag.ox, -pad, W + pad), clamp(gp.z + drag.oz, -pad, L + pad));
@@ -18189,6 +18889,9 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     leaveWalk();
     camMode = m;
     G.beams.visible = m !== "person";
+    G.aux.children.forEach((o) => {
+      if (o.userData.outside) o.visible = m === "person";
+    });
     document.querySelectorAll("#camSeg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === m ? "true" : "false"));
     controls.enabled = m !== "pov" && m !== "person";
     const want = m === "top" ? OCAM : PCAM;
@@ -18247,6 +18950,34 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   var drag = null;
   var emptyDown = null;
+  function grabOpening(e, pk, at) {
+    const x = openingsNow().find((a) => a.o.id === pk.id);
+    if (!x || !x.p) return;
+    drag = {
+      plane: new THREE.Plane(V(0, 1, 0), -at.y),
+      pk,
+      obj: x.o,
+      wall: x.wall,
+      off: x.p.x0 - alongWall(x.wall, at),
+      moved: false,
+      id: e.pointerId
+    };
+    controls.enabled = false;
+    renderer.domElement.setPointerCapture(e.pointerId);
+    if (!S.sel || S.sel.id !== pk.id) select("opn", pk.id);
+  }
+  function alongWall(w, p) {
+    const [x, z] = onWall(w, 1);
+    return (p.x - w.a[0]) * (x - w.a[0]) + (p.z - w.a[1]) * (z - w.a[1]);
+  }
+  function slideOpening(p) {
+    const { obj, wall, off } = drag, at = +clamp(alongWall(wall, p) + off, 0, wall.len - obj.w).toFixed(3);
+    if (at === obj.at) return;
+    obj.at = at;
+    drag.moved = true;
+    setDraft(true);
+    dirty.surf = dirty.objs = dirty.compute = true;
+  }
   function moveTo(x, z) {
     slideTo(drag.obj, drag.pk.kind, drag.walls, x, z, drag.grp);
   }
@@ -18273,7 +19004,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     setDraft(false);
     if (was.moved) {
       if (was.pk.kind === "proj" && was.obj.autoMount) applyAutoMount(was.obj);
-      changed(was.pk.kind === "scr" || was.pk.kind === "rsr" || was.grp && was.grp.surf ? "surf" : "obj");
+      changed(["scr", "rsr", "opn"].includes(was.pk.kind) || was.grp && was.grp.surf ? "surf" : "obj");
       render();
     }
   };
@@ -18550,7 +19281,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       btn("+ Flat", () => addScreen("flat")),
       btn("+ Curved", () => addScreen("curved"))
     ]);
-    const list = el("div", "list");
+    const list2 = el("div", "list");
     S.screens.forEach((x2) => {
       const it = el("button", "item");
       it.type = "button";
@@ -18572,13 +19303,13 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       ro.dataset.ro = "slist-" + x2.id;
       it.append(d, mid, ro);
       it.addEventListener("click", () => select("scr", x2.id));
-      list.append(it);
+      list2.append(it);
     });
     if (!S.screens.length)
-      list.append(
+      list2.append(
         el("p", "note", "No screens. Room walls and floor still receive light; add a screen to get per-screen readings.")
       );
-    s.append(list);
+    s.append(list2);
     panel.append(s);
     const x = S.sel && S.sel.kind === "scr" && S.screens.find((a) => a.id === S.sel.id);
     if (!x) return;
@@ -19065,7 +19796,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   function select(kind, id) {
     S.sel = id ? { kind, id } : null;
     dirty.objs = true;
-    const t = id && { proj: "proj", scr: "scr", ppl: "ppl", rsr: "ppl" }[kind];
+    const t = id && { proj: "proj", scr: "scr", ppl: "ppl", rsr: "ppl", opn: "venue" }[kind];
     if (t && tab !== t) setTab(t);
     else render();
   }
@@ -20258,7 +20989,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
   function paint() {
     PCOL = S.projectors.map((p) => new THREE.Color(p.color));
     for (const sf of surfaces) {
-      const base = sf.kind === "screen" ? TC["--screen-base"] : sf.kind === "riser" || sf.kind === "stage" ? TC["--riser-base"] : S.look.col !== "theme" ? LCOL.set(S.look.col) : TC["--wall-base"];
+      const base = sf.kind === "screen" ? TC["--screen-base"] : sf.kind === "riser" || sf.kind === "stage" ? TC["--riser-base"] : (sf.owner || "").startsWith("op:") ? TC["--prop"] : S.look.col !== "theme" ? LCOL.set(S.look.col) : TC["--wall-base"];
       const br = base.r, bg = base.g, bb = base.b;
       const col = sf.col;
       const g = sf.gain / PI;
@@ -20450,7 +21181,16 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
       }
       const hs = hit && q.on && hit.key.startsWith("scr:") ? surfaces.find((s) => s.key === hit.key) : null;
       const back = hs && !hs.rear && !pAcc[k][hs.key].n && hit.n.dot(q.f) > 0 ? hs.ref : null;
-      stats.proj[q.p.id] = { q, tgt, dist, avg, keystone: key2, hit, back, cov: tgt && a ? a.n / tgt.N : 0 };
+      stats.proj[q.p.id] = {
+        q,
+        tgt,
+        dist,
+        avg,
+        keystone: key2,
+        hit,
+        back,
+        cov: tgt && a ? a.n / (tgt.N - (tgt.holeN || 0)) : 0
+      };
     });
     rayEnd(meshes);
     const inBeam = {};
@@ -20741,10 +21481,14 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
     const ref = sf.kind === "screen" ? sf.ref : null;
     const fac = (a, n) => ref && a ? clamp(Math.ceil(a / (3 * D2R)), 8, n - 1) : 1;
     const K = fac(ref && arcOf(ref), nu), J = fac(ref && arcVOf(ref), nv);
-    const cols = [];
+    let cols = [], rows = [];
     for (let k = 0; k <= K; k++) cols.push(Math.round(k / K * (nu - 1)));
-    const rows = [];
     for (let j = 0; j <= J; j++) rows.push(Math.round(j / J * (nv - 1)));
+    const at = sf.at, cut = (ls, a, b) => ls.map((_, i) => i).filter((i) => !i || i === ls.length - 1 || at.list.some((h) => ls[i] === h[a] || ls[i] === h[b]));
+    if (at) {
+      cols = cut(at.x, "x0", "x1");
+      rows = cut(at.y, "y0", "y1");
+    }
     const pt = (i, j) => {
       const k = j * nu + i;
       return [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]];
@@ -20759,6 +21503,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
     for (let c = 0; c < cols.length - 1; c++)
       for (let r = 0; r < rows.length - 1; r++) {
         const i0 = cols[c], i1 = cols[c + 1], j0 = rows[r], j1 = rows[r + 1];
+        if (at && inHole(at.list, (at.x[i0] + at.x[i1]) / 2, (at.y[j0] + at.y[j1]) / 2)) continue;
         const q = flip ? [
           [i0, j0],
           [i1, j1],
@@ -20850,7 +21595,7 @@ ${vf}${f}  gl_FragColor=vec4(min(c,vec3(1.)),${venue ? "AL" : "1."});}`
       const { pos, uv } = gridQuads(sf);
       const part = { pos, uv: opt.bake ? uv : null, mat: surfMat(sf) };
       const cat = sf.kind === "screen" ? "Screens" : sf.kind === "riser" ? "Risers" : "Venue";
-      const own = sf.kind === "riser" && sf.ref ? "rs:" + sf.ref.id : sf.key;
+      const own = sf.kind === "riser" && sf.ref ? "rs:" + sf.ref.id : (sf.owner || "").startsWith("op:") ? sf.owner : sf.key;
       let n = byOwner.get(own);
       if (!n) {
         n = { cat, name: sf.kind === "riser" && sf.ref ? sf.ref.name : sf.label, parts: [] };

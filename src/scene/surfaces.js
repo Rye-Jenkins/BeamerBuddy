@@ -1,6 +1,8 @@
 // Sampled surface grids built from the scene: every point where brightness is worked out.
 import { D2R, clamp } from '../core/units.js';
-import { clampToShape, clipToShape, edges, inShape } from '../core/outline.js';
+import { gridLines, inHole, leafOf } from '../core/openings.js';
+import { clampToShape, clipToShape, inShape } from '../core/outline.js';
+import { openingsNow, roomWalls } from './doors.js';
 import {
   V,
   arcOf,
@@ -18,6 +20,7 @@ import { G, TC } from './three.js';
 import { buildModelSurfaces } from './model.js';
 import { buildOccluders, buildTheatre } from './venue.js';
 import { S, pickables, setPickables, setSurfaces, surfaces } from '../state/live.js';
+import { camMode } from '../ui/camera.js';
 /* ---------- surfaces (sampled grids) ---------- */
 /* materials are left to the garbage collector: disposing the last one of a kind deletes its GPU shader program, and
    groups are rebuilt every frame of a drag, so the shaders would be compiled again each time */
@@ -66,14 +69,38 @@ function gridRaycast(nu, nv, P) {
     g.setDrawRange(0, Infinity);
   };
 }
-export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick) {
+/* holes: { len, H, list } for a wall with openings: its grid gets lines exactly on their edges and no cells inside them */
+export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick, holes) {
+  let at = null,
+    hole = null,
+    holeN = 0;
+  if (holes) {
+    const { len, H, list } = holes;
+    at = {
+      x: gridLines(
+        nu,
+        len,
+        list.flatMap((h) => [h.x0, h.x1]),
+      ),
+      y: gridLines(
+        nv,
+        H,
+        list.flatMap((h) => [h.y0, h.y1]),
+      ),
+      list,
+    };
+    nu = at.x.length;
+    nv = at.y.length;
+    hole = new Uint8Array(nu * nv);
+    for (let k = 0; k < nu * nv; k++) if (inHole(list, at.x[k % nu], at.y[Math.floor(k / nu)])) holeN += hole[k] = 1;
+  }
   const N = nu * nv,
     P = new Float32Array(N * 3),
     Nn = new Float32Array(N * 3);
   for (let j = 0; j < nv; j++)
     for (let i = 0; i < nu; i++) {
       const k = j * nu + i;
-      const r = fn(i / (nu - 1), j / (nv - 1));
+      const r = at ? fn(at.x[i] / holes.len, at.y[j] / holes.H) : fn(i / (nu - 1), j / (nv - 1));
       P[k * 3] = r.p.x;
       P[k * 3 + 1] = r.p.y;
       P[k * 3 + 2] = r.p.z;
@@ -98,7 +125,9 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
         b = a + 1,
         c = a + nu,
         d = c + 1;
-      if (flip) idx.push(a, d, b, a, c, d);
+      /* a cell in a hole keeps its place in the index (gridRaycast counts on it) but has no area */
+      if (at && inHole(at.list, (at.x[i] + at.x[i + 1]) / 2, (at.y[j] + at.y[j + 1]) / 2)) idx.push(a, a, a, a, a, a);
+      else if (flip) idx.push(a, d, b, a, c, d);
       else idx.push(a, b, d, a, d, c);
     }
   geo.setIndex(idx);
@@ -133,7 +162,38 @@ export function makeSurface(key, kind, label, nu, nv, fn, gain, ref, owner, pick
     cnt: new Uint8Array(N),
     src: new Int8Array(N),
     sh: new Uint8Array(N),
+    at,
+    hole,
+    holeN,
   };
+}
+/* a door's leaf: two faces that take light, one for each side, standing open or closed in its doorway */
+function buildLeaf({ o, p, wall }, step, gain) {
+  const { h, c, s } = leafOf(o, p, wall),
+    d = o.open ? s : c,
+    nn = o.open ? c : s,
+    n = (a) => clamp(Math.round(a / step), 6, 48);
+  for (const [side, k] of [
+    ['a', 1],
+    ['b', -1],
+  ])
+    surfaces.push(
+      makeSurface(
+        `op:${o.id}:${side}`,
+        'room',
+        o.name,
+        n(o.w),
+        n(o.h),
+        (u, v) => ({
+          p: V(h[0] + d[0] * u * o.w + nn[0] * 0.02 * k, p.y0 + v * o.h, h[1] + d[1] * u * o.w + nn[1] * 0.02 * k),
+          n: V(nn[0] * k, 0, nn[1] * k),
+        }),
+        gain,
+        null,
+        'op:' + o.id,
+        { kind: 'opn', id: o.id },
+      ),
+    );
 }
 export function buildSurfaces() {
   disposeGroup(G.surf);
@@ -193,8 +253,21 @@ export function buildSurfaces() {
       pts = roomPts();
     const R = S.room;
     const n = (a) => clamp(Math.round(a / rs), 8, 90);
-    const mk = (k, lab, a, b, fn, g) => {
-      const sf = makeSurface(k, 'room', lab, n(a), n(b), fn, g, null, null, null);
+    const mk = (k, lab, a, b, fn, g, list = []) => {
+      const cut = list.length > 0;
+      const sf = makeSurface(
+        k,
+        'room',
+        lab,
+        n(a),
+        n(b),
+        fn,
+        g,
+        null,
+        cut ? k : null,
+        null,
+        cut && { len: a, H: b, list },
+      );
       surfaces.push(sf);
       return sf;
     };
@@ -221,24 +294,31 @@ export function buildSurfaces() {
     };
     if (R.floor) plane('floor', 'Floor', 0, 1, R.floorGain);
     if (R.ceil) plane('ceil', 'Ceiling', H, -1, R.ceilGain);
-    if (R.walls && pts)
-      edges(pts).forEach(({ a, b, n: nn }, i) => {
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        mk(
-          'w' + (i + 1),
-          'Wall ' + (i + 1),
-          len,
+    const walls = roomWalls(),
+      ops = openingsNow(walls).filter((x) => x.p);
+    if (R.walls)
+      walls.forEach((w) => {
+        const { a, b, n: nn } = w;
+        const sf = mk(
+          w.key,
+          w.label,
+          w.len,
           H,
           (u, v) => ({ p: V(a[0] + (b[0] - a[0]) * u, v * H, a[1] + (b[1] - a[1]) * u), n: V(nn[0], 0, nn[1]) }),
           R.wallGain,
+          ops.filter((x) => x.wall === w).map((x) => x.p),
         );
+        if (!ops.length) return;
+        /* the outside of the walls, for anyone who walks out through a doorway */
+        const back = new THREE.Mesh(
+          sf.mesh.geometry,
+          new THREE.MeshBasicMaterial({ color: TC['--edge'], side: THREE.BackSide }),
+        );
+        back.userData.outside = true;
+        back.visible = camMode === 'person';
+        G.aux.add(back);
       });
-    else if (R.walls) {
-      mk('wF', 'Front wall', W, H, (u, v) => ({ p: V(u * W, v * H, 0), n: V(0, 0, 1) }), R.wallGain);
-      mk('wB', 'Back wall', W, H, (u, v) => ({ p: V(u * W, v * H, L), n: V(0, 0, -1) }), R.wallGain);
-      mk('wL', 'Left wall', L, H, (u, v) => ({ p: V(0, v * H, u * L), n: V(1, 0, 0) }), R.wallGain);
-      mk('wR', 'Right wall', L, H, (u, v) => ({ p: V(W, v * H, u * L), n: V(-1, 0, 0) }), R.wallGain);
-    }
+    ops.filter((x) => x.o.kind === 'door').forEach((x) => buildLeaf(x, step * 2, R.wallGain));
     /* the room's edges: round the floor and ceiling, and up each corner */
     const C = pts || [
         [0, 0],

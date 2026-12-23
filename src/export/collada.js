@@ -5,6 +5,7 @@ import { D2R, clamp } from '../core/units.js';
 import { downloadBlob, makeZip } from './zip.js';
 import { castRay, rayBegin, rayEnd } from '../scene/beams.js';
 import { PJ, personLabel } from '../scene/compute.js';
+import { inHole } from '../core/openings.js';
 import { V, arcOf, arcVOf } from '../scene/geometry.js';
 import { MODELGEO } from '../scene/model.js';
 import { buildObjects } from '../scene/objects.js';
@@ -126,10 +127,20 @@ export function gridQuads(sf) {
   const fac = (a, n) => (ref && a ? clamp(Math.ceil(a / (3 * D2R)), 8, n - 1) : 1);
   const K = fac(ref && arcOf(ref), nu),
     J = fac(ref && arcVOf(ref), nv);
-  const cols = [];
+  let cols = [],
+    rows = [];
   for (let k = 0; k <= K; k++) cols.push(Math.round((k / K) * (nu - 1)));
-  const rows = [];
   for (let j = 0; j <= J; j++) rows.push(Math.round((j / J) * (nv - 1)));
+  /* a wall with doors: cut along their edges too, and leave the holes out */
+  const at = sf.at,
+    cut = (ls, a, b) =>
+      ls
+        .map((_, i) => i)
+        .filter((i) => !i || i === ls.length - 1 || at.list.some((h) => ls[i] === h[a] || ls[i] === h[b]));
+  if (at) {
+    cols = cut(at.x, 'x0', 'x1');
+    rows = cut(at.y, 'y0', 'y1');
+  }
   const pt = (i, j) => {
     const k = j * nu + i;
     return [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]];
@@ -155,6 +166,7 @@ export function gridQuads(sf) {
         i1 = cols[c + 1],
         j0 = rows[r],
         j1 = rows[r + 1];
+      if (at && inHole(at.list, (at.x[i0] + at.x[i1]) / 2, (at.y[j0] + at.y[j1]) / 2)) continue;
       const q = flip
         ? [
             [i0, j0],
@@ -256,7 +268,9 @@ export function collectExport(opt) {
       const { pos, uv } = gridQuads(sf);
       const part = { pos, uv: opt.bake ? uv : null, mat: surfMat(sf) };
       const cat = sf.kind === 'screen' ? 'Screens' : sf.kind === 'riser' ? 'Risers' : 'Venue';
-      const own = sf.kind === 'riser' && sf.ref ? 'rs:' + sf.ref.id : sf.key;
+      /* a riser's faces, and a door leaf's two, come in as one item */
+      const own =
+        sf.kind === 'riser' && sf.ref ? 'rs:' + sf.ref.id : (sf.owner || '').startsWith('op:') ? sf.owner : sf.key;
       let n = byOwner.get(own);
       if (!n) {
         n = { cat, name: sf.kind === 'riser' && sf.ref ? sf.ref.name : sf.label, parts: [] };

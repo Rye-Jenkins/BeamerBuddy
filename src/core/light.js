@@ -38,6 +38,8 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
     const acc = PJ.map(() => ({ sum: 0, n: 0 }));
     const shp = isScr ? (shadowBy[sf.key] = new Uint32Array(peopleCount)) : null;
     for (let i = 0; i < sf.N; i++) {
+      /* no wall here: a door or opening */
+      if (sf.hole && sf.hole[i]) continue;
       const px = P[i * 3],
         py = P[i * 3 + 1],
         pz = P[i * 3 + 2],

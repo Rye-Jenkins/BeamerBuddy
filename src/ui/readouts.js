@@ -12,6 +12,7 @@ import { projVerdict, screenVerdict } from './help.js';
 import { projCenter, wrap180 } from './mounting.js';
 import { btn, changed, render } from './panel.js';
 import { crowdOf, shadowGroups, shadowText } from './panels/crowds.js';
+import { updateDoors } from './panels/doors.js';
 import { lensSuggest, targetScreen } from './panels/projectors.js';
 import { buildReportTables, projWarnings } from './panels/report.js';
 import { wallWarning } from '../scene/collide.js';
@@ -259,6 +260,7 @@ export function updateReadouts() {
           : '',
     );
   }
+  updateDoors();
   if (tab === 'rep') buildReportTables();
   $('#perf').textContent =
     `${surfaces.reduce((a, s) => a + s.N, 0).toLocaleString()} sample points · ${stats.ms ? stats.ms.toFixed(0) : 0} ms`;

@@ -3,6 +3,7 @@
 // same typed wall list as Venue → Room → Walls, so every length and angle can be fine-tuned there afterwards.
 import { FT } from '../core/units.js';
 import { area, cornersToWalls, shapeCorners } from '../core/outline.js';
+import { keepOpenings } from '../scene/doors.js';
 import { V } from '../scene/geometry.js';
 import { TC, renderer } from '../scene/three.js';
 import { fmtLen } from '../state/bound.js';
@@ -143,15 +144,23 @@ function finish() {
     toast(r.err);
     return;
   }
-  shiftPlan(-Math.min(...pts.map((p) => p[0])), -Math.min(...pts.map((p) => p[1])));
+  const dx = -Math.min(...pts.map((p) => p[0])),
+    dz = -Math.min(...pts.map((p) => p[1]));
+  shiftPlan(dx, dz);
   S.mode = 'indoor';
-  S.room.shape = walls;
-  syncRoom();
+  const lost = keepOpenings(
+    () => {
+      S.room.shape = walls;
+      syncRoom();
+    },
+    dx,
+    dz,
+  );
   setDrawTool(false);
   changed('surf');
   if (tab !== 'venue') setTab('venue');
   else render();
-  toast(`Room drawn with ${walls.length + 1} walls. Fine-tune each length and corner in Venue → Room.`);
+  toast(lost || `Room drawn with ${walls.length + 1} walls. Fine-tune each length and corner in Venue → Room.`);
 }
 /* lines for updateDistances: the walls drawn so far, the one being drawn, and the wall that would close the room */
 export function drawSegs(seg) {

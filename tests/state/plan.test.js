@@ -74,3 +74,12 @@ test('a plan saved with lock-to-screen loads with the lock dropped and the proje
   assert.equal(o.projectors[0].x, 3);
   assert.equal(o.projectors[0].z, 4);
 });
+
+test('a plan saved before doors loads with none; saved doors are kept and broken ones dropped', () => {
+  setS(undefined);
+  assert.equal('openings' in withDefaults({ room: { W: 9, L: 12, H: 4 } }).room, false);
+  const d = { id: 'd1', kind: 'door', name: 'Door 1', wall: 'wB', at: 1, w: 1, h: 2, sill: 0, open: true };
+  const o = withDefaults({ room: { W: 9, L: 12, H: 4, openings: [d, null, { id: 'd2', w: 'wide' }] } });
+  assert.equal(o.room.openings.length, 1);
+  assert.equal(o.room.openings[0].wall, 'wB');
+});

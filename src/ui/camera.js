@@ -1,6 +1,8 @@
 // Camera modes, picking and dragging objects in the 3D view, and the view toolbar buttons.
 import { D2R, clamp } from '../core/units.js';
 import { PJ } from '../scene/compute.js';
+import { onWall } from '../core/openings.js';
+import { openingsNow } from '../scene/doors.js';
 import { V, baseAt, groundY, personBase, siteDims, slope } from '../scene/geometry.js';
 import { MODELGEO } from '../scene/model.js';
 import { sweep } from '../core/collide.js';
@@ -49,6 +51,14 @@ export function initCamera() {
       return;
     }
     const pk = hit.object.userData.pick;
+    if (pk.kind === 'opn' && !(e.shiftKey && S.sel)) {
+      grabOpening(e, pk, hit.point);
+      return;
+    }
+    if (pk.kind === 'opn') {
+      toggleGrouped(pk);
+      return;
+    }
     const arr =
       pk.kind === 'proj' ? S.projectors : pk.kind === 'scr' ? S.screens : pk.kind === 'rsr' ? S.risers : S.people;
     const obj = arr.find((o) => o.id === pk.id);
@@ -90,6 +100,10 @@ export function initCamera() {
     setMouse(e);
     const gp = V();
     if (!ray.ray.intersectPlane(drag.plane, gp)) return;
+    if (drag.wall) {
+      slideOpening(gp);
+      return;
+    }
     const { W, L } = siteDims();
     const pad = sitePad();
     moveTo(clamp(gp.x + drag.ox, -pad, W + pad), clamp(gp.z + drag.oz, -pad, L + pad));
@@ -190,6 +204,9 @@ export function setCam(m, from) {
   leaveWalk();
   camMode = m;
   G.beams.visible = m !== 'person';
+  G.aux.children.forEach((o) => {
+    if (o.userData.outside) o.visible = m === 'person';
+  });
   document
     .querySelectorAll('#camSeg button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === m ? 'true' : 'false'));
@@ -253,6 +270,36 @@ export function groundPlane() {
 }
 export let drag = null;
 let emptyDown = null;
+/* take hold of a door or opening at the point pressed: it slides along its wall, within the wall's ends */
+function grabOpening(e, pk, at) {
+  const x = openingsNow().find((a) => a.o.id === pk.id);
+  if (!x || !x.p) return;
+  drag = {
+    plane: new THREE.Plane(V(0, 1, 0), -at.y),
+    pk,
+    obj: x.o,
+    wall: x.wall,
+    off: x.p.x0 - alongWall(x.wall, at),
+    moved: false,
+    id: e.pointerId,
+  };
+  controls.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if (!S.sel || S.sel.id !== pk.id) select('opn', pk.id);
+}
+function alongWall(w, p) {
+  const [x, z] = onWall(w, 1);
+  return (p.x - w.a[0]) * (x - w.a[0]) + (p.z - w.a[1]) * (z - w.a[1]);
+}
+function slideOpening(p) {
+  const { obj, wall, off } = drag,
+    at = +clamp(alongWall(wall, p) + off, 0, wall.len - obj.w).toFixed(3);
+  if (at === obj.at) return;
+  obj.at = at;
+  drag.moved = true;
+  setDraft(true);
+  dirty.surf = dirty.objs = dirty.compute = true;
+}
 /* move the dragged object toward (x, z); a projector or screen stops at walls and slides along them */
 function moveTo(x, z) {
   slideTo(drag.obj, drag.pk.kind, drag.walls, x, z, drag.grp);
@@ -282,7 +329,7 @@ export const endDrag = () => {
   setDraft(false);
   if (was.moved) {
     if (was.pk.kind === 'proj' && was.obj.autoMount) applyAutoMount(was.obj);
-    changed(was.pk.kind === 'scr' || was.pk.kind === 'rsr' || (was.grp && was.grp.surf) ? 'surf' : 'obj');
+    changed(['scr', 'rsr', 'opn'].includes(was.pk.kind) || (was.grp && was.grp.surf) ? 'surf' : 'obj');
     render();
   }
 };

@@ -85,6 +85,10 @@ function regroup(msg) {
 }
 /* Shift-click in the 3D view: add the clicked object to the selected one's group, or take it out */
 export function toggleGrouped(pk) {
+  if (pk.kind === 'opn' || S.sel.kind === 'opn') {
+    toast('Doors and openings belong to their wall, so they can’t be grouped.');
+    return;
+  }
   const all = groupables(),
     a = all.find((m) => m.o.id === S.sel.id),
     b = all.find((m) => m.o.id === pk.id);

@@ -174,7 +174,16 @@ export function compute() {
     /* the screen whose back it lands on, so no picture shows there */
     const hs = hit && q.on && hit.key.startsWith('scr:') ? surfaces.find((s) => s.key === hit.key) : null;
     const back = hs && !hs.rear && !pAcc[k][hs.key].n && hit.n.dot(q.f) > 0 ? hs.ref : null;
-    stats.proj[q.p.id] = { q, tgt, dist, avg, keystone: key2, hit, back, cov: tgt && a ? a.n / tgt.N : 0 };
+    stats.proj[q.p.id] = {
+      q,
+      tgt,
+      dist,
+      avg,
+      keystone: key2,
+      hit,
+      back,
+      cov: tgt && a ? a.n / (tgt.N - (tgt.holeN || 0)) : 0,
+    };
   });
   rayEnd(meshes);
   // eye-in-beam

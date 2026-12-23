@@ -1,6 +1,7 @@
 // Venue panel: room, outdoor site, theatre or imported model, and the venue look.
 import { FT } from '../../core/units.js';
 import { bounds } from '../../core/outline.js';
+import { keepOpenings } from '../../scene/doors.js';
 import { groundY, roomShape, thG } from '../../scene/geometry.js';
 import { LOOK_COLS, LOOK_PRESETS } from '../../scene/look.js';
 import { renderModel } from '../../scene/model.js';
@@ -13,6 +14,7 @@ import { drawTool, setDrawTool } from '../roomdraw.js';
 import { drawLegend } from '../legend.js';
 import { btn, changed, chk, fld, num, panel, render, sec, sel } from '../panel.js';
 import { curProj } from './catalog.js';
+import { renderDoors } from './doors.js';
 import { fitProj, targetScreen } from './projectors.js';
 /* ---------- Venue ---------- */
 /* a drawn room's width and length follow its walls, so everything sized from the room (wizard, summary) agrees */
@@ -34,15 +36,18 @@ function roomShapeSeg() {
       l,
       () => {
         if (v === custom) return;
-        if (v) {
-          const { W, L } = S.room;
-          S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
-        } else {
-          syncRoom();
-          S.room.shape = null;
-        }
+        const lost = keepOpenings(() => {
+          if (v) {
+            const { W, L } = S.room;
+            S.room.shape = [{ len: W }, { len: L, ang: 90 }, { len: W, ang: 90 }];
+          } else {
+            syncRoom();
+            S.room.shape = null;
+          }
+        });
         changed('surf');
         render();
+        if (lost) toast(lost);
       },
       '',
     );
@@ -50,6 +55,13 @@ function roomShapeSeg() {
     seg.append(b);
   });
   return seg;
+}
+/* walls were taken out or put in: openings follow their own wall to its new number (null: it's gone) */
+function renumber(to) {
+  for (const o of S.room.openings || []) {
+    const k = o.wall && to(+o.wall.slice(1));
+    o.wall = k ? 'w' + k : null;
+  }
 }
 /* the typed walls, in order around the room: each one's length and the corner angle before it, then the wall that
    closes the room (worked out) or why the walls don't make a room */
@@ -86,6 +98,7 @@ function wallRows() {
         'Remove',
         () => {
           walls.splice(i, 1);
+          renumber((k) => (k === n ? null : k > n ? k - 1 : k));
           syncRoom();
           changed('surf');
           render();
@@ -99,6 +112,8 @@ function wallRows() {
   });
   const add = btn('+ Add wall', () => {
     walls.push({ len: 2, ang: 90 });
+    /* the last wall, which closes the room, now comes after the new one */
+    renumber((k) => (k === walls.length ? k + 1 : k));
     syncRoom();
     changed('surf');
     render();
@@ -312,6 +327,7 @@ export function renderVenue() {
       ),
     );
     panel.append(s);
+    renderDoors();
   } else {
     const s = sec('Site & ground slope');
     const g = el('div', 'grid2');

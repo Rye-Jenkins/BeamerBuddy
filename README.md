@@ -13,6 +13,9 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 - Flat and curved screens: curved left to right (up to full 360°), top to bottom, or both ways as a dish;
   risers, rear-projection screens
 - Indoor gallery, theatre (proscenium, stage, apron, raked house, balcony), outdoor sloped site, or an imported SketchUp export (.dae / .obj / .stl / .glb)
+- Doors and openings in the walls of an indoor gallery, rectangular or drawn to any shape: real holes you can see, walk
+  and project through. Doors open or close, and a closed one blocks light. Each shows its clear width, and you are told
+  when a person, riser or screen stands in the doorway or the door's swing (a planning aid, not a code check)
 - Venue display: draw the room or imported model in a different colour, shaded by face direction, with a grid or
   checker pattern, see-through, or as lines only, so beams, screens and equipment stand out (display only; light
   readings don't change). Presets: Plain, Clay, Blueprint, See-through, Lines only

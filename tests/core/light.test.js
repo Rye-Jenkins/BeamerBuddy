@@ -114,3 +114,12 @@ test('screen contrast against ambient light, and coverage of a half-lit screen',
   near(st.contrast, (st.avg + 10 / Math.PI) / (10 / Math.PI));
   assert.equal(screenStats(sf, 0, null).contrast, Infinity);
 });
+
+test('points inside a hole in the wall take no light', () => {
+  const sf = screen();
+  sf.hole = new Uint8Array(sf.N);
+  sf.hole[0] = 1;
+  run(sf, projector());
+  assert.equal(sf.E[0], 0);
+  assert.ok(sf.E[1] > 0);
+});

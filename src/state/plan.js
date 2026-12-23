@@ -166,6 +166,28 @@ export function newScreen(over = {}) {
 export function newPerson(over = {}) {
   return Object.assign({ id: uid('h'), type: 'standing', x: 5, z: 6, hh: null, yaw: 0, lvl: 'floor' }, over);
 }
+/* a door or an opening in an indoor room's wall (S.room.openings; see core/openings.js). It isn't on a wall yet */
+export function newOpening(kind, over = {}) {
+  const ft = S && S.units === 'ft',
+    door = kind === 'door',
+    n = ((S && S.room.openings) || []).filter((o) => o.kind === kind).length + 1;
+  return Object.assign(
+    {
+      id: uid('d'),
+      kind,
+      name: (door ? 'Door ' : 'Opening ') + n,
+      wall: null,
+      at: 0,
+      w: door ? (ft ? 3 / FT : 0.9) : ft ? 6 / FT : 1.8,
+      h: ft ? 7 / FT : 2.1,
+      sill: 0,
+      hinge: 'l',
+      swing: 'in',
+      open: true,
+    },
+    over,
+  );
+}
 export function thDefaults() {
   return {
     stageW: 18,
@@ -283,6 +305,12 @@ export function withDefaults(o) {
   o.model = Object.assign(modelDefaults(), o.model || {});
   o.look = Object.assign(lookDefaults(), o.look || {});
   if (!Array.isArray(o.risers)) o.risers = [];
+  /* doors are left out of a plan until the first is made, so older plans stay exactly as saved */
+  if (o.room && o.room.openings) {
+    const ok = [].concat(o.room.openings).filter((x) => x && x.id && [x.at, x.w, x.h, x.sill].every(Number.isFinite));
+    if (ok.length) o.room.openings = ok;
+    else delete o.room.openings;
+  }
   if (!Array.isArray(o.guides)) o.guides = [];
   o.guides.forEach((g) => {
     g.name = String(g.name).replace(/^(Guide \d+) \([^)]* from [^)]*\)$/, '$1');

@@ -14,6 +14,7 @@ import { endName, endPos, measInfo } from '../measure.js';
 import { MOUNTS, isPortrait, mountOf, wrap180 } from '../mounting.js';
 import { btn, panel, render, sec } from '../panel.js';
 import { wallWarning } from '../../scene/collide.js';
+import { openingText, openingWarnings, openingsNow } from '../../scene/doors.js';
 import { backText } from '../readouts.js';
 import { shadowGroups, shadowText } from './crowds.js';
 import { compareCols, compareHTML, renderOptions, renderProposal, venueText } from './options.js';
@@ -31,6 +32,15 @@ export function renderReport() {
   w2.dataset.ro = 'rproj';
   s2.append(w2);
   panel.append(s2);
+  const ops = openingsNow();
+  if (ops.length) {
+    const so = sec('Doors & openings');
+    so.append(
+      el('ul', 'msgs', ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join('')),
+      el('p', 'note', 'Clear widths are a planning aid, not a code check.'),
+    );
+    panel.append(so);
+  }
   if (S.guides.length) {
     const sg = sec('Guides');
     const wg = el('div', 'tblwrap');
@@ -238,7 +248,7 @@ export function allWarnings() {
         t: `${x.name} averages ${fmtL(st.avg, x.gain)}, below the ${fmtL(S.target, x.gain)} target.`,
       });
   });
-  w.push(...stats.warn);
+  w.push(...openingWarnings(), ...stats.warn);
   return w;
 }
 export function copyReport() {
@@ -265,6 +275,11 @@ export function copyReport() {
       `- ${p.name}: ${q.m.mfr} ${q.m.name}, ${q.lens.name} at ${q.tr.toFixed(2)}:1; position X ${fmtLen(p.x)} Z ${fmtLen(p.z)} H ${fmtLen(p.h)} yaw ${p.yaw}° pitch ${p.pitch}°; throw ${fmtLen(st.dist)}; lands on ${st.tgt ? st.tgt.label : 'nothing'}`,
     );
   });
+  const ops = openingsNow();
+  if (ops.length) {
+    lines.push('', 'DOORS AND OPENINGS (planning aid, not a code check)');
+    ops.forEach((x) => lines.push(`- ${x.o.name}: ${openingText(x)}`));
+  }
   if (S.guides.length) {
     lines.push('', 'GUIDES');
     S.guides.forEach((g) => lines.push(`- ${g.name}: ${RUN_NAME[g.run]}, ${guideText(g)}`));

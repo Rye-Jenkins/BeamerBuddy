@@ -1,5 +1,7 @@
 // The built-in venues: theatre shell (stage, fly tower, proscenium, raked house, balcony).
 import { clamp } from '../core/units.js';
+import { leafOf, onWall, wallPieces } from '../core/openings.js';
+import { openingsNow, roomWalls } from './doors.js';
 import { V, arcOf, arcVOf, riserFaces, riserMatrix, screenMatrix, screenWorld, segsOf, thG } from './geometry.js';
 import { makeSurface } from './surfaces.js';
 import { G, TC } from './three.js';
@@ -304,8 +306,50 @@ export function buildTheatre(rs) {
   sl.computeLineDistances();
   G.aux.add(sl);
 }
+/* a blocking rectangle from corner o along a and b */
+function quad(owner, o, a, b) {
+  const n = a.clone().cross(b);
+  return {
+    owner,
+    ox: o.x,
+    oy: o.y,
+    oz: o.z,
+    ax: a.x,
+    ay: a.y,
+    az: a.z,
+    bx: b.x,
+    by: b.y,
+    bz: b.z,
+    nx: n.x,
+    ny: n.y,
+    nz: n.z,
+    aa: a.lengthSq(),
+    bb: b.lengthSq(),
+  };
+}
+/* a wall with an opening blocks light everywhere but the opening, so a projector in a booth or the next room only
+   shines through the hole; door leaves block it too. Walls without one let light pass, as they always have */
+function wallOccluders() {
+  const walls = roomWalls(),
+    ops = openingsNow(walls).filter((x) => x.p);
+  for (const w of walls) {
+    const holes = ops.filter((x) => x.wall === w).map((x) => x.p);
+    if (!holes.length) continue;
+    for (const { x0, x1, y0, y1 } of wallPieces(w.len, S.room.H, holes)) {
+      const [p, q] = [onWall(w, x0), onWall(w, x1)];
+      quads.push(quad(w.key, V(p[0], y0, p[1]), V(q[0] - p[0], 0, q[1] - p[1]), V(0, y1 - y0, 0)));
+    }
+  }
+  for (const { o, p, wall } of ops) {
+    if (o.kind !== 'door') continue;
+    const { h, c, s } = leafOf(o, p, wall),
+      d = o.open ? s : c;
+    quads.push(quad('op:' + o.id, V(h[0], p.y0, h[1]), V(d[0] * o.w, 0, d[1] * o.w), V(0, o.h, 0)));
+  }
+}
 export function buildOccluders() {
   setQuads([]);
+  wallOccluders();
   if (S.mode === 'theatre')
     for (const q of thOcc) {
       const nn = q.a.clone().cross(q.b);

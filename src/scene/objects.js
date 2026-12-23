@@ -1,6 +1,8 @@
 // 3D objects for projectors, people and risers.
 import { D2R, PI } from '../core/units.js';
 import { V, arcOf, arcVOf, groundY, lensPos, personBase, riserMatrix, screenMatrix, screenWorld } from './geometry.js';
+import { isDoorway, leafOf, onWall } from '../core/openings.js';
+import { openingsNow } from './doors.js';
 import { disposeGroup } from './surfaces.js';
 import { FAR, figMat, figureFor } from './figures.js';
 import { G, TC } from './three.js';
@@ -9,6 +11,53 @@ import { groupOf } from '../state/groups.js';
 import { S, pickables, setPickables } from '../state/live.js';
 import { projBody } from '../ui/dimensions.js';
 import { buildGuides } from '../ui/guides.js';
+/* the frame round a door or opening (what you click to pick it), a door's handle, and its swing drawn on the floor */
+function buildOpening({ o, p, wall }, sel) {
+  const g = new THREE.Group(),
+    mat = new THREE.MeshLambertMaterial({ color: sel ? TC['--accent'] : TC['--edge'] }),
+    F = 0.06,
+    { w, h } = o;
+  const [x, z] = onWall(wall, p.x0);
+  g.position.set(x, p.y0, z);
+  g.rotation.y = -Math.atan2(wall.b[1] - wall.a[1], wall.b[0] - wall.a[0]);
+  const bar = (cx, cy, lx, ly) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(lx, ly, 0.1), mat);
+    m.position.set(cx, cy, 0);
+    m.userData.pick = { kind: 'opn', id: o.id };
+    pickables.push(m);
+    g.add(m);
+  };
+  bar(-F / 2, h / 2, F, h);
+  bar(w + F / 2, h / 2, F, h);
+  bar(w / 2, h + F / 2, w + 2 * F, F);
+  if (p.y0 > 0.02) bar(w / 2, -F / 2, w + 2 * F, F);
+  G.objs.add(g);
+  if (o.kind !== 'door') return;
+  const L = leafOf(o, p, wall),
+    d = o.open ? L.s : L.c,
+    knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 10), mat);
+  knob.position.set(L.h[0] + d[0] * w * 0.92, p.y0 + Math.min(1, h / 2), L.h[1] + d[1] * w * 0.92);
+  /* the handle's axis runs through the leaf */
+  knob.quaternion.setFromUnitVectors(V(0, 1, 0), V(-d[1], 0, d[0]));
+  G.objs.add(knob);
+  const leaf = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, 0.045)),
+    new THREE.LineBasicMaterial({ color: sel ? TC['--accent'] : TC['--edge'] }),
+  );
+  leaf.position.set(L.h[0] + (d[0] * w) / 2, p.y0 + h / 2, L.h[1] + (d[1] * w) / 2);
+  leaf.rotation.y = -Math.atan2(d[1], d[0]);
+  G.objs.add(leaf);
+  if (!isDoorway(o)) return;
+  const at = (a, b) => V(L.h[0] + (L.c[0] * a + L.s[0] * b) * w, 0.02, L.h[1] + (L.c[1] * a + L.s[1] * b) * w),
+    pts = [at(0, 0)];
+  for (let i = 0; i <= 16; i++) pts.push(at(Math.sin((i * PI) / 32), Math.cos((i * PI) / 32)));
+  G.objs.add(
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: sel ? TC['--accent'] : TC['--edge'] }),
+    ),
+  );
+}
 /* ---------- objects (projectors, people) ---------- */
 export function buildObjects() {
   /* the selected object, and what it moves with */
@@ -17,6 +66,7 @@ export function buildObjects() {
   disposeGroup(G.objs);
   setPickables(pickables.filter((m) => m.userData.surfKey));
   buildGuides();
+  for (const x of openingsNow()) if (x.p) buildOpening(x, marked(x.o));
   for (const p of S.projectors) {
     const g = new THREE.Group();
     const [bw, bh, bd] = projBody(p);

@@ -153,9 +153,11 @@ export function paint() {
         ? TC['--screen-base']
         : sf.kind === 'riser' || sf.kind === 'stage'
           ? TC['--riser-base']
-          : S.look.col !== 'theme'
-            ? LCOL.set(S.look.col)
-            : TC['--wall-base'];
+          : (sf.owner || '').startsWith('op:')
+            ? TC['--prop']
+            : S.look.col !== 'theme'
+              ? LCOL.set(S.look.col)
+              : TC['--wall-base'];
     const br = base.r,
       bg = base.g,
       bb = base.b;

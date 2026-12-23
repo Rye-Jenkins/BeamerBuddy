@@ -290,7 +290,7 @@ export function select(kind, id) {
   S.sel = id ? { kind, id } : null;
   dirty.objs = true;
   /* selecting shows the object's tab; deselecting leaves the tab as it is */
-  const t = id && { proj: 'proj', scr: 'scr', ppl: 'ppl', rsr: 'ppl' }[kind];
+  const t = id && { proj: 'proj', scr: 'scr', ppl: 'ppl', rsr: 'ppl', opn: 'venue' }[kind];
   if (t && tab !== t) setTab(t);
   else render();
 }

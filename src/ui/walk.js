@@ -4,6 +4,7 @@ import { D2R, clamp } from '../core/units.js';
 import { sweep } from '../core/collide.js';
 import { personLabel } from '../scene/compute.js';
 import { venueHit } from '../scene/collide.js';
+import { walkHit } from '../scene/doors.js';
 import { V, baseAt, onBalcony, riserTopAt, screenWorld, siteDims, thG } from '../scene/geometry.js';
 import { personH } from '../scene/objects.js';
 import { renderer } from '../scene/three.js';
@@ -23,7 +24,9 @@ const PACE = 1.4,
   FAST = 4.5,
   TURN = 80,
   CLEAR = 0.3,
-  WAIST = 1;
+  WAIST = 1,
+  /* how far out of the room you can walk through a doorway */
+  OUT = 8;
 const HEIGHTS = [
   ['Standing', 'standing'],
   ['Seated', 'chair'],
@@ -101,7 +104,7 @@ const floorAt = (x, z, lvl) => Math.max(baseAt(x, z, lvl), onBalcony(x, z, lvl) 
 /* as far from a toward (x, z) as the walls allow */
 function stroll(a, x, z) {
   const y = floorAt(a.x, a.z, a.lvl) + WAIST,
-    hit = venueHit(CLEAR);
+    hit = walkHit(CLEAR) || venueHit(CLEAR);
   return hit ? sweep({ x: a.x, y, z: a.z }, { x, y, z }, hit) : { x, z };
 }
 /* the screen to look at: the selected one, the selected projector's, else the first */
@@ -170,10 +173,11 @@ export function walkStep(dt) {
     x = me.x + (rt * c - fw * s) * d,
     z = me.z + (-rt * s - fw * c) * d;
   /* outdoors there are no walls: stay on the site */
+  const out = walkHit(CLEAR) ? OUT : 0;
   const r = stroll(
     me,
-    clamp(x, Math.min(0, me.x), Math.max(W, me.x)),
-    clamp(z, Math.min(me.z0, me.z), Math.max(L, me.z)),
+    clamp(x, Math.min(-out, me.x), Math.max(W + out, me.x)),
+    clamp(z, Math.min(me.z0 - out, me.z), Math.max(L + out, me.z)),
   );
   me.x = r.x;
   me.z = r.z;
