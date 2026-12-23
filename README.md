@@ -1,6 +1,6 @@
 # BeamerBuddy
 
-<p align="center"><a href="https://jenks-omj.github.io/BeamerBuddy/"><img src="assets/launch-banner.svg" alt="BeamerBuddy: click to launch" width="820"></a></p>
+<p align="center"><a href="https://on-a-scale-of-1-to-10.github.io/BeamerBuddy/"><img src="assets/launch-banner.svg" alt="BeamerBuddy: click to launch" width="820"></a></p>
 
 A browser-based 3D planner for projection in galleries, theatres and outdoor sites.
 
@@ -79,7 +79,7 @@ In Walk, the Walk tool goes further and faster the longer the drag. Hold Shift t
 
 ## Running it
 
-The live version is at **https://jenks-omj.github.io/BeamerBuddy/** (the banner above links there). GitHub Pages
+The live version is at **https://on-a-scale-of-1-to-10.github.io/BeamerBuddy/** (the banner above links there). GitHub Pages
 rebuilds it from `main` on every push, so the link always opens the latest version.
 
 It is a single file, so you can also open `index.html` straight from a copy of the repository, or a downloaded copy,
