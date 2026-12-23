@@ -12,6 +12,7 @@ import { camMode, ray, setMouse } from './camera.js';
 import { $, VIEW_HINT, esc, toast } from './dom.js';
 import { guideTool, setGuideTool } from './guides.js';
 import { typing } from './loop.js';
+import { setNavTool } from './navigate.js';
 import { projCenter } from './mounting.js';
 import { render } from './panel.js';
 import { crowdTool, setCrowdTool } from './panels/crowds.js';
@@ -235,6 +236,7 @@ export const MEAS_HINT =
   'Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, furniture, risers · Esc to stop';
 export function setMeasTool(on) {
   measTool = on;
+  setNavTool(null);
   if (on && crowdTool) setCrowdTool(null);
   measA = null;
   measHover = null;

@@ -62,7 +62,13 @@
         <div class="viewbtns">
           <div class="vgrp">
             <div class="seg" id="dispSeg" role="group" aria-label="Surface display"><button data-v="lum">Luminance</button><button data-v="edges">Image edges</button><button data-v="content">Content</button></div>
-            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit">Orbit</button><button data-v="top">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
+            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit" title="The venue in perspective, from outside">3D</button><button data-v="top" title="A flat floor plan, seen from above">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
+          </div>
+          <div class="vgrp">
+            <div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
+            <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
+            <button class="btn sm" id="extBtn" title="Zoom extents (Shift + Z): fit the whole venue in the view">Zoom extents</button>
+            <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button>
           </div>
           <div class="vgrp">
             <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
@@ -71,6 +77,7 @@
             <details class="vmenu" id="viewMenu">
               <summary class="btn sm">View options</summary>
               <div class="vmenu-pop" role="group" aria-label="View options">
+                <div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div>
                 <button class="btn sm" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Dims</button>
                 <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Fast orbit</button>
               </div>
@@ -92,6 +99,8 @@
       <div class="viewbot">
         <div id="walkBar" role="group" aria-label="Walk in the venue" hidden>
           <div class="seg" id="walkEye" role="group" aria-label="Eye height"></div>
+          <label class="eyefld">Eye height <input id="walkEyeIn" type="text" size="8" title="Type a height, like 5' 6&quot; or 1.6 m, and press Enter"></label>
+          <div class="seg" id="walkTool" role="group" aria-label="What dragging does"><button data-w="look" title="Drag to turn your head">Look around</button><button data-w="walk" title="Drag up to walk forward, down to walk back, sideways to turn; further is faster. Shift: up, down and sideways. Ctrl or Option: run. Alt or Command: through walls">Walk</button></div>
           <div class="row">
             <button class="btn" data-k="arrowleft" aria-label="Turn left" title="Turn left (hold)">↺</button>
             <button class="btn" data-k="arrowup" aria-label="Walk forward" title="Walk forward (hold)">▲</button>
@@ -101,7 +110,7 @@
           </div>
         </div>
         <div id="legend"></div>
-        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space to orbit · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
+        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
       </div>
     </section>
     <aside>

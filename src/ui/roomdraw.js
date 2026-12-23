@@ -10,6 +10,7 @@ import { fmtLen } from '../state/bound.js';
 import { S, camera, tab } from '../state/live.js';
 import { camMode, ray, setCam, setMouse } from './camera.js';
 import { $, VIEW_HINT, toast } from './dom.js';
+import { setNavTool } from './navigate.js';
 import { guideTool, setGuideTool } from './guides.js';
 import { typing } from './loop.js';
 import { measTool, setMeasTool } from './measure.js';
@@ -45,6 +46,7 @@ export function initRoomDraw() {
 }
 export function setDrawTool(on) {
   drawTool = on;
+  setNavTool(null);
   pts = [];
   hover = null;
   if (on) {

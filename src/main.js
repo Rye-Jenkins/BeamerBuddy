@@ -20,6 +20,7 @@ import { initHandles } from './ui/handles.js';
 import { afterLoad, initHeader, restoreModel, setView, syncHeader } from './ui/header.js';
 import { initHelp } from './ui/help.js';
 import { dirty, initLoop, loop } from './ui/loop.js';
+import { initNavigate } from './ui/navigate.js';
 import { initMeasure } from './ui/measure.js';
 import { initRoomDraw } from './ui/roomdraw.js';
 import { initPanel, render, setTab } from './ui/panel.js';
@@ -32,7 +33,7 @@ import { loadFigures } from './scene/figures.js';
 
 /* Start-up. Each init*() sets up one part of the page (DOM listeners, three.js objects). They run in the order the
    original single-file app ran them, which some of them depend on: keep it. */
-initThree(); // renderer, scene, cameras, orbit controls
+initThree(); // renderer, scene, cameras, touch controls
 initContent(); // content-preview textures and uniforms (before the look: its materials use them)
 initLook(); // shared venue materials
 initPanel(); // side panel and tabs
@@ -40,6 +41,7 @@ initCrowds();
 initOptionsPanel();
 initProposal();
 initCamera(); // picking, dragging, view toolbar
+initNavigate(); // orbit, pan and zoom (after the camera: a press on an object is its)
 initCard(); // the settings card beside the selected object (after the renderer: Escape focuses its canvas)
 initHandles(); // the aim dot over the 3D view
 initDimensions();

@@ -14,6 +14,7 @@ import { camMode, ray, setMouse } from './camera.js';
 import { $, VIEW_HINT, el, esc, toast } from './dom.js';
 import { typing } from './loop.js';
 import { measTool, setMeasTool } from './measure.js';
+import { setNavTool } from './navigate.js';
 import { btn, changed, chk, fld, num, panel, render, sec, sel, setTab } from './panel.js';
 import { crowdTool, setCrowdTool } from './panels/crowds.js';
 import { drawTool, setDrawTool } from './roomdraw.js';
@@ -297,6 +298,7 @@ export function addGuide(run, over) {
 export const GUIDE_HINT = 'Guide tool: drag out guides from a wall, screen or the floor (keys below)';
 export function setGuideTool(on) {
   guideTool = on;
+  setNavTool(null);
   if (on && crowdTool) setCrowdTool(null);
   if (on && measTool) setMeasTool(false);
   if (on && drawTool) setDrawTool(false);

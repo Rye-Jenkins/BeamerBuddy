@@ -934,6 +934,35 @@ main {
   touch-action: none;
   user-select: none;
 }
+#walkBar .eyefld {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+#walkBar .eyefld input {
+  width: 5.5em;
+}
+/* the mark a Walk drag is measured from, and the box a Zoom window drag draws */
+.walkmark {
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  margin: -10px 0 0 -10px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / 100% 3px no-repeat;
+}
+.zoombox {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+}
 #backAlert {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1098,6 +1127,16 @@ main {
 }
 .vmenu-pop .btn[aria-pressed='true']::before {
   content: '☑ ';
+}
+#sideSeg {
+  width: max-content;
+}
+/* on a phone, fingers orbit, pan and pinch: leave the room to the picture */
+@media (max-width: 600px) {
+  #navSeg,
+  .viewbtns [data-nav='window'] {
+    display: none;
+  }
 }
 aside {
   display: flex;

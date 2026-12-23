@@ -48,11 +48,12 @@ export const typing = (e) => {
   return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 };
 export function walk(dt) {
-  if (!KEYS.size || camMode === 'pov' || !$('#modal').hidden) return;
+  if (camMode === 'pov' || !$('#modal').hidden) return;
   if (camMode === 'person') {
     walkStep(dt);
     return;
   }
+  if (!KEYS.size) return;
   const fw = (KEYS.has('w') ? 1 : 0) - (KEYS.has('s') ? 1 : 0),
     rt = (KEYS.has('d') ? 1 : 0) - (KEYS.has('a') ? 1 : 0),
     up = (KEYS.has('e') ? 1 : 0) - (KEYS.has('q') ? 1 : 0);

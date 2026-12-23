@@ -947,6 +947,35 @@ main {
   touch-action: none;
   user-select: none;
 }
+#walkBar .eyefld {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+#walkBar .eyefld input {
+  width: 5.5em;
+}
+/* the mark a Walk drag is measured from, and the box a Zoom window drag draws */
+.walkmark {
+  position: absolute;
+  width: 21px;
+  height: 21px;
+  margin: -10px 0 0 -10px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / 100% 3px no-repeat;
+}
+.zoombox {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+}
 #backAlert {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1111,6 +1140,16 @@ main {
 }
 .vmenu-pop .btn[aria-pressed='true']::before {
   content: '☑ ';
+}
+#sideSeg {
+  width: max-content;
+}
+/* on a phone, fingers orbit, pan and pinch: leave the room to the picture */
+@media (max-width: 600px) {
+  #navSeg,
+  .viewbtns [data-nav='window'] {
+    display: none;
+  }
 }
 aside {
   display: flex;
@@ -1858,7 +1897,13 @@ textarea.notes {
         <div class="viewbtns">
           <div class="vgrp">
             <div class="seg" id="dispSeg" role="group" aria-label="Surface display"><button data-v="lum">Luminance</button><button data-v="edges">Image edges</button><button data-v="content">Content</button></div>
-            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit">Orbit</button><button data-v="top">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
+            <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit" title="The venue in perspective, from outside">3D</button><button data-v="top" title="A flat floor plan, seen from above">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
+          </div>
+          <div class="vgrp">
+            <div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
+            <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
+            <button class="btn sm" id="extBtn" title="Zoom extents (Shift + Z): fit the whole venue in the view">Zoom extents</button>
+            <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button>
           </div>
           <div class="vgrp">
             <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
@@ -1867,6 +1912,7 @@ textarea.notes {
             <details class="vmenu" id="viewMenu">
               <summary class="btn sm">View options</summary>
               <div class="vmenu-pop" role="group" aria-label="View options">
+                <div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div>
                 <button class="btn sm" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Dims</button>
                 <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Fast orbit</button>
               </div>
@@ -1888,6 +1934,8 @@ textarea.notes {
       <div class="viewbot">
         <div id="walkBar" role="group" aria-label="Walk in the venue" hidden>
           <div class="seg" id="walkEye" role="group" aria-label="Eye height"></div>
+          <label class="eyefld">Eye height <input id="walkEyeIn" type="text" size="8" title="Type a height, like 5' 6&quot; or 1.6 m, and press Enter"></label>
+          <div class="seg" id="walkTool" role="group" aria-label="What dragging does"><button data-w="look" title="Drag to turn your head">Look around</button><button data-w="walk" title="Drag up to walk forward, down to walk back, sideways to turn; further is faster. Shift: up, down and sideways. Ctrl or Option: run. Alt or Command: through walls">Walk</button></div>
           <div class="row">
             <button class="btn" data-k="arrowleft" aria-label="Turn left" title="Turn left (hold)">↺</button>
             <button class="btn" data-k="arrowup" aria-label="Walk forward" title="Walk forward (hold)">▲</button>
@@ -1897,7 +1945,7 @@ textarea.notes {
           </div>
         </div>
         <div id="legend"></div>
-        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space to orbit · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
+        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
       </div>
     </section>
     <aside>
@@ -10323,13 +10371,13 @@ textarea.notes {
     const dot2 = s.indexOf(".");
     return dot2 < 0 ? 0 : s.length - dot2 - 1;
   }
-  function scrubValue(start, dy, step2, { shift = false, alt = false, min, max, px = 4 } = {}) {
+  function scrubValue(start2, dy, step2, { shift = false, alt = false, min, max, px = 4 } = {}) {
     const k = shift ? 10 : alt ? 0.1 : 1;
     const steps = Math.trunc(-dy / px) + 0;
-    let v = start + steps * step2 * k;
+    let v = start2 + steps * step2 * k;
     if (Number.isFinite(min)) v = Math.max(min, v);
     if (Number.isFinite(max)) v = Math.min(max, v);
-    const d = Math.min(12, Math.max(places(step2) + (alt ? 1 : 0), places(start)));
+    const d = Math.min(12, Math.max(places(step2) + (alt ? 1 : 0), places(start2)));
     return +v.toFixed(d) + 0;
   }
 
@@ -11009,16 +11057,16 @@ textarea.notes {
       for (let j = 0; j < nv - 1; j++) {
         const row = { box: new THREE.Box3(), runs: [] };
         for (let i = 0; i < nu - 1; i += RUN) {
-          const n = Math.min(RUN, nu - 1 - i), a = (j * nu + i) * 3, b = a + nu * 3, len = (n + 1) * 3, cell = j * (nu - 1) + i, start = starts ? starts[cell] : cell * 6, count = starts ? starts[cell + n] - start : n * 6;
+          const n = Math.min(RUN, nu - 1 - i), a = (j * nu + i) * 3, b = a + nu * 3, len = (n + 1) * 3, cell = j * (nu - 1) + i, start2 = starts ? starts[cell] : cell * 6, count = starts ? starts[cell + n] - start2 : n * 6;
           const box = new THREE.Box3();
-          if (starts) for (let k = start; k < start + count; k++) box.expandByPoint(V().fromArray(P, idx[k] * 3));
+          if (starts) for (let k = start2; k < start2 + count; k++) box.expandByPoint(V().fromArray(P, idx[k] * 3));
           else {
             box.setFromArray(P.subarray(a, a + len));
             box.union(new THREE.Box3().setFromArray(P.subarray(b, b + len)));
           }
           box.expandByScalar(1e-3);
           row.box.union(box);
-          row.runs.push({ box, start, count });
+          row.runs.push({ box, start: start2, count });
         }
         rows.push(row);
       }
@@ -11724,6 +11772,33 @@ textarea.notes {
     if (!A || den < A * Math.sin(D2R3) ** 2) return null;
     if ((B * E - D) / den < 0) return null;
     return (A * E - B * D) / den;
+  }
+
+  // src/core/nav.js
+  var NEAR = 0.5;
+  function orbitAbout(pos, target2, az, pol) {
+    const x = pos.x - target2.x, y = pos.y - target2.y, z = pos.z - target2.z, d = Math.hypot(x, y, z), th = Math.atan2(x, z) + az, ph = clamp(Math.acos(clamp(y / (d || 1), -1, 1)) + pol, 0.01, Math.PI - 0.01);
+    return v3(
+      target2.x + d * Math.sin(ph) * Math.sin(th),
+      target2.y + d * Math.cos(ph),
+      target2.z + d * Math.sin(ph) * Math.cos(th)
+    );
+  }
+  function zoomTo(pos, p, k, near = NEAR) {
+    const to = v3(p.x - pos.x, p.y - pos.y, p.z - pos.z), d = to.length();
+    return v3(pos.x, pos.y, pos.z).addScaledVector(to.normalize(), (1 - k) * Math.max(d, near));
+  }
+  function recentreBy(pos, p, f) {
+    const to = v3(p.x - pos.x, p.y - pos.y, p.z - pos.z);
+    return to.addScaledVector(f, -to.dot(f));
+  }
+  function fitPersp(pts2, r, u, f, tx, ty) {
+    const axis = (a, t) => {
+      const lo = Math.max(...pts2.map((p) => a.dot(p) - t * f.dot(p))), hi = Math.min(...pts2.map((p) => a.dot(p) + t * f.dot(p)));
+      return { at: (lo + hi) / 2, back: (hi - lo) / (2 * t) };
+    };
+    const x = axis(r, tx), y = axis(u, ty);
+    return v3().addScaledVector(r, x.at).addScaledVector(u, y.at).addScaledVector(f, Math.min(x.back, y.back));
   }
 
   // src/core/suggest.js
@@ -13640,10 +13715,10 @@ textarea.notes {
   function wzLumens(sc, target2, m, content) {
     return lumensNeeded(target2, chordOf(sc), chordHOf(sc), sc.gain, S.derate, m, aspectVal(content));
   }
-  function pickProjector(sc, spot, a) {
-    const out = [], probe = { ...newProjector(), ...spot, content: String(WZ_ASPECT[a.aspect] || "native"), lens: "" };
+  function pickProjector(sc, spot2, a) {
+    const out = [], probe = { ...newProjector(), ...spot2, content: String(WZ_ASPECT[a.aspect] || "native"), lens: "" };
     const close2 = a.place === "close", down2 = a.place === "down", c = screenWorld(sc, 0.5, 0.5).p;
-    const L0 = V(spot.x, baseAt(spot.x, spot.z, spot.lvl) + spot.h, spot.z), dist = L0.distanceTo(c), above = a.place === "ceiling" || down2;
+    const L0 = V(spot2.x, baseAt(spot2.x, spot2.z, spot2.lvl) + spot2.h, spot2.z), dist = L0.distanceTo(c), above = a.place === "ceiling" || down2;
     for (const m of MODELS) {
       if (m.custom) continue;
       const o = orientOf(m);
@@ -13670,13 +13745,13 @@ textarea.notes {
     }
     return out.sort((x, y) => x.score - y.score);
   }
-  function wzBuild(a, sc, spot, ch) {
+  function wzBuild(a, sc, spot2, ch) {
     S.projectors = [];
     const p = newProjector({
       name: "P1",
       model: ch.m.id,
       lens: ch.l.id,
-      ...spot,
+      ...spot2,
       target: sc.id,
       autoMount: true,
       roll: 0,
@@ -13693,12 +13768,12 @@ textarea.notes {
     return p;
   }
   function wzRun(a) {
-    const sc = wzScene(a), spot = wzSpot(a, sc), list2 = pickProjector(sc, spot, a), ch = wzChoices(list2);
+    const sc = wzScene(a), spot2 = wzSpot(a, sc), list2 = pickProjector(sc, spot2, a), ch = wzChoices(list2);
     WZ.sc = sc;
-    WZ.spot = spot;
+    WZ.spot = spot2;
     WZ.choices = ch;
     WZ.pick = ch[0] || null;
-    if (WZ.pick) wzBuild(a, sc, spot, WZ.pick);
+    if (WZ.pick) wzBuild(a, sc, spot2, WZ.pick);
     else S.projectors = [];
     changed("surf");
     syncHeader();
@@ -13930,9 +14005,9 @@ textarea.notes {
           body.append(g);
         }
       }
-      const nav = el("div", "row wznav");
+      const nav2 = el("div", "row wznav");
       if (a.step > 0)
-        nav.append(
+        nav2.append(
           btn(
             "Back",
             () => {
@@ -13943,7 +14018,7 @@ textarea.notes {
           )
         );
       else
-        nav.append(
+        nav2.append(
           btn(
             "Skip",
             () => {
@@ -13954,9 +14029,9 @@ textarea.notes {
         );
       const sp = el("span");
       sp.style.flex = "1";
-      nav.append(sp);
+      nav2.append(sp);
       if (a.step < 3)
-        nav.append(
+        nav2.append(
           btn(
             "Next",
             () => {
@@ -13975,7 +14050,7 @@ textarea.notes {
           )
         );
       else if (a.step === 3)
-        nav.append(
+        nav2.append(
           btn(
             "Build my mockup",
             () => {
@@ -13987,7 +14062,7 @@ textarea.notes {
           )
         );
       else {
-        nav.append(
+        nav2.append(
           btn(
             "Start over",
             () => {
@@ -13997,7 +14072,7 @@ textarea.notes {
             "btn"
           )
         );
-        nav.append(
+        nav2.append(
           btn(
             WZ.pick ? "Open my mockup" : "Open the space anyway",
             () => {
@@ -14010,7 +14085,7 @@ textarea.notes {
           )
         );
       }
-      b.append(nav);
+      b.append(nav2);
     });
   }
 
@@ -16001,12 +16076,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   var sitters = (f) => S.people.filter((h) => seatUnder(h) === f);
   function seatSomeone(f) {
-    const taken = sitters(f).map((h2) => toLocal(f, h2.x, h2.z)[0]), spot = seatSpots(f).find((s) => taken.every((t) => Math.abs(t - s) > 0.3));
-    if (spot == null) {
+    const taken = sitters(f).map((h2) => toLocal(f, h2.x, h2.z)[0]), spot2 = seatSpots(f).find((s) => taken.every((t) => Math.abs(t - s) > 0.3));
+    if (spot2 == null) {
       toast(`${f.name} is full.`);
       return;
     }
-    const [x, z] = toPlan(f, spot, Math.min(0.1, f.d / 4));
+    const [x, z] = toPlan(f, spot2, Math.min(0.1, f.d / 4));
     const h = newPerson({
       type: seatOf(f) < 0.36 ? "floor" : "chair",
       x: +x.toFixed(3),
@@ -16305,6 +16380,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var CROWD_HINT = (k) => `Drag a rectangle on the floor for a ${k} area · Esc to cancel`;
   function setCrowdTool(kind) {
     crowdTool = kind;
+    setNavTool(null);
     crowdDrag = null;
     if (kind) {
       if (measTool) setMeasTool(false);
@@ -16849,6 +16925,295 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     }
   }
 
+  // src/ui/navigate.js
+  var TOOLS = {
+    orbit: { cursor: "move", hint: "Orbit: drag to turn the view · Shift-drag to pan · double-click to centre a spot" },
+    pan: { cursor: "grab", hint: "Pan: drag to slide the view · double-click to centre a spot" },
+    zoom: {
+      cursor: "ns-resize",
+      hint: "Zoom: drag up to go closer, down to back away · Shift-drag for a wider or narrower lens"
+    },
+    window: { cursor: "zoom-in", hint: "Zoom window: drag a box around what you want to fill the view" },
+    place: {
+      cursor: "crosshair",
+      hint: "Stand here: click the floor to stand on that spot, or press there and drag to what you want to look at"
+    }
+  };
+  var KEY = { o: "orbit", h: "pan", z: "zoom" };
+  var WHEEL = 2e-3;
+  var PINCH = 0.01;
+  var DRAG_ZOOM = 6e-3;
+  var NUDGE = 40;
+  var FAR2 = 1e3;
+  var SIDES2 = { iso: [1, 0.816, 1], front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0] };
+  var navTool = null;
+  var nav = null;
+  var wasHint = "";
+  function initNavigate() {
+    const cv = renderer.domElement;
+    cv.style.touchAction = "none";
+    controls.mouseButtons = { LEFT: null, MIDDLE: null, RIGHT: null };
+    const over = (e) => e.target === cv || e.target.closest("#labels, #handles") && !typing(e);
+    const moves = () => camMode === "orbit" || camMode === "top";
+    view.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!over(e) || drag || handleDrag) return;
+        if (nav) {
+          e.stopPropagation();
+          return;
+        }
+        const chord = e.ctrlKey && e.metaKey && e.button !== 1, mid = e.pointerType === "mouse" && e.button === 1, tool2 = navTool && e.button === 0;
+        if (!mid && !chord && !tool2) return;
+        if (!moves() && !(tool2 && navTool === "place")) return;
+        e.stopPropagation();
+        if (e.pointerType === "touch" && (navTool === "orbit" || navTool === "pan")) return;
+        controls.enabled = false;
+        start(e, mid || chord ? "orbit" : navTool, true);
+      },
+      true
+    );
+    cv.addEventListener("pointerdown", (e) => {
+      if (nav || drag || !controls.enabled || e.pointerType === "touch") return;
+      if (e.button === 0 || e.button === 2) start(e, e.button ? "pan" : "orbit", false);
+    });
+    view.addEventListener(
+      "pointermove",
+      (e) => {
+        if (!nav || e.pointerId !== nav.id) return;
+        if (nav.own) e.stopPropagation();
+        if (nav.btn === 1 && !(e.buttons & 4)) {
+          end();
+          return;
+        }
+        move(e.clientX, e.clientY, e.shiftKey || nav.btn === 1 && e.buttons & 1);
+      },
+      true
+    );
+    view.addEventListener(
+      "pointerup",
+      (e) => {
+        if (!nav || e.pointerId !== nav.id) return;
+        if (nav.own) e.stopPropagation();
+        const n = nav;
+        end();
+        if (n.kind === "window") zoomWindow(n, e);
+        if (n.kind === "place") stand(n, e);
+      },
+      true
+    );
+    cv.addEventListener("pointercancel", end);
+    cv.addEventListener("lostpointercapture", end);
+    view.addEventListener(
+      "mousedown",
+      (e) => {
+        if (!over(e)) return;
+        if (e.button === 1) e.preventDefault();
+        const tool2 = e.button === 0 && ["orbit", "pan", "zoom"].includes(navTool);
+        if (e.detail === 2 && moves() && (e.button === 1 || tool2)) recentre(e);
+      },
+      true
+    );
+    view.addEventListener(
+      "wheel",
+      (e) => {
+        if (!over(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!moves() || drag || handleDrag) return;
+        const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
+        zoomAt(e, Math.exp(clamp(d, -150, 150) * (e.ctrlKey ? PINCH : WHEEL)));
+      },
+      { capture: true, passive: false }
+    );
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape" || !navTool || typing(e) || busy() || $("#viewMenu").open) return;
+        e.preventDefault();
+        e.stopPropagation();
+        end();
+        setNavTool(null);
+      },
+      true
+    );
+    document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => b.dataset.nav ? setNavTool(b.dataset.nav) : selectTool()));
+    $("#extBtn").addEventListener("click", zoomExtents);
+    document.querySelectorAll("#sideSeg button").forEach(
+      (b) => b.addEventListener("click", () => {
+        standardView(b.dataset.side);
+        $("#viewMenu").open = false;
+        $("#viewMenu summary").focus();
+      })
+    );
+  }
+  var busy = () => !$("#modal").hidden || !$("#sheet").hidden;
+  function onKey(e) {
+    if (typing(e) || busy() || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase(), arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+    if (k === "z" && e.shiftKey) zoomExtents();
+    else if (KEY[k]) setNavTool(KEY[k]);
+    else if (k === " " && !e.target.closest('button, summary, a, [role="button"]')) selectTool();
+    else if (arrow && Object.values(KEY).includes(navTool) && (e.target === document.body || view.contains(e.target))) {
+      const r = renderer.domElement.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      nav = { kind: navTool, x, y };
+      move(x + arrow[0] * NUDGE, y + arrow[1] * NUDGE, e.shiftKey);
+      nav = null;
+    } else return;
+    e.preventDefault();
+  }
+  function selectTool() {
+    setNavTool(null);
+    if (measTool) setMeasTool(false);
+    if (guideTool) setGuideTool(false);
+    if (drawTool) setDrawTool(false);
+    if (crowdTool) setCrowdTool(null);
+  }
+  function setNavTool(t) {
+    const works = { orbit: ["orbit"], place: ["orbit", "top", "person"] }[t] || ["orbit", "top"];
+    if (t && !works.includes(camMode)) setCam("orbit");
+    const hint = $("#hint");
+    if (t && !navTool) wasHint = hint.textContent;
+    if (t) hint.textContent = TOOLS[t].hint;
+    else if (navTool) hint.textContent = wasHint;
+    navTool = t;
+    const other = measTool || guideTool || drawTool || crowdTool;
+    renderer.domElement.style.cursor = t ? TOOLS[t].cursor : other ? "crosshair" : "";
+    document.querySelectorAll("[data-nav]").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.nav || null) === t && (t || !other) ? "true" : "false"));
+    controls.touches.ONE = camMode === "top" || t === "pan" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  }
+  function start(e, kind, own) {
+    nav = { id: e.pointerId, kind, own, btn: e.button, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY };
+    renderer.domElement.setPointerCapture(e.pointerId);
+    if (kind === "window") view.append(nav.box = el("div", "zoombox"));
+    if (kind === "place") nav.from = floorPick(e);
+  }
+  function end() {
+    if (!nav) return;
+    if (nav.box) nav.box.remove();
+    if (nav.own) controls.enabled = camMode === "orbit" || camMode === "top";
+    nav = null;
+  }
+  function move(x, y, shift) {
+    const dx = x - nav.x, dy = y - nav.y, h = renderer.domElement.clientHeight, flat2 = camera.isOrthographicCamera;
+    if (nav.kind === "window") {
+      const r4 = view.getBoundingClientRect();
+      nav.box.style.cssText = `left:${Math.min(x, nav.sx) - r4.left}px;top:${Math.min(y, nav.sy) - r4.top}px;width:${Math.abs(x - nav.sx)}px;height:${Math.abs(y - nav.sy)}px`;
+      return;
+    }
+    if (nav.kind === "place") return;
+    const eff = nav.kind === "orbit" && (shift || flat2) ? "pan" : nav.kind === "zoom" && shift && !flat2 ? "fov" : nav.kind;
+    if (eff !== nav.eff) {
+      nav.eff = eff;
+      nav.at = eff === "pan" ? spot({ clientX: nav.x, clientY: nav.y }) : spot();
+      nav.deep = nav.at.clone().sub(camera.position).dot(axes().f);
+      if (eff === "orbit") controls.target.copy(nav.at);
+    }
+    nav.x = x;
+    nav.y = y;
+    const { r, u } = axes();
+    if (eff === "orbit") {
+      const k = 2 * Math.PI / h;
+      camera.position.copy(orbitAbout(camera.position, controls.target, -dx * k, -dy * k));
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
+    } else if (eff === "pan") {
+      const k = flat2 ? camera.userData.vh / camera.zoom / h : 2 * Math.tan(camera.fov * D2R / 2) * nav.deep / h;
+      shiftBy(r.multiplyScalar(-dx * k).addScaledVector(u, dy * k));
+    } else if (eff === "zoom") scaleTo(nav.at, Math.exp(dy * DRAG_ZOOM));
+    else {
+      camera.fov = clamp(camera.fov * Math.exp(dy * 3e-3), 10, 110);
+      camera.updateProjectionMatrix();
+    }
+  }
+  function axes() {
+    camera.updateMatrixWorld();
+    const e = camera.matrixWorld.elements;
+    return { r: V(e[0], e[1], e[2]), u: V(e[4], e[5], e[6]), f: V(-e[8], -e[9], -e[10]) };
+  }
+  var middle = () => {
+    const r = renderer.domElement.getBoundingClientRect();
+    return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+  };
+  function spot(e = middle()) {
+    camera.updateMatrixWorld();
+    setMouse(e);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    if (camera.isOrthographicCamera) return o.clone();
+    const { f } = axes(), { W, L } = siteDims(), deep = V(W / 2, siteH() / 2, L / 2).sub(o).dot(f), mid = (deep > 0.5 ? deep : controls.target.distanceTo(o)) / d.dot(f);
+    const s = castRay(
+      o,
+      d,
+      surfaces.filter((q) => !q.isModel).map((q) => q.mesh)
+    ), p = ray.intersectObjects(pickables, false)[0], hit = Math.min(s ? s.distance : Infinity, p ? p.distance : Infinity);
+    return V().copy(o).addScaledVector(d, hit < Infinity ? Math.min(hit, Math.max(mid, 0) + Math.hypot(W, L)) : mid);
+  }
+  function shiftBy(m) {
+    camera.position.add(m);
+    controls.target.add(m);
+    camera.updateMatrixWorld();
+  }
+  function scaleTo(p, k) {
+    const flat2 = camera.isOrthographicCamera, to = V().copy(zoomTo(camera.position, p, k, flat2 ? 0 : void 0)), { W, L } = siteDims();
+    if (flat2) {
+      const tall = camera.userData.vh / camera.zoom * k;
+      if (tall > FAR2 || tall < 0.1) return;
+      camera.zoom /= k;
+      camera.updateProjectionMatrix();
+      shiftBy(to.sub(camera.position));
+      return;
+    }
+    if (k > 1 && to.distanceTo(V(W / 2, 0, L / 2)) > FAR2) return;
+    const { f } = axes(), far = Math.max(0.5, controls.target.distanceTo(camera.position) * k);
+    camera.position.copy(to);
+    controls.target.copy(to).addScaledVector(f, far);
+    camera.updateMatrixWorld();
+  }
+  function zoomAt(e, k) {
+    scaleTo(spot(e), k);
+  }
+  function recentre(e) {
+    shiftBy(V().copy(recentreBy(camera.position, spot(e), axes().f)));
+  }
+  function zoomExtents() {
+    if (camMode === "top") {
+      frameScene(true);
+      return;
+    }
+    if (camMode !== "orbit") setCam("orbit");
+    const { W, L } = siteDims(), H = S.mode === "outdoor" ? 0 : siteH(), box = new THREE.Box3().setFromObject(G.objs).expandByObject(G.surf);
+    box.expandByPoint(V(0, 0, 0)).expandByPoint(V(W, H, L));
+    const pts2 = [box.min, box.max].flatMap(
+      (a) => [box.min, box.max].flatMap((b) => [box.min, box.max].map((c) => V(a.x, b.y, c.z)))
+    ), { r, u, f } = axes(), t = Math.tan(camera.fov * D2R / 2) * 0.85;
+    camera.position.copy(fitPersp(pts2, r, u, f, t * viewAspect(), t));
+    const far = box.getCenter(V()).sub(camera.position).dot(f);
+    controls.target.copy(camera.position).addScaledVector(f, far);
+    camera.updateMatrixWorld();
+  }
+  function standardView(k) {
+    setCam("orbit");
+    camera.position.copy(controls.target).add(V(...SIDES2[k]));
+    camera.lookAt(controls.target);
+    zoomExtents();
+  }
+  function zoomWindow(n, e) {
+    const w = Math.abs(e.clientX - n.sx), h = Math.abs(e.clientY - n.sy), cv = renderer.domElement;
+    if (Math.max(w, h) < 8) return;
+    const at = { clientX: (e.clientX + n.sx) / 2, clientY: (e.clientY + n.sy) / 2 }, p = spot(at);
+    shiftBy(V().copy(recentreBy(camera.position, p, axes().f)));
+    scaleTo(p, Math.max(w / cv.clientWidth, h / cv.clientHeight));
+    setNavTool(null);
+  }
+  function stand(n, e) {
+    if (!n.from) return;
+    const { W, L } = siteDims(), x = clamp(n.from.x, 0.3, W - 0.3), z = clamp(n.from.z, 0.3, L - 0.3), lvl = onBalcony(x, z, "balcony") && n.from.y > S.th.balH - 0.5 ? "balcony" : "floor", dragged = Math.hypot(e.clientX - n.sx, e.clientY - n.sy) > 5, { f, u } = axes();
+    const ahead = Math.hypot(f.x, f.z) > 0.1 ? f : u;
+    setNavTool(null);
+    setCam("person", { spot: true, x, z, lvl, look: dragged ? spot(e) : null, ahead });
+  }
+
   // src/ui/roomdraw.js
   var HINT2 = "Draw room: click each corner in turn · click the first corner or press Enter to close · Backspace undoes a corner · Alt: no snapping · Esc to stop";
   var CLOSE_PX = 14;
@@ -16871,6 +17236,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   function setDrawTool(on) {
     drawTool = on;
+    setNavTool(null);
     pts = [];
     hover = null;
     if (on) {
@@ -17007,7 +17373,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var MISS = 10;
   var DOT_R = 14;
   var LABEL = "Aim: drag where the picture's centre should land (or use Turn and Tilt in the card)";
-  var FAR2 = "Can't aim that far with this lens shift";
+  var FAR3 = "Can't aim that far with this lens shift";
   var ARROWS = {
     height: { label: "Height: drag up or down (or use Height in the card)", dir: { x: 0, y: 1, z: 0 } },
     x: { label: "Move along X (side to side): drag (or type X in the Projectors panel)", dir: { x: 1, y: 0, z: 0 } },
@@ -17031,7 +17397,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     dot.setAttribute("aria-label", LABEL);
     dot.title = LABEL;
     layer.append(dot);
-    wire(dot, grab, move);
+    wire(dot, grab, move2);
     for (const k in ARROWS) {
       const b = el("button", k === "height" ? "hhandle" : "hhandle axis");
       b.type = "button";
@@ -17060,9 +17426,9 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       true
     );
   }
-  function wire(btn2, down2, move2) {
+  function wire(btn2, down2, move3) {
     btn2.addEventListener("pointerdown", down2);
-    btn2.addEventListener("pointermove", move2);
+    btn2.addEventListener("pointermove", move3);
     btn2.addEventListener("pointerup", () => release(false));
     btn2.addEventListener("pointercancel", () => release(true));
     btn2.addEventListener("lostpointercapture", (e) => {
@@ -17292,7 +17658,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseAt(p.x, p.z, p.lvl));
     return ray.ray.intersectPlane(plane, pt);
   }
-  function move(e) {
+  function move2(e) {
     const h = handleDrag;
     if (!h || h.kind !== "aim" || e.pointerId !== h.id) return;
     setMouse(e);
@@ -17310,7 +17676,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const far = !aimAt2(h.p, h.turn || h.pt, !!h.turn);
     if (far !== h.far) {
       h.far = far;
-      $("#hint").textContent = far ? FAR2 : h.hint;
+      $("#hint").textContent = far ? FAR3 : h.hint;
     }
     setDraft(true);
     dirty.objs = true;
@@ -17454,15 +17820,21 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var CLEAR = 0.3;
   var WAIST = 1;
   var OUT = 8;
+  var STRIDE = 120;
+  var SLACK = 5;
+  var SPOT_EYE = 1.6764;
+  var EYES = [0.3, 30];
   var HEIGHTS = [
     ["Standing", "standing"],
     ["Seated", "chair"],
     ["Wheelchair", "wheel"],
     ["Child", "child"]
   ].map(([t, k]) => [t, PT[k].h - EYE]);
+  var MAC = /Mac/.test(navigator.platform);
   var ANALYSIS = ["lum", "edges", "overlap", "source"];
   var me = null;
   var look = null;
+  var tool = "look";
   var wasView = null;
   var bar;
   function initWalk() {
@@ -17478,6 +17850,14 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       });
       hs.append(b);
     });
+    $("#walkEyeIn").addEventListener("change", (e) => {
+      const v = parseLen(e.target.value);
+      if (v) me.eye = clamp(v, ...EYES);
+      else toast(`Type a height, like 5' 6" or 1.6 m`);
+      showEye();
+    });
+    $("#walkTool").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setWalkTool(b.dataset.w)));
+    setWalkTool("look");
     bar.querySelectorAll("[data-k]").forEach((b) => {
       const k = b.dataset.k, up = () => KEYS.delete(k);
       b.addEventListener("pointerdown", (e) => {
@@ -17499,21 +17879,47 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       if (camMode !== "person" || look) return;
       look = { id: e.pointerId, x: e.clientX, y: e.clientY };
       cv.setPointerCapture(e.pointerId);
+      if (tool !== "walk" || e.button) return;
+      const r = cv.getBoundingClientRect(), mark = el("div", "walkmark");
+      mark.style.left = e.clientX - r.left + "px";
+      mark.style.top = e.clientY - r.top + "px";
+      cv.parentElement.append(mark);
+      look.walk = { mark, dx: 0, dy: 0 };
     });
     cv.addEventListener("pointermove", (e) => {
       if (!look || e.pointerId !== look.id || !me) return;
-      const k = camera.fov * D2R / cv.clientHeight;
+      if (look.walk) {
+        Object.assign(look.walk, {
+          dx: e.clientX - look.x,
+          dy: e.clientY - look.y,
+          shift: e.shiftKey,
+          /* run and no walls: Ctrl and Alt on Windows, Option and Command on a Mac */
+          run: MAC ? e.altKey : e.ctrlKey,
+          ghost: MAC ? e.metaKey : e.altKey
+        });
+        return;
+      }
+      const k = camera.fov * D2R / cv.clientHeight * (e.pointerType === "touch" ? 1 : -1);
       me.yaw += (e.clientX - look.x) * k;
       me.pitch = clamp(me.pitch + (e.clientY - look.y) * k, -1.4, 1.4);
       look.x = e.clientX;
       look.y = e.clientY;
     });
-    ["pointerup", "pointercancel"].forEach((n) => cv.addEventListener(n, () => look = null));
+    ["pointerup", "pointercancel"].forEach((n) => cv.addEventListener(n, stopLook));
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && camMode === "person" && !e.defaultPrevented && $("#modal").hidden) setCam("orbit");
     });
   }
+  function stopLook() {
+    if (look && look.walk) look.walk.mark.remove();
+    look = null;
+  }
+  function setWalkTool(t) {
+    tool = t;
+    $("#walkTool").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.w === t ? "true" : "false"));
+  }
   function showEye() {
+    $("#walkEyeIn").value = fmtLen(me.eye);
     $("#walkEye").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", Math.abs(b._h - me.eye) < 5e-3 ? "true" : "false"));
   }
   var floorAt = (x, z, lvl) => Math.max(baseAt(x, z, lvl), onBalcony(x, z, lvl) ? -Infinity : riserTopAt(x, z));
@@ -17540,10 +17946,17 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     h = h || S.sel && S.people.find((x) => x.id === S.sel.id);
     const s = watched();
     const at = h ? { x: h.x, z: h.z, lvl: h.lvl } : startSpot(s);
-    me = { x: at.x, z: at.z, lvl: at.lvl, yaw: 0, pitch: 0, eye: h ? personH(h) - EYE : HEIGHTS[0][1] };
+    me = {
+      x: at.x,
+      z: at.z,
+      lvl: at.lvl,
+      yaw: 0,
+      pitch: 0,
+      eye: !h ? HEIGHTS[0][1] : h.spot ? SPOT_EYE : personH(h) - EYE
+    };
     me.z0 = S.mode === "theatre" && me.z >= thG().zA ? thG().zA + CLEAR : 0;
     me.y = floorAt(me.x, me.z, me.lvl) + me.eye;
-    const d = s ? screenWorld(s, 0.5, 0.5).p.sub(V(me.x, me.y, me.z)) : V(0, 0, -1);
+    const d = h && h.spot ? h.look ? h.look.clone().sub(V(me.x, me.y, me.z)) : V(h.ahead.x, 0, h.ahead.z) : s ? screenWorld(s, 0.5, 0.5).p.sub(V(me.x, me.y, me.z)) : V(0, 0, -1);
     me.yaw = Math.atan2(-d.x, -d.z);
     me.pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -1.4, 1.4);
     bar.hidden = false;
@@ -17553,29 +17966,45 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       wasView = S.view;
       setView("content");
     }
-    $("#hint").textContent = `Eye level${h ? " from " + personLabel(h, S.people.indexOf(h)) : " in the audience"} · drag to look around · arrow keys or WASD to walk, Shift for faster · Esc to leave`;
+    $("#hint").textContent = `Eye level${!h ? " in the audience" : h.spot ? "" : " from " + personLabel(h, S.people.indexOf(h))} · drag to look around, or choose Walk to drag your way through · arrow keys or WASD to walk, Shift for faster · Esc to leave`;
   }
   function leaveWalk() {
     if (!me) return;
-    me = look = null;
+    stopLook();
+    me = null;
     bar.hidden = true;
     $("#beamBtn").disabled = false;
     if (wasView && S.view === "content") setView(wasView);
     wasView = null;
   }
+  var pull = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - SLACK) / STRIDE;
   function walkStep(dt) {
     if (!me) return;
     const on = (...ks) => ks.some((k) => KEYS.has(k)) ? 1 : 0;
     me.yaw += (on("arrowleft") - on("arrowright")) * TURN * D2R * dt;
-    const fw = on("w", "arrowup") - on("s", "arrowdown"), rt = on("d") - on("a"), n = Math.hypot(fw, rt);
-    if (!n) return;
-    const d = (KEYS.has("shift") ? FAST : PACE) * dt / n, c = Math.cos(me.yaw), s = Math.sin(me.yaw), { W, L } = siteDims(), x = me.x + (rt * c - fw * s) * d, z = me.z + (-rt * s - fw * c) * d;
+    let fw = on("w", "arrowup") - on("s", "arrowdown"), rt = on("d") - on("a"), ghost = false;
+    const n = Math.hypot(fw, rt) || 1, p = (KEYS.has("shift") ? FAST : PACE) / n;
+    fw *= p;
+    rt *= p;
+    const w = look && look.walk;
+    if (w) {
+      const v = w.run ? FAST : PACE, up = -pull(w.dy) * v, side = pull(w.dx);
+      if (w.shift) {
+        rt += side * v;
+        if (up) {
+          me.eye = clamp(me.eye + up * dt, ...EYES);
+          showEye();
+        }
+      } else {
+        fw += up;
+        me.yaw -= side * TURN * 0.5 * D2R * dt;
+      }
+      ghost = w.ghost;
+    }
+    if (!fw && !rt) return;
+    const c = Math.cos(me.yaw), s = Math.sin(me.yaw), { W, L } = siteDims(), x = me.x + (rt * c - fw * s) * dt, z = me.z + (-rt * s - fw * c) * dt;
     const out = walkHit(CLEAR) ? OUT : 0;
-    const r = stroll(
-      me,
-      clamp(x, Math.min(-out, me.x), Math.max(W + out, me.x)),
-      clamp(z, Math.min(me.z0 - out, me.z), Math.max(L + out, me.z))
-    );
+    const tx = clamp(x, Math.min(-out, me.x), Math.max(W + out, me.x)), tz = clamp(z, Math.min(me.z0 - out, me.z), Math.max(L + out, me.z)), r = ghost ? { x: tx, z: tz } : stroll(me, tx, tz);
     me.x = r.x;
     me.z = r.z;
   }
@@ -17622,11 +18051,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   };
   function walk(dt) {
-    if (!KEYS.size || camMode === "pov" || !$("#modal").hidden) return;
+    if (camMode === "pov" || !$("#modal").hidden) return;
     if (camMode === "person") {
       walkStep(dt);
       return;
     }
+    if (!KEYS.size) return;
     const fw = (KEYS.has("w") ? 1 : 0) - (KEYS.has("s") ? 1 : 0), rt = (KEYS.has("d") ? 1 : 0) - (KEYS.has("a") ? 1 : 0), up = (KEYS.has("e") ? 1 : 0) - (KEYS.has("q") ? 1 : 0);
     if (!fw && !rt && !up) return;
     const dir = new THREE.Vector3();
@@ -17974,6 +18404,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var GUIDE_HINT = "Guide tool: drag out guides from a wall, screen or the floor (keys below)";
   function setGuideTool(on) {
     guideTool = on;
+    setNavTool(null);
     if (on && crowdTool) setCrowdTool(null);
     if (on && measTool) setMeasTool(false);
     if (on && drawTool) setDrawTool(false);
@@ -18510,6 +18941,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   var MEAS_HINT = "Measure: click a start point, then an end point · snaps to lenses, screen corners and edges, people, furniture, risers · Esc to stop";
   function setMeasTool(on) {
     measTool = on;
+    setNavTool(null);
     if (on && crowdTool) setCrowdTool(null);
     measA = null;
     measHover = null;
@@ -19390,8 +19822,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       controls.object = want;
     }
     controls.enableRotate = m !== "top";
-    controls.mouseButtons.LEFT = m === "top" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    controls.touches.ONE = m === "top" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+    setNavTool(null);
     if (m === "orbit") frameScene(false);
     if (m === "top") frameScene(true);
     if (m === "pov") {
@@ -19402,7 +19833,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         return;
       }
       povId = p.id;
-      $("#hint").textContent = `Looking through ${p.name}’s lens · choose Orbit to leave`;
+      $("#hint").textContent = `Looking through ${p.name}’s lens · choose 3D to leave`;
     } else if (m === "person") enterWalk(from);
     else $("#hint").textContent = VIEW_HINT;
   }
@@ -20118,15 +20549,15 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     i.title = SCRUB_HINT;
     let s = null;
     const lim = (a) => a === "" ? void 0 : parseFloat(a);
-    const end = () => {
+    const end2 = () => {
       if (!s) return;
       const was = s;
       s = null;
       i._scrubbing = false;
-      removeEventListener("keydown", onKey, true);
+      removeEventListener("keydown", onKey2, true);
       document.removeEventListener("pointerlockchange", onLock);
       document.removeEventListener("pointermove", onGone, true);
-      document.removeEventListener("pointerup", end, true);
+      document.removeEventListener("pointerup", end2, true);
       if (document.pointerLockElement === i) document.exitPointerLock?.();
       else if (was.lockReq) {
         const late = () => {
@@ -20145,37 +20576,37 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         i.select();
       }
     };
-    const onKey = (e) => {
+    const onKey2 = (e) => {
       if (e.key === "Escape" && s) {
         e.preventDefault();
         e.stopPropagation();
-        end();
+        end2();
       }
     };
     const onGone = () => {
-      if (s && !i.isConnected) end();
+      if (s && !i.isConnected) end2();
     };
     const onLock = () => {
-      if (s && s.locked && document.pointerLockElement !== i) end();
+      if (s && s.locked && document.pointerLockElement !== i) end2();
       else if (s && document.pointerLockElement === i) s.locked = true;
     };
     i.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch" || e.button !== 0 || document.activeElement === i) return;
       if (i.disabled || i.readOnly) return;
       if (e.clientX > i.getBoundingClientRect().right - SPIN_W) return;
-      const start = parseFloat(i.value);
-      if (!isFinite(start)) return;
+      const start2 = parseFloat(i.value);
+      if (!isFinite(start2)) return;
       e.preventDefault();
       i._scrubbing = true;
-      s = { id: e.pointerId, start, dy: 0, y: e.clientY, moved: false, locked: false, lockReq: false, mod: modOf(e) };
+      s = { id: e.pointerId, start: start2, dy: 0, y: e.clientY, moved: false, locked: false, lockReq: false, mod: modOf(e) };
       try {
         i.setPointerCapture(e.pointerId);
       } catch {
       }
-      addEventListener("keydown", onKey, true);
+      addEventListener("keydown", onKey2, true);
       document.addEventListener("pointerlockchange", onLock);
       document.addEventListener("pointermove", onGone, true);
-      document.addEventListener("pointerup", end, true);
+      document.addEventListener("pointerup", end2, true);
     });
     i.addEventListener("pointermove", (e) => {
       if (!s || e.pointerId !== s.id) return;
@@ -20213,10 +20644,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     i.addEventListener("mousedown", (e) => {
       if (s) e.preventDefault();
     });
-    i.addEventListener("pointerup", end);
-    i.addEventListener("pointercancel", end);
+    i.addEventListener("pointerup", end2);
+    i.addEventListener("pointercancel", end2);
     i.addEventListener("lostpointercapture", () => {
-      if (s && document.pointerLockElement !== i) end();
+      if (s && document.pointerLockElement !== i) end2();
     });
   }
   function sel(obj, key, options, { id, on = "obj", after } = {}) {
@@ -20304,7 +20735,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
 
   // src/ui/dom.js
-  var VIEW_HINT = "Click an object to change it · drag space to orbit · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up";
+  var VIEW_HINT = "Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up";
   var $ = (s, r = document) => r.querySelector(s);
   var el = (t, c, h) => {
     const e = document.createElement(t);
@@ -22315,6 +22746,7 @@ ${vis.join("\n")}
   initOptionsPanel();
   initProposal();
   initCamera();
+  initNavigate();
   initCard();
   initHandles();
   initDimensions();

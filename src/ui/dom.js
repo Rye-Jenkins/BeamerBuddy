@@ -3,7 +3,7 @@ import { view } from '../scene/three.js';
 import { btn } from './panel.js';
 /* the default hint under the 3D view (also written literally in index.html) */
 export const VIEW_HINT =
-  'Click an object to change it · drag space to orbit · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up';
+  'Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up';
 export const $ = (s, r = document) => r.querySelector(s);
 export const el = (t, c, h) => {
   const e = document.createElement(t);

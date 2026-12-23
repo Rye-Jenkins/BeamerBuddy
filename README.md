@@ -41,15 +41,39 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 - Export to SketchUp as COLLADA (.dae): venue, screens, risers, projectors, beams, people and furniture as named groups,
   optionally with the brightness map painted on as textures. With an imported model, the export uses that
   model's own coordinates so it drops back into the original .skp in place
-- Walk: see the show at eye level as someone in the audience (standing, seated, wheelchair or child height). Drag to
-  look around; walk with the arrow keys, WASD or the buttons in the view
+- Walk: see the show at eye level as someone in the audience (standing, seated, wheelchair or child height, or any eye
+  height you type). Drag to look around, or choose Walk to drag your way through; the arrow keys, WASD and the buttons
+  in the view walk too
 - Groups: Shift-click a second object (or use Group in the side panel) and they move as one. Untick "Move together"
   to move one on its own, or take it out of the group
-- WASD camera movement and lens view
+- Move about the view as in SketchUp (see [Moving around](#moving-around)), plus WASD camera movement and lens view
 - Edit right in the 3D view: click a projector or screen and a small card appears beside it with its everyday
   settings, plus buttons to aim it, fill the screen and place it at a good level. On a selected projector, drag the
   dot at the middle of the beam to point it at a screen (or anywhere else), and drag the arrow above it to raise or
   lower it. Press Escape to cancel a drag, and click empty space to deselect
+
+## Moving around
+
+The mouse, trackpad and keys work as they do in SketchUp.
+
+| To                          | Do this                                                                                       | Or with the toolbar                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Orbit                       | Drag with the middle button, or drag empty space. On a Mac trackpad: Control + Command + drag | Orbit (`O`), then drag                                                                |
+| Pan                         | Shift + either orbit drag, or drag with the right button                                      | Pan (`H`), then drag                                                                  |
+| Zoom at the pointer         | Scroll, or pinch on a trackpad                                                                | Zoom (`Z`), then drag up or down (Shift + drag changes the lens angle)                |
+| Centre a spot               | Double-click it with the middle button                                                        | Double-click it with Orbit, Pan or Zoom on                                            |
+| Fill the view with one part |                                                                                               | Zoom window, then drag a box                                                          |
+| See the whole venue         | `Shift` + `Z`                                                                                 | Zoom extents                                                                          |
+| See it from one side        |                                                                                               | View options: Iso, Front, Back, Left, Right                                           |
+| Stand somewhere             |                                                                                               | Stand here, then click the floor, or press there and drag to what you want to look at |
+| Go back to selecting        | `Space` (`Esc` goes back to the tool you were using)                                          | Select                                                                                |
+
+With Orbit, Pan or Zoom on, the arrow keys do the same as dragging. The middle button and the wheel also work while you
+measure, place guides or draw. In Top view an orbit drag slides the plan instead, so it stays square; Lens view stays at
+the lens.
+
+In Walk, the Walk tool goes further and faster the longer the drag. Hold Shift to move up, down and sideways, Ctrl
+(Option on a Mac) to run, and Alt (Command on a Mac) to pass through walls.
 
 ## Running it
 

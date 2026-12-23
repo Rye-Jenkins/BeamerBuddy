@@ -23,6 +23,7 @@ import { $, VIEW_HINT, el, esc, toast } from '../dom.js';
 import { groupSec } from '../groups.js';
 import { guideTool, setGuideTool, wallNames } from '../guides.js';
 import { typing } from '../loop.js';
+import { setNavTool } from '../navigate.js';
 import { measTool, setMeasTool } from '../measure.js';
 import { drawTool, setDrawTool } from '../roomdraw.js';
 import { btn, changed, fld, num, panel, render, sec, sel, select, setTab } from '../panel.js';
@@ -210,6 +211,7 @@ export function floorPick(e) {
 export const CROWD_HINT = (k) => `Drag a rectangle on the floor for a ${k} area · Esc to cancel`;
 export function setCrowdTool(kind) {
   crowdTool = kind;
+  setNavTool(null);
   crowdDrag = null;
   if (kind) {
     if (measTool) setMeasTool(false);

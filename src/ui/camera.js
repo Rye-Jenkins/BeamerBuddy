@@ -15,6 +15,7 @@ import { grabGroup, sitePad, toggleGrouped } from './groups.js';
 import { guideDown, guideMove, guideTool, guideUp, setGuideTool, snapToGuides } from './guides.js';
 import { handleDrag } from './handles.js';
 import { dirty } from './loop.js';
+import { setNavTool } from './navigate.js';
 import { measDown, measMove, measTool, measUp } from './measure.js';
 import { drawDown, drawMove, drawTool, drawUp } from './roomdraw.js';
 import { applyAutoMount } from './mounting.js';
@@ -213,7 +214,7 @@ export function frameScene(top, aspect = viewAspect()) {
   }
   if (controls.object === camera) controls.update();
 }
-/* from: with 'person' (Walk), the person to start from */
+/* from: with 'person' (Walk), the person to start from, or a spot picked with Stand here */
 export function setCam(m, from) {
   leaveWalk();
   camMode = m;
@@ -225,15 +226,14 @@ export function setCam(m, from) {
     .querySelectorAll('#camSeg button')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === m ? 'true' : 'false'));
   controls.enabled = m !== 'pov' && m !== 'person';
-  /* Top: plan camera, left-drag pans instead of orbiting so the plan stays square */
+  /* Top: plan camera, drags pan instead of orbiting so the plan stays square */
   const want = m === 'top' ? OCAM : PCAM;
   if (camera !== want) {
     setCamera(want);
     controls.object = want;
   }
   controls.enableRotate = m !== 'top';
-  controls.mouseButtons.LEFT = m === 'top' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-  controls.touches.ONE = m === 'top' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+  setNavTool(null);
   if (m === 'orbit') frameScene(false);
   if (m === 'top') frameScene(true);
   if (m === 'pov') {
@@ -244,7 +244,7 @@ export function setCam(m, from) {
       return;
     }
     povId = p.id;
-    $('#hint').textContent = `Looking through ${p.name}’s lens · choose Orbit to leave`;
+    $('#hint').textContent = `Looking through ${p.name}’s lens · choose 3D to leave`;
   } else if (m === 'person') enterWalk(from);
   else $('#hint').textContent = VIEW_HINT;
 }
