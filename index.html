@@ -154,7 +154,12 @@ header {
   clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%);
   font-style: normal;
 }
+#sceneName {
+  flex: 0 1 220px;
+  min-width: 120px;
+}
 .tb {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -491,6 +496,7 @@ input:focus-visible,
 }
 select,
 input[type='number'],
+input[type='search'],
 input[type='text'] {
   background: var(--raise);
   border: 1px solid var(--line);
@@ -1119,13 +1125,14 @@ main {
 }
 .vmenu-pop {
   position: absolute;
+  min-width: 220px;
   right: 0;
   top: calc(100% + 4px);
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: 8px;
+  padding: 10px;
   background: var(--raise);
   border: 1px solid var(--edge);
   border-radius: 6px;
@@ -1135,7 +1142,7 @@ main {
   text-align: left;
   white-space: nowrap;
 }
-.vmenu-pop .btn::before {
+.vmenu-pop .btn[aria-pressed]::before {
   content: '☐ ';
 }
 .vmenu-pop .btn[aria-pressed='true']::before {
@@ -1147,6 +1154,7 @@ main {
 /* on a phone, fingers orbit, pan and pinch: leave the room to the picture */
 @media (max-width: 600px) {
   #navSeg,
+  #moveTools > span,
   .viewbtns [data-nav='window'] {
     display: none;
   }
@@ -1166,15 +1174,15 @@ aside {
   overflow-x: auto;
 }
 .tab {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   border: 0;
   background: transparent;
-  padding: 9px 10px;
+  padding: 9px 6px;
   cursor: pointer;
   font-family: var(--f-disp);
   font-weight: 600;
   font-size: 14px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--muted);
   border-bottom: 2px solid transparent;
@@ -1236,6 +1244,10 @@ aside {
   display: flex;
   justify-content: space-between;
   gap: 6px;
+}
+.fld > span.row {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
 }
 .fld > span em {
   font-style: normal;
@@ -1846,6 +1858,170 @@ textarea.notes {
     transition: none !important;
   }
 }
+/* menus sit over the 3D view and its card; the one in the header over everything but dialogs */
+.vmenu[open] {
+  z-index: 6;
+}
+#moreMenu[open] {
+  z-index: 15;
+}
+.seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.modal .box:focus {
+  outline: none;
+}
+.hintrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.hintrow > * {
+  pointer-events: auto;
+}
+#view.seen #dimnote,
+#hint:empty,
+#perf:empty {
+  display: none;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: 90%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  font: 13px/1.4 var(--f-body);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.toast .btn {
+  flex: none;
+}
+.subhead {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.keptrow {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  cursor: default;
+}
+.sharerow {
+  flex-wrap: nowrap;
+}
+.sharerow input {
+  flex: 1;
+  min-width: 0;
+}
+table.keys th,
+table.keys td {
+  white-space: normal;
+}
+table.keys th {
+  position: static;
+  text-transform: none;
+  letter-spacing: 0;
+  font: 600 13px var(--f-body);
+  color: var(--ink);
+}
+table.keys td {
+  font-size: 13px;
+}
+/* sections of the side panel that open on a click */
+.fold > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-family: var(--f-disp);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.fold[open] > :not(summary) {
+  margin-bottom: 14px;
+}
+/* looking at someone else's plan: the picture and the ways to look at it, nothing that edits */
+.viewonly .edit,
+.viewonly aside {
+  display: none !important;
+}
+.viewonly main {
+  grid-template-columns: 1fr;
+}
+#viewBar {
+  flex: 1 0 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+#viewBar[hidden] {
+  display: none;
+}
+#viewBar span {
+  flex: 1 1 260px;
+}
+.in-draw {
+  display: block;
+  width: 100%;
+  max-height: 6.5in;
+}
+.in-draw text {
+  font: 12px var(--f-body);
+  fill: var(--p-ink);
+}
+.in-draw .b {
+  font-weight: 700;
+}
+.in-draw .wall {
+  fill: none;
+  stroke: var(--p-ink);
+  stroke-width: 2;
+}
+.in-draw .scr {
+  fill: var(--p-accent);
+  stroke: var(--p-accent);
+  stroke-width: 4;
+  fill-opacity: 0.15;
+}
+.in-draw .beam {
+  stroke: var(--p-accent);
+  stroke-width: 1;
+}
+.in-draw .dim {
+  stroke: var(--p-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.in-draw .proj {
+  fill: var(--p-ink);
+}
+.in-proj .in-draw {
+  max-height: 2.6in;
+  margin-bottom: 8px;
+}
+.in-proj th {
+  width: 45%;
+}
+.viewonly .hintrow {
+  display: none;
+}
+#hintX {
+  flex: none;
+  white-space: nowrap;
+}
 </style>
 </head>
 <body>
@@ -1853,24 +2029,20 @@ textarea.notes {
 
 <div id="app">
   <header>
-    <div class="brand"><i aria-hidden="true"></i>BeamerBuddy <small>projection planner</small></div>
+    <div class="brand"><i aria-hidden="true"></i>BeamerBuddy</div>
+    <input id="sceneName" type="text" aria-label="Plan name" title="Plan name">
     <div class="tb">
-      <input id="sceneName" type="text" aria-label="Plan name" style="width:190px">
-      <div class="seg" id="unitsSeg" role="group" aria-label="Length units"><button data-v="m">m</button><button data-v="ft">ft</button></div>
-      <label class="row"><span class="lbl">Show</span>
-        <select id="viewMode" aria-label="Surface display">
-          <option value="lum">Brightness heatmap</option>
-          <option value="real">Realistic glow</option>
-          <option value="overlap">Overlap / blend zones</option>
-          <option value="source">Which projector</option>
-          <option value="edges">Image edges (coverage)</option>
-          <option value="content">Content preview (images)</option>
-        </select></label>
-      <select id="lumUnit" aria-label="Brightness unit">
-        <option value="nits">nits (cd/m²)</option>
-        <option value="fl">foot-lamberts</option>
-        <option value="lux">lux on surface</option>
-      </select>
+      <div class="seg edit" role="group" aria-label="Undo and redo"><button id="undoBtn" disabled title="Undo (Ctrl or Command + Z)">Undo</button><button id="redoBtn" disabled title="Redo (Shift + Ctrl or Command + Z)">Redo</button></div>
+      <button class="btn pri edit" id="wizBtn" title="Answer a few plain questions and get a working mockup with a projector picked for you">Start here</button>
+      <button class="btn edit" id="fileBtn">Save and open</button>
+      <button class="btn edit" id="shareBtn" title="A link that lets someone look around this plan without changing it">Share</button>
+      <button class="btn" id="sheetBtn" title="A printable page for a curator, venue or funder">Proposal sheet</button>
+      <details class="vmenu" id="moreMenu">
+        <summary class="btn">More</summary>
+        <div class="vmenu-pop" role="group" aria-label="More">
+          <button class="btn sm" id="installBtn" title="A printable drawing with distances and heights for whoever hangs the projector">Install sheet</button>
+          <button class="btn sm edit" id="skpBtn">Export to SketchUp</button>
+          <label class="fld edit"><span>Try an example</span>
       <select id="presetSel" aria-label="Example plans">
         <option value="">Load example…</option>
         <option value="basic">Basic gallery (default)</option>
@@ -1880,13 +2052,20 @@ textarea.notes {
         <option value="concert">Band in front of a projection wall</option>
         <option value="theatre">Proscenium theatre with balcony</option>
         <option value="curve">Curved screen, 2.39:1</option>
-      </select>
-      <button class="btn pri" id="wizBtn" title="Answer a few plain questions and get a working mockup with a projector picked for you">Start here</button>
-      <button class="btn" id="fileBtn">Save / load</button>
-      <button class="btn" id="sheetBtn" title="A printable page for a curator, venue or funder">Proposal sheet</button>
-      <button class="btn" id="skpBtn">Export to SketchUp</button>
-      <button class="btn" id="resetBtn">Reset</button>
+      </select></label>
+          <div class="fld"><span>Lengths in</span><div class="seg" id="unitsSeg" role="group" aria-label="Length units"><button data-v="m">Metres</button><button data-v="ft">Feet</button></div></div>
+          <div class="fld"><span>Brightness in</span><span class="row">
+      <select id="lumUnit" aria-label="Brightness unit">
+        <option value="nits">nits (cd/m²)</option>
+        <option value="fl">foot-lamberts</option>
+        <option value="lux">lux on surface</option>
+      </select></span></div>
+          <button class="btn sm" id="keysBtn">Mouse and keyboard</button>
+          <button class="btn sm danger edit" id="resetBtn">Start again</button>
+        </div>
+      </details>
     </div>
+    <div id="viewBar" class="row" hidden></div>
   </header>
   <main>
     <section id="view" aria-label="3D venue">
@@ -1896,25 +2075,34 @@ textarea.notes {
       <div class="viewtop">
         <div class="viewbtns">
           <div class="vgrp">
-            <div class="seg" id="dispSeg" role="group" aria-label="Surface display"><button data-v="lum">Luminance</button><button data-v="edges">Image edges</button><button data-v="content">Content</button></div>
+            <div class="seg" id="dispSeg" role="group" aria-label="What to show"><button data-v="content" title="The artwork as it will look in the space">Artwork</button><button data-v="lum" title="How bright every surface is, as colours">Brightness</button><button data-v="edges" title="Where each projector’s picture lands">Image edges</button></div>
             <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit" title="The venue in perspective, from outside">3D</button><button data-v="top" title="A flat floor plan, seen from above">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
           </div>
           <div class="vgrp">
-            <div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
-            <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
-            <button class="btn sm" id="extBtn" title="Zoom extents (Shift + Z): fit the whole venue in the view">Zoom extents</button>
-            <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button>
-          </div>
-          <div class="vgrp">
-            <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
-            <button class="btn sm" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, furniture, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
-            <button class="btn sm" id="guideBtn" aria-pressed="false" title="Tape-measure guides: click a wall, screen or the floor and drag out a dotted floor line at a distance from the wall. Type a number while dragging for an exact distance, V for a vertical line, Esc to cancel.">Guide</button>
+            <button class="btn sm" id="extBtn" title="Fit the whole venue in the view (Shift + Z)">Show all</button>
+            <button class="btn sm edit" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, furniture, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
             <details class="vmenu" id="viewMenu">
               <summary class="btn sm">View options</summary>
               <div class="vmenu-pop" role="group" aria-label="View options">
-                <div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div>
-                <button class="btn sm" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Dims</button>
-                <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Fast orbit</button>
+                <div class="fld"><span>Show on surfaces</span><span class="row">
+        <select id="viewMode" aria-label="Surface display">
+          <option value="lum">Brightness (colours)</option>
+          <option value="real">Realistic glow, no artwork</option>
+          <option value="overlap">Where projectors overlap</option>
+          <option value="source">Which projector lights it</option>
+          <option value="edges">Image edges</option>
+          <option value="content">Artwork</option>
+        </select></span></div>
+                <div class="fld"><span>Look from</span><div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div></div>
+                <div class="fld" id="moveTools"><span>Move about</span><div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
+                <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
+                <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button></div>
+                <div class="fld"><span>Drawn in the view</span>
+                <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
+                <button class="btn sm edit" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Distances</button>
+                <button class="btn sm edit" id="guideBtn" aria-pressed="false" title="Tape-measure guides: click a wall, screen or the floor and drag out a dotted floor line at a distance from the wall. Type a number while dragging for an exact distance, V for a vertical line, Esc to cancel.">Place a guide line</button>
+                <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Quick drawing while moving</button></div>
+                <div class="chip" id="perf"></div>
               </div>
             </details>
           </div>
@@ -1945,7 +2133,7 @@ textarea.notes {
           </div>
         </div>
         <div id="legend"></div>
-        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
+        <div class="status"><div class="hintrow"><div class="chip" id="hint"></div><button class="btn sm" id="hintX" type="button" hidden>Got it</button></div></div>
       </div>
     </section>
     <aside>
@@ -1953,7 +2141,7 @@ textarea.notes {
         <button class="tab" role="tab" data-t="venue">Venue</button>
         <button class="tab" role="tab" data-t="proj">Projectors</button>
         <button class="tab" role="tab" data-t="scr">Screens</button>
-        <button class="tab" role="tab" data-t="ppl">People &amp; stage</button>
+        <button class="tab" role="tab" data-t="ppl">People</button>
         <button class="tab" role="tab" data-t="rep">Report</button>
         <button class="tab" role="tab" data-t="cat">Catalog</button>
       </div>
@@ -3625,6 +3813,10 @@ textarea.notes {
   var S;
   function setS(v) {
     S = v;
+  }
+  var VIEWONLY = false;
+  function setVIEWONLY(v) {
+    VIEWONLY = v;
   }
   var LIB = { projectors: [], lenses: [] };
   function setLIB(v) {
@@ -9672,6 +9864,704 @@ textarea.notes {
         },
         dis: "discontinued Aug 2021"
       }
+    ],
+    /* Everyday projectors with a built-in lens, read from makers' spec sheets (or ProjectorCentral, marked unc) in December
+       2026. sv / sh are % of image height / width from centred; off is the maker's native offset. Left out for want of a
+       published offset, without which the picture would be drawn in the wrong place: Epson LS650, LS800, Lifestudio Grand,
+       770F and L210SF, Panasonic PT-TMZ400, NEC PE456USL */
+    [
+      "Epson",
+      "Home Cinema",
+      "Home Cinema 3800",
+      3e3,
+      1920,
+      1080,
+      "3LCD lamp · 4K PRO-UHD pixel shift",
+      null,
+      {
+        fx: [1.32, 2.15],
+        sv: [-60, 60],
+        sh: 24,
+        src: "https://epson.com/p/V11H959020",
+        ks: { m: "2D", v: 30, h: 30, t: "V ±30°, H ±30° (Epson spec sheet)", src: "https://epson.com/p/V11H959020" }
+      }
+    ],
+    [
+      "Epson",
+      "Home Cinema",
+      "Home Cinema 2350",
+      2800,
+      1920,
+      1080,
+      "3LCD lamp · 4K PRO-UHD pixel shift",
+      null,
+      {
+        fx: [1.32, 2.15],
+        sv: [-60, 60],
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/201e401083f1b651f20c49eff5278760a9f94314/original?assetDescr=Home_Cinema_2350_Projector_Specification_Sheet_CPD-62413R3.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/201e401083f1b651f20c49eff5278760a9f94314/original?assetDescr=Home_Cinema_2350_Projector_Specification_Sheet_CPD-62413R3.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "Home Cinema",
+      "Home Cinema LS11000",
+      2500,
+      1920,
+      1080,
+      "3LCD laser · 4K PRO-UHD pixel shift",
+      null,
+      {
+        fx: [1.35, 2.84],
+        sv: [-96.3, 96.3],
+        sh: 47.1,
+        src: "https://cdn.bfldr.com/MWSKON77/at/8k6wrj6fvpcfgp3hpmz6433/72023_LS11000-4K-HDR_SPEC_FN.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://cdn.bfldr.com/MWSKON77/at/8k6wrj6fvpcfgp3hpmz6433/72023_LS11000-4K-HDR_SPEC_FN.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "Home Cinema",
+      "Home Cinema LS5000",
+      2500,
+      1920,
+      1080,
+      "3LCD laser · 4K pixel shift",
+      null,
+      {
+        fx: [1.32, 2.15],
+        sv: [-59, 59],
+        sh: 21,
+        src: "https://cdn.bfldr.com/MWSKON77/at/hmkpmjmbgr9jfqkttfrbmnx/71818R2_LS5000_SPEC_FN.pdf"
+      }
+    ],
+    [
+      "Epson",
+      "Home Cinema",
+      "Home Cinema 1100",
+      3400,
+      1920,
+      1080,
+      "3LCD lamp",
+      null,
+      {
+        fx: [1, 1.21],
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/e5a4212d9f086fd2cfcb390c8abc0440ae129bca/original?assetDescr=HC1100_3LCD_Wireless_1080p_Projector_Specification_Sheet_CPD-65752.pdf",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/e5a4212d9f086fd2cfcb390c8abc0440ae129bca/original?assetDescr=HC1100_3LCD_Wireless_1080p_Projector_Specification_Sheet_CPD-65752.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite L530U",
+      5200,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.35, 2.2],
+        sv: [-50, 50],
+        sh: 20,
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/d35b20f8a3b9ca9520a2af4ff393d3a4de1c0a56/original?assetDescr=PowerLite_L530U_Specification_Sheet_CPD-60911R1_FINAL.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/d35b20f8a3b9ca9520a2af4ff393d3a4de1c0a56/original?assetDescr=PowerLite_L530U_Specification_Sheet_CPD-60911R1_FINAL.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite L570U",
+      5200,
+      1920,
+      1200,
+      "3LCD laser · 4K Enhancement pixel shift",
+      null,
+      {
+        fx: [1.35, 2.2],
+        sv: [-50, 50],
+        sh: 20,
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/43a3cb8bf67de3c390b8ab5c169f81763537b57a/original?assetDescr=PowerLite_L570U_Projector_Specification_Sheet_CPD-63053.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/43a3cb8bf67de3c390b8ab5c169f81763537b57a/original?assetDescr=PowerLite_L570U_Projector_Specification_Sheet_CPD-63053.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite L690U",
+      6500,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.35, 2.2],
+        sv: [-50, 50],
+        sh: 20,
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/a4188ae4ff7e1ff3b761110c8f3053e9f28a3afc/original?assetDescr=PowerLite%20L690U%20AirPlay%20Projector%20Specification%20Sheet%20CPD-65469R1_Final.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/a4188ae4ff7e1ff3b761110c8f3053e9f28a3afc/original?assetDescr=PowerLite%20L690U%20AirPlay%20Projector%20Specification%20Sheet%20CPD-65469R1_Final.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite short throw",
+      "PowerLite L690SU",
+      6200,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [0.79, 1.36],
+        sv: [-50, 50],
+        sh: 20,
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/8667dd293e3744c2859472dca030836a5022af31/original?assetDescr=PowerLite_L690SU_L695SU_BW_Projector_Specification_Sheet_CPD-65490R1_Final.pdf",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/8667dd293e3744c2859472dca030836a5022af31/original?assetDescr=PowerLite_L690SU_L695SU_BW_Projector_Specification_Sheet_CPD-65490R1_Final.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite W49",
+      3800,
+      1280,
+      800,
+      "3LCD lamp",
+      null,
+      {
+        fx: [1.3, 1.56],
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/771ca1b2af01d49b25ce926c2a76fef003fc49bb/original?assetDescr=PowerLite-W49-Projector_Specification-Sheet-CPD-58779.pdf",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/771ca1b2af01d49b25ce926c2a76fef003fc49bb/original?assetDescr=PowerLite-W49-Projector_Specification-Sheet-CPD-58779.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite 992F",
+      4e3,
+      1920,
+      1080,
+      "3LCD lamp",
+      null,
+      {
+        fx: [1.32, 2.14],
+        src: "https://mediaserver.goepson.com/ImConvServlet/imconv/cc33a3aae5958342e5122362ad0e64a3c615e542/original?assetDescr=PowerLite-992F_SpecSheet_CPD-59277_Final.pdf",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://mediaserver.goepson.com/ImConvServlet/imconv/cc33a3aae5958342e5122362ad0e64a3c615e542/original?assetDescr=PowerLite-992F_SpecSheet_CPD-59277_Final.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite L260F",
+      4600,
+      1920,
+      1080,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.32, 2.12],
+        src: "https://cdn.bfldr.com/MWSKON77/at/mz86jc3x7j73b3495wpmwg7/72148_L260F_SPEC_FN.pdf",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://cdn.bfldr.com/MWSKON77/at/mz86jc3x7j73b3495wpmwg7/72148_L260F_SPEC_FN.pdf"
+        }
+      }
+    ],
+    [
+      "Epson",
+      "PowerLite",
+      "PowerLite L210W",
+      4500,
+      1280,
+      800,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.41, 2.26],
+        src: "https://cdn.bfldr.com/MWSKON77/at/hxjw953nvs95srrbq6w9nq7/72147R1_L210W_SPEC_FN.pdf",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "V ±30°, H ±30° (Epson spec sheet)",
+          src: "https://cdn.bfldr.com/MWSKON77/at/hxjw953nvs95srrbq6w9nq7/72147R1_L210W_SPEC_FN.pdf"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Short throw",
+      "GT1080HDR",
+      3800,
+      1920,
+      1080,
+      "1DLP lamp",
+      null,
+      {
+        fx: [0.49, 0.49],
+        off: 116,
+        src: "https://www.optomausa.com/product/gt1080hdr",
+        ks: {
+          m: "1D",
+          v: 40,
+          t: "Keystone correction - vertical ±40°",
+          src: "https://www.optomausa.com/product/gt1080hdr"
+        },
+        dis: "discontinued Aug 2023"
+      }
+    ],
+    [
+      "Optoma",
+      "Short throw",
+      "GT2100HDR",
+      4200,
+      1920,
+      1080,
+      "1DLP laser",
+      null,
+      {
+        fx: [0.496, 0.496],
+        off: 116,
+        src: "https://www.optomausa.com/product/gt2100hdr",
+        ks: {
+          m: "2D",
+          v: 15,
+          h: 15,
+          t: "Keystone correction - vertical ±15°, horizontal ±15°",
+          src: "https://www.optomausa.com/product/gt2100hdr"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Home & gaming",
+      "UHD38x",
+      4e3,
+      3840,
+      2160,
+      "1DLP lamp · 4K UHD",
+      null,
+      {
+        fx: [1.5, 1.66],
+        off: 105,
+        src: "https://www.optomausa.com/product/uhd38x",
+        ks: {
+          m: "2D",
+          v: 40,
+          h: 40,
+          t: "Keystone correction - vertical ±40°, horizontal ±40°",
+          src: "https://www.optomausa.com/product/uhd38x"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Home & gaming",
+      "HD146X",
+      3600,
+      1920,
+      1080,
+      "1DLP lamp",
+      null,
+      {
+        fx: [1.47, 1.62],
+        off: 116,
+        src: "https://www.optomausa.com/product/hd146x",
+        ks: { m: "1D", v: 40, t: "Keystone correction - vertical ±40°", src: "https://www.optomausa.com/product/hd146x" }
+      }
+    ],
+    [
+      "Optoma",
+      "Home & gaming",
+      "HD39HDR",
+      4500,
+      1920,
+      1080,
+      "1DLP lamp",
+      null,
+      {
+        fx: [1.12, 1.47],
+        off: 116,
+        src: "https://www.optomausa.com/product/hd39hdr",
+        ks: {
+          m: "1D",
+          v: 40,
+          t: "Keystone correction - vertical ±40°",
+          src: "https://www.optomausa.com/product/hd39hdr"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Short throw",
+      "ZW350ST",
+      3600,
+      1280,
+      800,
+      "1DLP laser",
+      null,
+      {
+        fx: [0.521, 0.521],
+        off: 115,
+        src: "https://www.optomausa.com/product/zw350st",
+        ks: {
+          m: "2D",
+          v: 15,
+          h: 15,
+          t: "Keystone correction - vertical ±15°, horizontal ±15°",
+          src: "https://www.optomausa.com/product/zw350st"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Short throw",
+      "ZK430ST",
+      3700,
+      3840,
+      2160,
+      "1DLP laser · 4K UHD",
+      null,
+      {
+        fx: [0.496, 0.496],
+        off: 116,
+        src: "https://www.optomausa.com/product/zk430st",
+        ks: {
+          m: "2D",
+          v: 15,
+          h: 15,
+          t: "Keystone correction - vertical ±15°, horizontal ±15°",
+          src: "https://www.optomausa.com/product/zk430st"
+        }
+      }
+    ],
+    [
+      "Optoma",
+      "Laser install",
+      "ZH406",
+      4500,
+      1920,
+      1080,
+      "1DLP laser",
+      null,
+      {
+        fx: [1.4, 2.24],
+        off: 100,
+        sv: [-16, 16],
+        src: "https://www.optomausa.com/product/zh406",
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "Keystone correction - vertical ±30°, horizontal ±30°",
+          src: "https://www.optomausa.com/product/zh406"
+        },
+        dis: "discontinued"
+      }
+    ],
+    [
+      "Optoma",
+      "Ultra short throw",
+      "GT3500HDR",
+      3800,
+      1920,
+      1080,
+      "1DLP laser",
+      null,
+      {
+        fx: [0.253, 0.253],
+        off: 120,
+        src: "https://www.optomausa.com/product/gt3500hdr",
+        ks: {
+          m: "2D",
+          v: 5,
+          h: 5,
+          t: "Keystone correction - vertical ±5°, horizontal ±5°",
+          src: "https://www.optomausa.com/product/gt3500hdr"
+        }
+      }
+    ],
+    [
+      "Panasonic",
+      "PT-VMZ71",
+      "PT-VMZ71",
+      7e3,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.09, 1.77],
+        sv: [0, 44],
+        sh: 20,
+        src: "https://docs.connect.panasonic.com/projector/products/vmz71/spec/",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 25,
+          h: 35,
+          t: "Keystone correction range Vertical ±25°, Horizontal ±35°",
+          src: "https://docs.connect.panasonic.com/projector/products/vmz71/spec/"
+        }
+      }
+    ],
+    [
+      "Panasonic",
+      "PT-VMZ71",
+      "PT-VMZ51",
+      5200,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.09, 1.77],
+        sv: [0, 44],
+        sh: 20,
+        src: "https://docs.connect.panasonic.com/projector/products/vmz71/spec/",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 25,
+          h: 35,
+          t: "Keystone correction range Vertical ±25°, Horizontal ±35°",
+          src: "https://docs.connect.panasonic.com/projector/products/vmz71/spec/"
+        }
+      }
+    ],
+    [
+      "Panasonic",
+      "PT-VMZ60",
+      "PT-VMZ60",
+      6e3,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.09, 1.77],
+        sv: [0, 44],
+        sh: 20,
+        src: "https://docs.connect.panasonic.com/projector/products/vmz60/spec/",
+        ks: {
+          m: "2D",
+          v: 35,
+          h: 35,
+          t: "Keystone correction range Vertical ±35°, Horizontal ±35°",
+          src: "https://docs.connect.panasonic.com/projector/products/vmz60/spec/"
+        }
+      }
+    ],
+    [
+      "Panasonic",
+      "PT-LMZ460",
+      "PT-LMZ460",
+      4600,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.36, 1.64],
+        src: "https://docs.connect.panasonic.com/projector/products/lmz460/spec/",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 25,
+          h: 35,
+          t: "Keystone correction range Vertical ±25°, Horizontal ±35°",
+          src: "https://docs.connect.panasonic.com/projector/products/lmz460/spec/"
+        }
+      }
+    ],
+    [
+      "Sony",
+      "VPL-XW home cinema",
+      "VPL-XW5000ES",
+      2e3,
+      3840,
+      2160,
+      "3SXRD laser · native 4K",
+      null,
+      {
+        fx: [1.38, 2.21],
+        sv: [-71, 71],
+        sh: 25,
+        src: "https://www.projectorcentral.com/Sony-VPL-XW5000ES-B.htm",
+        unc: 1
+      }
+    ],
+    [
+      "NEC",
+      "P series",
+      "P627UL",
+      6200,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.23, 2],
+        sv: [0, 60],
+        sh: 29,
+        src: "https://www.projectorcentral.com/NEC-P627UL.htm",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "Keystone Correction Manual (+/- 30° horizontal/vertical) [Sharp NEC brochure https://productadmin.sharp.ca//./uploads/product_downloads/Brochure_NPP547UL_NPP627UL_EN1.pdf]",
+          src: "https://www.projectorcentral.com/NEC-P627UL.htm"
+        },
+        dis: "discontinued May 2026"
+      }
+    ],
+    [
+      "NEC",
+      "P series",
+      "P547UL",
+      5400,
+      1920,
+      1200,
+      "3LCD laser",
+      null,
+      {
+        fx: [1.23, 2],
+        sv: [0, 60],
+        sh: 29,
+        src: "https://www.projectorcentral.com/NEC-P547UL.htm",
+        unc: 1,
+        ks: {
+          m: "2D",
+          v: 30,
+          h: 30,
+          t: "Keystone Correction Manual (+/- 30° horizontal/vertical) [Sharp NEC brochure https://productadmin.sharp.ca//./uploads/product_downloads/Brochure_NPP547UL_NPP627UL_EN1.pdf]",
+          src: "https://www.projectorcentral.com/NEC-P547UL.htm"
+        },
+        dis: "discontinued May 2026"
+      }
+    ],
+    [
+      "NEC",
+      "ME series",
+      "ME403U",
+      4e3,
+      1920,
+      1200,
+      "3LCD lamp",
+      null,
+      {
+        fx: [1.2, 2],
+        src: "https://www.projectorcentral.com/NEC-ME403U.htm",
+        unc: 1,
+        ks: {
+          m: "2D",
+          t: "ProjectorCentral: Digital Keystone: Horizontal & Vertical",
+          src: "https://www.projectorcentral.com/NEC-ME403U.htm"
+        },
+        dis: "discontinued Nov 2025"
+      }
+    ],
+    [
+      "ViewSonic",
+      "LS laser",
+      "LS740HD",
+      5e3,
+      1920,
+      1080,
+      "1DLP laser",
+      null,
+      {
+        fx: [1.13, 1.47],
+        src: "https://www.projectorcentral.com/ViewSonic-LS740HD.htm",
+        unc: 1,
+        ks: {
+          m: "2D",
+          t: "ProjectorCentral: Digital Keystone: Horizontal & Vertical",
+          src: "https://www.projectorcentral.com/ViewSonic-LS740HD.htm"
+        }
+      }
+    ],
+    [
+      "XGIMI",
+      "Horizon",
+      "Horizon Ultra",
+      2300,
+      3840,
+      2160,
+      "1DLP laser/LED · 4K UHD",
+      null,
+      {
+        fx: [1.2, 1.5],
+        src: "https://www.projectorcentral.com/XGIMI-Horizon_Ultra.htm",
+        unc: 1,
+        ks: {
+          m: "2D",
+          t: "ProjectorCentral: Digital Keystone: Horizontal & Vertical",
+          src: "https://www.projectorcentral.com/XGIMI-Horizon_Ultra.htm"
+        }
+      }
     ]
   ];
   var MODELS = RAW.map((r) => ({
@@ -10334,6 +11224,83 @@ textarea.notes {
     return o;
   }
 
+  // src/core/history.js
+  function makeHistory(limit = 60) {
+    let list2 = [], at = -1;
+    return {
+      /** Start again from this snapshot (a fresh page). */
+      reset(j) {
+        list2 = [j];
+        at = 0;
+      },
+      /** Note the plan as it is now; does nothing when it hasn't changed. Anything undone is dropped. */
+      record(j) {
+        if (j === list2[at]) return false;
+        list2.splice(at + 1);
+        list2.push(j);
+        if (list2.length > limit) list2.shift();
+        at = list2.length - 1;
+        return true;
+      },
+      undo: () => at > 0 ? list2[--at] : null,
+      redo: () => at < list2.length - 1 ? list2[++at] : null,
+      /** The plan as it stands after a snapshot was put back: loading may tidy it, and that isn't a new step. */
+      settle(j) {
+        if (at >= 0) list2[at] = j;
+      },
+      canUndo: () => at > 0,
+      canRedo: () => at < list2.length - 1
+    };
+  }
+
+  // src/state/undo.js
+  var KEEP = [
+    "options",
+    "activeOpt",
+    "lib",
+    "sel",
+    "view",
+    "units",
+    "lumUnit",
+    "beams",
+    "dist",
+    "currency",
+    "proposal",
+    "wizard"
+  ];
+  var hist = makeHistory();
+  var tell = () => {
+  };
+  var onHistory = (fn) => tell = fn;
+  var snap = () => {
+    const o = { ...S };
+    KEEP.forEach((k) => delete o[k]);
+    return JSON.stringify(o);
+  };
+  function resetHistory() {
+    hist.reset(snap());
+    tell();
+  }
+  function noteChange() {
+    if (hist.record(snap())) tell();
+  }
+  var canUndo = () => hist.canUndo();
+  var canRedo = () => hist.canRedo();
+  function stepHistory(dir, apply) {
+    noteChange();
+    const j = dir < 0 ? hist.undo() : hist.redo();
+    if (!j) return false;
+    const venue = () => JSON.stringify([S.mode, S.room, S.site, S.th, S.model]);
+    const was = venue(), keep = Object.fromEntries(KEEP.filter((k) => k in S).map((k) => [k, S[k]]));
+    setS(Object.assign(baseState(), JSON.parse(j), keep));
+    const id = S.sel && S.sel.id;
+    if (id && !j.includes(`"id":"${id}"`)) S.sel = null;
+    apply(venue() !== was);
+    hist.settle(snap());
+    tell();
+    return true;
+  }
+
   // src/state/storage.js
   function idb() {
     return new Promise((res, rej) => {
@@ -10374,11 +11341,46 @@ textarea.notes {
       t.onerror = () => rej(t.error);
     });
   }
+  async function idbKeys() {
+    const db = await idb();
+    return new Promise((res, rej) => {
+      const r = db.transaction("files", "readonly").objectStore("files").getAllKeys();
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  var keptPlans = async () => await idbGet("plans") || [];
+  async function keepPlan(plan, auto = false) {
+    const all2 = await keptPlans(), json = JSON.stringify(plan);
+    if (all2.some((p) => p.json === json)) return;
+    all2.unshift({ id: uid("k"), name: plan.name || "Untitled plan", at: Date.now(), auto, json });
+    const old = all2.filter((p) => p.auto).slice(5);
+    await idbPut(
+      all2.filter((p) => !old.includes(p)),
+      "plans"
+    );
+  }
+  async function dropPlan(id) {
+    await idbPut(
+      (await keptPlans()).filter((p) => p.id !== id),
+      "plans"
+    );
+  }
+  async function sweepArtwork() {
+    const text2 = JSON.stringify(S) + (await keptPlans()).map((p) => p.json).join("") + (localStorage.getItem("throwline:plan") || "");
+    for (const k of await idbKeys()) {
+      if (typeof k !== "string" || !k.startsWith("img:") || text2.includes(k.slice(4))) continue;
+      const v = await idbGet(k);
+      if (!v || !v.at || Date.now() - v.at > 7 * 864e5) await idbDel(k);
+    }
+  }
   var saveT = null;
   function save() {
+    if (VIEWONLY) return;
     S.lib = LIB;
     clearTimeout(saveT);
     saveT = setTimeout(() => {
+      noteChange();
       try {
         localStorage.setItem("throwline:plan", JSON.stringify(S));
       } catch (e) {
@@ -10408,6 +11410,7 @@ textarea.notes {
     }
   }
   function saveLib() {
+    if (VIEWONLY) return;
     try {
       localStorage.setItem("throwline:lib", JSON.stringify(LIB));
     } catch (e) {
@@ -10418,6 +11421,20 @@ textarea.notes {
     const n = mergeLib(LIB, o);
     saveLib();
     return n;
+  }
+  function loadUnits() {
+    try {
+      const u = localStorage.getItem("throwline:units");
+      if (u === "m" || u === "ft") return u;
+    } catch (e) {
+    }
+    return /-(US|LR|MM)$/i.test(navigator.language) ? "ft" : "m";
+  }
+  function saveUnits(u) {
+    try {
+      localStorage.setItem("throwline:units", u);
+    } catch (e) {
+    }
   }
   function loadTab() {
     try {
@@ -11450,7 +12467,7 @@ textarea.notes {
       const st = S.mode === "outdoor" ? 5 : 1;
       const lift = 4e-3;
       const shape = S.mode === "indoor" && roomPts();
-      const line = (x0, z0, x1, z1) => {
+      const line2 = (x0, z0, x1, z1) => {
         const segs = shape ? clipToShape(shape, [x0, z0], [x1, z1]) : [
           [
             [x0, z0],
@@ -11459,8 +12476,8 @@ textarea.notes {
         ];
         for (const [[a, b], [c, d]] of segs) pts2.push(a, groundY(a, b) + lift, b, c, groundY(c, d) + lift, d);
       };
-      for (let x = 0; x <= W + 1e-6; x += st) line(x, 0, x, L);
-      for (let z = 0; z <= L + 1e-6; z += st) line(0, z, W, z);
+      for (let x = 0; x <= W + 1e-6; x += st) line2(x, 0, x, L);
+      for (let z = 0; z <= L + 1e-6; z += st) line2(0, z, W, z);
       const gg = new THREE.BufferGeometry();
       gg.setAttribute("position", new THREE.Float32BufferAttribute(pts2, 3));
       G.aux.add(
@@ -12987,9 +14004,9 @@ textarea.notes {
       }
       const g2 = el("div", "grid3");
       g2.append(
-        fld("Wall gain", num(S.room, "wallGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
-        fld("Floor gain", num(S.room, "floorGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
-        fld("Ceiling gain", num(S.room, "ceilGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" }))
+        fld("Walls reflect (gain)", num(S.room, "wallGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
+        fld("Floor reflects (gain)", num(S.room, "floorGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" })),
+        fld("Ceiling reflects (gain)", num(S.room, "ceilGain", { kind: "n", step: 0.05, min: 0, max: 2, on: "surf" }))
       );
       s.append(g2);
       const r = el("div", "row");
@@ -13003,7 +14020,7 @@ textarea.notes {
         el(
           "p",
           "note",
-          "Gain is the surface reflectance vs. a matte white reference: white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. " + (Array.isArray(S.room.shape) ? "Wall 1 runs along X from the origin and the room runs toward +Z." : "The front wall sits at Z = 0 and the room runs toward +Z.")
+          "Gain is how much light a surface sends back, next to matte white (1.0): white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. " + (Array.isArray(S.room.shape) ? "Wall 1 runs along X from the origin and the room runs toward +Z." : "The front wall sits at Z = 0 and the room runs toward +Z.")
         )
       );
       panel.append(s);
@@ -13021,7 +14038,7 @@ textarea.notes {
       );
       g.append(
         fld("Uphill direction (°)", num(S.site, "dir", { kind: "n", step: 5, min: -180, max: 180, on: "surf" })),
-        fld("Ground gain", num(S.site, "gain", { kind: "n", step: 0.02, min: 0, max: 1.5, on: "surf" }))
+        fld("Ground reflects (gain)", num(S.site, "gain", { kind: "n", step: 0.02, min: 0, max: 1.5, on: "surf" }))
       );
       s.append(g);
       s.append(
@@ -13033,15 +14050,14 @@ textarea.notes {
       );
       panel.append(s);
     }
-    renderLook();
-    const s3 = sec("Light & planning");
+    const s3 = sec("Light");
     const g3 = el("div", "grid2");
     const ambOpts = AMBIENT.map((a) => [String(a[0]), a[1]]);
     const amb = el("select");
     amb.id = "f-amb-preset";
     const o0 = el("option");
     o0.value = "";
-    o0.textContent = "Preset…";
+    o0.textContent = "Choose…";
     amb.append(o0);
     ambOpts.forEach((o) => {
       const op = el("option");
@@ -13057,19 +14073,22 @@ textarea.notes {
       }
     });
     g3.append(
-      fld("Ambient light (lux)", num(S, "ambient", { kind: "n", step: 0.1, min: 0, max: 1e5 })),
-      fld("Ambient preset", amb)
+      fld("Room light (lux)", num(S, "ambient", { kind: "n", step: 0.1, min: 0, max: 1e5 })),
+      fld("Or pick a kind of room", amb)
     );
     g3.append(
-      fld("Lumen derate %", num(S, "derate", { kind: "n", step: 1, min: 10, max: 120 }), {}),
-      fld("Uniformity %", num(S, "uniformity", { kind: "n", step: 1, min: 50, max: 100 }))
-    );
-    g3.append(
-      fld(`Target (nits)`, num(S, "target", { kind: "n", step: 5, min: 1, max: 5e3, after: () => drawLegend() }), {
-        ro: "targetfl"
-      }),
       fld(
-        "Resolution",
+        `Brightness to aim for (nits)`,
+        num(S, "target", { kind: "n", step: 5, min: 1, max: 5e3, after: () => drawLegend() }),
+        { ro: "targetfl", wide: true }
+      )
+    );
+    const calc = el("div", "grid2");
+    calc.append(
+      fld("Real-world light % (derate)", num(S, "derate", { kind: "n", step: 1, min: 10, max: 120 }), {}),
+      fld("Brightness at the corners %", num(S, "uniformity", { kind: "n", step: 1, min: 50, max: 100 })),
+      fld(
+        "Accuracy",
         sel(
           S,
           "quality",
@@ -13086,17 +14105,23 @@ textarea.notes {
       el(
         "p",
         "note",
-        `Lumen derate scales every projector’s spec-sheet lumens before any brightness is calculated (${S.derate}% now), because installed projectors rarely reach their rated output once lamps or lasers age and colour is calibrated. 100% uses the raw spec figures.`
+        "Usual brightness to aim for: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light."
       )
     );
-    s3.append(
-      el(
-        "p",
-        "note",
-        "Derate covers calibration, colour correction and laser/lamp ageing (80–85% is a common planning figure). Uniformity models the corner fall-off of the lens. Typical targets: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light."
+    panel.append(
+      s3,
+      fold(
+        "How brightness is worked out",
+        calc,
+        el(
+          "p",
+          "note",
+          `Projectors rarely give the light on their spec sheet once they age and their colour is set, so the figures here count ${S.derate}% of it. 80–85% is a common planning figure; 100% uses the spec sheet as printed.`
+        )
       )
     );
-    panel.append(s3);
+    renderLook();
+    panel.append(fold("Colours and drawing style", panel.lastChild));
     renderGuides();
   }
   function fillSeats(where) {
@@ -13190,9 +14215,9 @@ textarea.notes {
       fld("Apron width", num(t, "apronW", { min: 1, max: 80, ...o }))
     );
     g2.append(
-      fld("Stage floor gain", num(t, "stageGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o })),
-      fld("Cyc / back wall gain", num(t, "cycGain", { kind: "n", step: 0.05, min: 0, max: 2, ...o })),
-      fld("House surfaces gain", num(t, "wallGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o }))
+      fld("Stage floor reflects (gain)", num(t, "stageGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o })),
+      fld("Back wall reflects (gain)", num(t, "cycGain", { kind: "n", step: 0.05, min: 0, max: 2, ...o })),
+      fld("House reflects (gain)", num(t, "wallGain", { kind: "n", step: 0.02, min: 0, max: 2, ...o }))
     );
     b.append(g2);
     b.append(
@@ -13300,7 +14325,7 @@ textarea.notes {
       el(
         "p",
         "note",
-        "Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Zoom to fill."
+        "Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Fill the screen."
       )
     );
     panel.append(f);
@@ -13575,6 +14600,331 @@ textarea.notes {
     p.zoom = clamp((tr - a) / (b - a), 0, 1);
   }
 
+  // src/core/share.js
+  var BAD_KEYS = ["__proto__", "constructor", "prototype"];
+  var cleanText = (t) => /^\s*(javascript|data|vbscript):/i.test(t) ? "" : t.replace(/</g, "‹").replace(/>/g, "›").replace(/"/g, "”").replace(/`/g, "’");
+  function cleanValue(v) {
+    if (typeof v === "string") return cleanText(v);
+    if (Array.isArray(v)) return v.map(cleanValue);
+    if (v && typeof v === "object")
+      return Object.fromEntries(
+        Object.entries(v).filter(([k]) => !BAD_KEYS.includes(k)).map(([k, x]) => [cleanText(k), cleanValue(x)])
+      );
+    return v;
+  }
+  function readPlan(text2) {
+    let o;
+    try {
+      o = JSON.parse(text2);
+    } catch {
+      return null;
+    }
+    if (!o || !Array.isArray(o.projectors) || !Array.isArray(o.screens)) return null;
+    const { options, ...rest } = o, plan = cleanValue(rest);
+    if (Array.isArray(options))
+      plan.options = options.map((x) => ({
+        ...cleanValue(x),
+        thumb: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]*$/.test(x && x.thumb) ? x.thumb : ""
+      }));
+    return plan;
+  }
+  function sharedPlan(S2) {
+    const { options, proposal, wizard, sel: sel2, activeOpt, lib, ...o } = JSON.parse(JSON.stringify(S2));
+    for (const x of [...o.projectors, ...o.screens]) {
+      delete x.cost;
+      delete x.img;
+    }
+    const used = (list2, k) => (lib && lib[list2] || []).filter((e) => o.projectors.some((p) => p[k] === e.id));
+    o.lib = { projectors: used("projectors", "model"), lenses: used("lenses", "lens") };
+    return o;
+  }
+
+  // src/ui/plans.js
+  var LIVE = "https://on-a-scale-of-1-to-10.github.io/BeamerBuddy/";
+  var MAX_PLAN = 8e6;
+  function initPlans() {
+    onHistory(() => {
+      $("#undoBtn").disabled = !canUndo();
+      $("#redoBtn").disabled = !canRedo();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || typing(e) || !$("#modal").hidden || !$("#sheet").hidden) return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      e.preventDefault();
+      undo(k === "y" || e.shiftKey ? 1 : -1);
+    });
+    window.addEventListener("hashchange", () => linkedPlan() && location.reload());
+  }
+  function undo(dir) {
+    if (VIEWONLY) return;
+    if (!stepHistory(dir, (moved) => afterLoad(!moved))) toast(dir < 0 ? "Nothing to undo." : "Nothing to redo.");
+  }
+  var example = null;
+  var markExample = () => example = snap();
+  function keepMine() {
+    noteChange();
+    if (snap() === example) return false;
+    keepPlan(S, true).catch(() => {
+    });
+    return true;
+  }
+  function replacePlan(make, said2) {
+    keepMine();
+    const { view: view2, lumUnit } = S;
+    make();
+    Object.assign(S, { view: view2, lumUnit });
+    $("#modal").hidden = true;
+    afterLoad();
+    noteChange();
+    toast(said2, ["Undo", () => undo(-1)]);
+  }
+  var adopt = (plan) => {
+    setS(Object.assign(baseState(), plan));
+  };
+  var fileName = () => (S.name || "plan").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "plan";
+  function openFiles() {
+    openModal("Save and open", (b) => {
+      b.append(
+        el(
+          "p",
+          "note",
+          "Your plan saves itself in this browser as you work. Keep a copy here before trying something different, or download a file to back it up or move it to another computer."
+        )
+      );
+      const r = el("div", "row");
+      r.append(
+        btn(
+          "Download plan file",
+          () => {
+            downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: "application/json" }), fileName() + ".json");
+            toast("Plan file downloaded.");
+          },
+          "btn pri"
+        ),
+        btn(
+          "Keep a copy in this browser",
+          () => keepPlan(S).then(
+            () => list2(),
+            () => toast("This browser blocked storage. Download the plan file instead.")
+          ),
+          "btn"
+        ),
+        btn("New empty room", () => replacePlan(newRoom, "Started an empty room"), "btn")
+      );
+      b.append(r);
+      const fi = el("input");
+      fi.type = "file";
+      fi.accept = ".json,application/json";
+      fi.id = "f-plan-file";
+      fi.addEventListener(
+        "change",
+        async () => fi.files[0] && openText(await fi.files[0].text(), "That file isn’t a BeamerBuddy plan.")
+      );
+      const fl = el("label", "fld");
+      fl.append(el("span", "", "Open a plan file"), fi);
+      b.append(fl);
+      if (S.projectors.some((p) => p.img) || S.mode === "model")
+        b.append(
+          el(
+            "p",
+            "note",
+            "Artwork and imported venue models stay in this browser and aren’t in the file. Keep those files too, and choose them again on the other computer."
+          )
+        );
+      const kept = el("div", "list");
+      b.append(el("h4", "subhead", "Kept in this browser"), kept);
+      const list2 = async () => {
+        const all2 = await keptPlans().catch(() => []);
+        kept.replaceChildren(
+          ...all2.map((p) => {
+            const row = el("div", "item keptrow"), d = new Date(p.at).toLocaleString([], {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit"
+            });
+            const open = btn("Open", () => openText(p.json, "That plan can’t be read."));
+            open.setAttribute("aria-label", "Open " + p.name);
+            const x = btn("Delete", () => dropPlan(p.id).then(list2), "btn sm danger");
+            x.setAttribute("aria-label", "Delete the kept copy of " + p.name);
+            row.append(
+              el(
+                "div",
+                "",
+                `<div class="nm">${esc(p.name)}</div><div class="sub">${p.auto ? "Kept automatically" : "Kept"} ${esc(d)}</div>`
+              ),
+              open,
+              x
+            );
+            return row;
+          })
+        );
+        if (!all2.length)
+          kept.append(
+            el("p", "note", "Nothing yet. When an example or a file replaces your plan, it is kept here for you.")
+          );
+      };
+      list2();
+      const code = el("details", "fold");
+      code.append(el("summary", "", "Plan code (to copy and paste as text)"));
+      const ta = el("textarea");
+      ta.id = "f-plan-json";
+      ta.setAttribute("aria-label", "Plan code");
+      ta.value = JSON.stringify(S, null, 1);
+      const r22 = el("div", "row");
+      r22.append(
+        btn("Copy plan code", () => copyText(ta.value)),
+        btn(
+          "Load from text above",
+          () => openText(ta.value, "That text isn’t a valid plan. Paste the full plan code, starting with {")
+        )
+      );
+      code.append(ta, r22);
+      b.append(code);
+    });
+  }
+  function newRoom() {
+    setS(freshState());
+    S.name = "New gallery";
+  }
+  function openText(text2, err) {
+    const o = readPlan(text2);
+    if (!o) toast(err);
+    else replacePlan(() => adopt(o), `Opened “${o.name || "Untitled plan"}”`);
+  }
+  async function pipe(bytes, stream, max = Infinity) {
+    const rd = new Blob([bytes]).stream().pipeThrough(stream).getReader(), out = [];
+    let n = 0;
+    for (; ; ) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      if ((n += value.length) > max) throw new Error("too big");
+      out.push(value);
+    }
+    return new Uint8Array(await new Blob(out).arrayBuffer());
+  }
+  async function pack(o) {
+    const z = await pipe(JSON.stringify(o), new CompressionStream("deflate-raw"));
+    let s = "";
+    for (const c of z) s += String.fromCharCode(c);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function unpack(t) {
+    const z = Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(await pipe(z, new DecompressionStream("deflate-raw"), MAX_PLAN));
+  }
+  var linkedPlan = () => (location.hash.match(/^#plan=([\w-]+)$/) || [])[1];
+  async function openShare() {
+    if (S.mode === "model") {
+      openModal(
+        "Share a link",
+        (b) => b.append(
+          el(
+            "p",
+            "",
+            "This plan uses an imported venue model, which is too big for a link. Send the plan file (Save and open) together with the model file, or send the Proposal sheet as a PDF."
+          )
+        )
+      );
+      return;
+    }
+    let url;
+    try {
+      const base = /^https?:$/.test(location.protocol) ? location.href.split("#")[0] : LIVE;
+      url = `${base}#plan=${await pack(sharedPlan(S))}`;
+    } catch (e) {
+      toast("This browser can’t make a link. Download the plan file instead.");
+      return;
+    }
+    openModal("Share a link", (b) => {
+      b.append(el("p", "", "Anyone with this link can look around the plan in their browser. They can’t change yours."));
+      const i = el("input");
+      i.type = "text";
+      i.readOnly = true;
+      i.value = url;
+      i.id = "f-share-url";
+      i.setAttribute("aria-label", "Link to this plan");
+      i.addEventListener("focus", () => i.select());
+      const r = el("div", "row sharerow");
+      r.append(
+        i,
+        btn("Copy link", () => copyText(url), "btn pri")
+      );
+      b.append(
+        r,
+        el(
+          "p",
+          "note",
+          "The link holds the plan as it is now; make a new one after changes. It leaves out artwork, costs, notes and saved options. To show the artwork, send the Proposal sheet as a PDF."
+        )
+      );
+      if (url.length > 8e3)
+        b.append(
+          el(
+            "p",
+            "note",
+            "This plan makes a long link, and some email and chat apps cut those short. If it fails, send the plan file."
+          )
+        );
+    });
+  }
+  async function openLinkedPlan(packed) {
+    let o = null;
+    try {
+      o = readPlan(await unpack(packed));
+      if (o) {
+        adopt(o);
+        S.sel = null;
+        afterLoad();
+      }
+    } catch (e) {
+      o = null;
+    }
+    if (!o) {
+      history.replaceState(null, "", location.pathname + location.search);
+      setVIEWONLY(false);
+      adopt(load() || freshState());
+      afterLoad();
+      resetHistory();
+      toast("That link is incomplete or damaged. Ask for it again, or for the plan file.");
+      return;
+    }
+    document.body.classList.add("viewonly");
+    $("#sceneName").readOnly = true;
+    const bar2 = $("#viewBar");
+    bar2.hidden = false;
+    bar2.append(
+      el("span", "", `You’re looking at <b>${esc(S.name || "a plan")}</b>. Nothing you do here changes it.`),
+      btn("Walk around in it", () => $('#camSeg [data-v="person"]').click(), "btn sm pri"),
+      btn("Make my own copy", ownCopy)
+    );
+    setView(S.view);
+  }
+  async function ownCopy() {
+    const mine = load();
+    if (mine) {
+      try {
+        await keepPlan(mine, true);
+      } catch (e) {
+        toast("This browser blocked storage, so a copy can’t be saved here.");
+        return;
+      }
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+    setVIEWONLY(false);
+    document.body.classList.remove("viewonly");
+    $("#sceneName").readOnly = false;
+    $("#viewBar").hidden = true;
+    markWizardSeen();
+    saveLib();
+    afterLoad();
+    resetHistory();
+    toast(
+      mine ? "This copy is yours to change. Your earlier plan is in Save and open." : "This copy is yours to change."
+    );
+  }
+
   // src/ui/readouts.js
   function setRO(k, html) {
     document.querySelectorAll(`[data-ro="${k}"]`).forEach((e) => e.innerHTML = html);
@@ -13798,9 +15148,9 @@ textarea.notes {
     wzChoices = pickWithAlternatives;
   }
   var WZ_ROOMS = {
-    small: { t: "Small room", d: "about 6 × 8 m, 3 m high: a project space or small gallery", W: 6, L: 8, H: 3 },
-    medium: { t: "Medium room", d: "about 9 × 12 m, 4 m high: a typical gallery", W: 9, L: 12, H: 4 },
-    large: { t: "Large room", d: "about 15 × 20 m, 6 m high: a hall or big white cube", W: 15, L: 20, H: 6 }
+    small: { t: "Small room", d: "a project space or small gallery", W: 6, L: 8, H: 3 },
+    medium: { t: "Medium room", d: "a typical gallery", W: 9, L: 12, H: 4 },
+    large: { t: "Large room", d: "a hall or big white cube", W: 15, L: 20, H: 6 }
   };
   var WZ_LIGHT = {
     blackout: { t: "Blackout", d: "like a cinema: no light except the projection", amb: 0.1, target: 60 },
@@ -13813,7 +15163,13 @@ textarea.notes {
       target: 600
     }
   };
-  var WZ_ASPECT = { "16:9": 1.78, "4:3": 1.33, "1:1": 1, "2.39:1": 2.39, "9:16": 0.5625 };
+  var WZ_ASPECT = { "16:9": 1.78, "4:3": 1.33, "1:1": 1, "2.39:1": 2.39, "32:9": 32 / 9, "9:16": 0.5625 };
+  var len0 = (m) => S.units === "ft" ? `${Math.round(m * FT)} ft` : `${m} m`;
+  var shapeOf = (a) => a.aspect === "art" && a.art ? a.art.w / a.art.h : WZ_ASPECT[a.aspect] || 1.78;
+  var EVERYDAY_LM = 6e3;
+  var OVERLAP = 0.15;
+  var ANSWERS = ["space", "room", "W", "L", "H", "surface", "fill", "width", "aspect", "art", "light", "place"];
+  ANSWERS.push("count", "kind", "own");
   var WZ = null;
   function wzDefaults() {
     return {
@@ -13828,14 +15184,27 @@ textarea.notes {
       width: 4,
       aspect: "16:9",
       light: "dim",
-      place: "back"
+      place: "back",
+      art: null,
+      count: 1,
+      kind: "everyday",
+      own: {
+        model: "custom",
+        lens: "custom",
+        cName: "My projector",
+        cLm: 3500,
+        cMin: 1.3,
+        cMax: 1.6,
+        cRw: 1920,
+        cRh: 1080
+      }
     };
   }
   function wzScene(a) {
     const ns = freshState();
     ns.units = S ? S.units : "ft";
     ns.lib = LIB;
-    ns.wizard = { ...a };
+    ns.wizard = JSON.parse(JSON.stringify(Object.fromEntries(ANSWERS.map((k) => [k, a[k]]))));
     ns.name = "My mockup";
     setS(ns);
     const L = WZ_LIGHT[a.light];
@@ -13850,7 +15219,7 @@ textarea.notes {
       S.mode = "indoor";
       S.room = { ...S.room, W: a.W, L: a.L, H: a.H, shape: null };
     }
-    const { W, L: Ln } = siteDims(), asp = WZ_ASPECT[a.aspect] || 1.78, g = S.mode === "theatre" ? thG() : null;
+    const { W, L: Ln } = siteDims(), asp = shapeOf(a), g = S.mode === "theatre" ? thG() : null;
     const Hroom = S.mode === "indoor" ? S.room.H : S.mode === "theatre" ? S.th.flyH : 12;
     let w = a.fill ? a.surface === "floor" ? Math.min(W * 0.6, Ln * 0.5 * asp, (Hroom - 0.35) / 0.7) : S.mode === "theatre" ? S.th.stageW * 0.8 : W * 0.85 : fromD(+a.width || 1);
     const elev = a.surface === "floor" ? 0.01 : S.mode === "theatre" ? 0.3 : a.surface === "screen" ? 0.6 : 0.5;
@@ -13897,7 +15266,12 @@ textarea.notes {
     if (a.place === "down") return { x: c.x, z: c.z, h: H - 0.35, lvl: "floor" };
     if (a.place === "ceiling") {
       const z = S.mode === "theatre" ? g.zA + S.th.houseL * 0.3 : Math.min(c.z + Math.max(2.5, w * 1.3), L - 0.6);
-      return { x: c.x, z, h: H - 0.35, lvl: "floor" };
+      let h = H - 0.35;
+      if (g) {
+        const top = screenWorld(sc, 0.5, 1).p, open = S.th.stageH + S.th.proH - 0.15;
+        h = Math.min(h, top.y + (open - top.y) * (z - top.z) / (g.zP - top.z) - baseAt(c.x, z, "floor"));
+      }
+      return { x: c.x, z, h: Math.max(2.5, h), lvl: "floor" };
     }
     if (S.mode === "theatre")
       return S.th.bal ? { x: g.cx, z: g.L - 0.7, h: Math.min(2.6, S.th.houseH - S.th.balH - 0.5), lvl: "balcony" } : { x: g.cx, z: g.L - 0.7, h: 3, lvl: "floor" };
@@ -13908,11 +15282,11 @@ textarea.notes {
     return lumensNeeded(target2, chordOf(sc), chordHOf(sc), sc.gain, S.derate, m, aspectVal(content));
   }
   function pickProjector(sc, spot2, a) {
-    const out = [], probe = { ...newProjector(), ...spot2, content: String(WZ_ASPECT[a.aspect] || "native"), lens: "" };
+    const out = [], probe = { ...newProjector(), ...spot2, content: contentOf(sc), lens: "" };
     const close2 = a.place === "close", down2 = a.place === "down", c = screenWorld(sc, 0.5, 0.5).p;
     const L0 = V(spot2.x, baseAt(spot2.x, spot2.z, spot2.lvl) + spot2.h, spot2.z), dist = L0.distanceTo(c), above = a.place === "ceiling" || down2;
     for (const m of MODELS) {
-      if (m.custom) continue;
+      if (m.custom || m.dis) continue;
       const o = orientOf(m);
       if (above && !mountOK(o, "ceiling")) continue;
       if (down2 && !(o && o.free)) continue;
@@ -13927,7 +15301,7 @@ textarea.notes {
         const r = lensRangeFor(l, m, probe), lm = m.lm * (l.lm || 1);
         if (lm < req) continue;
         if (close2) {
-          if (r[0] > 0.9) continue;
+          if (r[0] > 0.9 || belowFloor(m, l, sc)) continue;
         } else if (!reaches(r, need)) continue;
         const k = lm / req, mid = r[1] > r[0] ? Math.abs((close2 ? r[0] : need) - (r[0] + r[1]) / 2) / ((r[1] - r[0]) / 2) : 0;
         const sc0 = Math.abs(Math.log(k / 1.3)) + 0.25 * mid + (close2 ? r[0] : 0) + (m.unc ? 0.3 : 0) + (l.est ? 0.2 : 0);
@@ -13937,41 +15311,160 @@ textarea.notes {
     }
     return out.sort((x, y) => x.score - y.score);
   }
+  var contentOf = (sc) => String(+(chordOf(sc) / chordHOf(sc)).toFixed(4));
+  function wzParts(a, sc) {
+    if (a.count !== 2) return [{ sc }];
+    const w = sc.w / (2 - OVERLAP), off = (sc.w - w) / 2, share = w / sc.w;
+    return [
+      { sc: { ...sc, w, x: sc.x - off }, part: [0, share] },
+      { sc: { ...sc, w, x: sc.x + off }, part: [1 - share, share] }
+    ];
+  }
+  var belowFloor = (m, l, sc) => {
+    const c = screenWorld(sc, 0.5, 0.5).p;
+    return c.y - baseAt(c.x, c.z, "floor") - restShift(m, l) / 100 * chordHOf(sc) < 0.05;
+  };
+  function standFor(m, sc, spot2, a) {
+    const probe = { ...newProjector(), ...spot2, content: contentOf(sc), ...m.custom ? a.own : {} }, c = screenWorld(sc, 0.5, 0.5).p, rise = baseAt(spot2.x, spot2.z, spot2.lvl) + spot2.h - c.y, dist = Math.hypot(rise, spot2.z - c.z), k = dist / needFor(m, probe, sc, dist), far = a.place === "down" ? dist : Math.max(dist, Math.hypot(rise, siteDims().L - 0.6 - c.z)), want = a.place === "close" ? 0 : a.place === "ceiling" ? Math.max(dist, Math.abs(rise) * 2.2) : dist;
+    let best = null;
+    for (const l of lensesFor2(m)) {
+      if (l.user && !m.user || l.custom && !m.custom) continue;
+      const range = lensRangeFor(l, m, probe), near = range[0] * k * 1.01, long = Math.max(near, range[1] * k * 0.99), d = Math.min(Math.max(want, near), long), size = Math.min(1, far / near), at = Math.min(d, far);
+      const gap = (1 - size) * 1e3 + Math.abs(at - want);
+      if (!best || gap < best.gap) best = { l, size, at, gap };
+    }
+    if (!best) return null;
+    const flat2 = Math.sqrt(Math.max(0, best.at ** 2 - rise ** 2));
+    const off = Math.atan(restShift(m, best.l) / 100 * chordHOf(sc) / best.at), tip = Math.abs(Math.atan2(rise, flat2) + (a.place === "ceiling" ? -off : off)) / D2R;
+    return {
+      m,
+      ...best,
+      tip: a.place === "close" || a.place === "down" ? 0 : tip,
+      slant: Math.atan2(Math.abs(rise), flat2),
+      spot: a.place === "down" ? { ...spot2, h: +(spot2.h - (dist - best.at)).toFixed(3) } : { ...spot2, z: +(c.z + flat2).toFixed(3) }
+    };
+  }
+  function everyday(sc, spot2, a) {
+    const above = a.place === "ceiling" || a.place === "down";
+    return MODELS.filter((m) => m.fx && !m.dis && m.lm <= EVERYDAY_LM).filter((m) => {
+      const o = orientOf(m);
+      return !above || mountOK(o, "ceiling") && (a.place !== "down" || o && o.free);
+    }).map((m) => ({ ...standFor(m, sc, spot2, a), lm: m.lm, req: wzLumens(sc, S.target, m, contentOf(sc)) })).filter((c) => c.l && c.size >= 1 && c.lm * (a.place === "down" ? 1 : Math.cos(c.slant)) >= c.req * 1.12).filter((c) => {
+      const o = orientOf(c.m);
+      if (a.place === "close" && belowFloor(c.m, c.l, sc)) return false;
+      return !o || o.free || o.tilt == null || c.tip <= o.tilt;
+    }).map((c) => ({ ...c, score: Math.log(c.lm / c.req) + c.gap * 0.15 + c.tip / 25 + (c.m.unc ? 0.3 : 0) })).sort((x, y) => x.score - y.score);
+  }
+  function resize(sc, k) {
+    sc.w = +(sc.w * k).toFixed(3);
+    sc.h = +(sc.h * k).toFixed(3);
+  }
   function wzBuild(a, sc, spot2, ch) {
     S.projectors = [];
-    const p = newProjector({
-      name: "P1",
-      model: ch.m.id,
-      lens: ch.l.id,
-      ...spot2,
-      target: sc.id,
-      autoMount: true,
-      roll: 0,
-      content: String(WZ_ASPECT[a.aspect] || "native"),
-      color: COLORS[0]
+    wzParts(a, sc).forEach(({ sc: part, part: cut }) => {
+      const p = newProjector({
+        model: ch.m.id,
+        lens: ch.l.id,
+        ...ch.spot || spot2,
+        x: part.x,
+        target: sc.id,
+        autoMount: true,
+        roll: 0,
+        content: contentOf(part),
+        ...ch.m.custom ? a.own : {}
+      });
+      if (a.art) p.img = { ...a.art, ...cut ? { part: cut } : {} };
+      p.shiftV = restShift(ch.m, ch.l);
+      p.shiftH = 0;
+      S.projectors.push(p);
+      if (a.place === "back" || a.place === "close") p.autoMount = false;
+      else applyAutoMount(p, true);
+      if (a.place === "close" || ch.level)
+        fitProj(p, "place", { ...part, w: part.w * 1.02, h: part.h * 1.02, elev: part.elev - part.h * 0.01 });
+      else fitProj(p, "fill", part);
     });
-    p.shiftV = restShift(ch.m, ch.l);
-    p.shiftH = 0;
-    S.projectors.push(p);
-    S.sel = { kind: "proj", id: p.id };
-    if (a.place === "back" || a.place === "close") p.autoMount = false;
-    else applyAutoMount(p, true);
-    fitProj(p, a.place === "close" ? "place" : "fill");
-    return p;
+    S.sel = { kind: "proj", id: S.projectors[0].id };
+  }
+  function wzSettle(a, sc) {
+    changed("surf");
+    buildSurfaces();
+    buildObjects();
+    compute();
+    if (a.place === "close" || WZ.pick && WZ.pick.level) return;
+    const parts = wzParts(a, sc);
+    for (let i = 0; i < 10 && stats.scr[sc.id] && stats.scr[sc.id].cov < 0.985; i++) {
+      let moved = false;
+      S.projectors.forEach((p, n) => {
+        const [lo, hi] = lensRange2(p);
+        if (hi <= lo || p.zoom <= 0) return;
+        p.zoom = Math.max(0, p.zoom - 0.01 * (lo + p.zoom * (hi - lo)) / (hi - lo));
+        fitProj(p, "aim", parts[n].sc);
+        moved = true;
+      });
+      if (!moved) break;
+      compute();
+    }
+  }
+  function biggest(a, sc, find) {
+    const { w, h } = sc, at = (k) => {
+      sc.w = +(w * k).toFixed(3);
+      sc.h = +(h * k).toFixed(3);
+    };
+    let first = 0, found = null;
+    for (let k = 1; k > 0.1 && k > first * 0.67; k *= 0.95) {
+      at(k);
+      const { list: list2, good } = find(wzParts(a, sc)[0].sc, wzSpot(a, sc));
+      if (!list2.length || first && !good) continue;
+      first = first || k;
+      found = { k, list: list2 };
+      if (good) break;
+    }
+    at(found ? found.k : 1);
+    return found ? wzChoices(found.list) : [];
   }
   function wzRun(a) {
-    const sc = wzScene(a), spot2 = wzSpot(a, sc), list2 = pickProjector(sc, spot2, a), ch = wzChoices(list2);
+    const sc = wzScene(a);
+    let spot2 = wzSpot(a, sc), ch = [];
+    WZ.asked = chordOf(sc);
+    if (a.kind === "own") {
+      const m = modelOf2({ ...newProjector(), ...a.own });
+      let one = standFor(m, wzParts(a, sc)[0].sc, spot2, a);
+      const again = (k) => {
+        resize(sc, k);
+        spot2 = wzSpot(a, sc);
+        one = standFor(m, wzParts(a, sc)[0].sc, spot2, a);
+      };
+      if (one && one.size < 1) again(one.size * 0.99);
+      if (one && a.place === "back" && one.tip > 12 && one.at < chordOf(sc)) {
+        const over = restShift(m, one.l) / 100 - 0.5, fits = over > 0 ? (sc.elev - 0.06) / over / sc.h : 1;
+        if (fits < 1 && fits > 0.5) again(fits);
+        if (one && !belowFloor(m, one.l, sc)) one.level = true;
+      }
+      if (one)
+        ch = [{ ...one, lm: m.lm, req: wzLumens(wzParts(a, sc)[0].sc, S.target, m, contentOf(wzParts(a, sc)[0].sc)) }];
+    } else {
+      const near = (c) => c.gap < 1 || c.gap < c.at * 0.35;
+      if (a.kind === "everyday")
+        ch = biggest(a, sc, (part, sp) => {
+          const all2 = everyday(part, sp, a), close2 = all2.filter(near);
+          return { list: close2.length ? close2 : all2, good: close2.length > 0 };
+        });
+      WZ.rental = a.kind === "everyday" && !ch.length;
+      if (!ch.length)
+        ch = biggest(a, sc, (part, sp) => {
+          const list2 = pickProjector(part, sp, a);
+          return { list: list2, good: true };
+        });
+      spot2 = wzSpot(a, sc);
+    }
     WZ.sc = sc;
     WZ.spot = spot2;
     WZ.choices = ch;
     WZ.pick = ch[0] || null;
     if (WZ.pick) wzBuild(a, sc, spot2, WZ.pick);
     else S.projectors = [];
-    changed("surf");
+    wzSettle(a, sc);
     syncHeader();
-    buildSurfaces();
-    buildObjects();
-    compute();
   }
   function wzWhy(a) {
     const ch = WZ.pick, sc = WZ.sc, L = WZ_LIGHT[a.light];
@@ -13984,30 +15477,50 @@ textarea.notes {
       ];
       return `<p><b>Nothing in the catalog fits these answers.</b></p><p class="note">Your image is ${img} in ${L.t.toLowerCase()} light, so it needs roughly ${(Math.round(req / 1e3) * 1e3).toLocaleString()} lumens.</p>${tips.filter(Boolean).map((t) => `<p class="note">${esc(t)}</p>`).join("")}`;
     }
-    const p = S.projectors[0], st = stats.proj[p.id], q = st && st.q, mk = mountOf(p), dist = st && st.dist;
+    const p = S.projectors[0], st = stats.proj[p.id], q = st && st.q, mk = mountOf(p), dist = st && st.dist, scr = stats.scr[sc.id], two = a.count === 2;
     const flags = [];
+    if (WZ.asked && chordOf(sc) < WZ.asked * 0.97)
+      flags.push(
+        a.kind === "own" ? `You asked for ${fmtLen(WZ.asked)} wide. About the biggest this projector can make cleanly in this room is ${fmtLen(chordOf(sc))}, so we made it that.` : a.kind === "any" || WZ.rental ? `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest ${two ? "two of the projectors" : "one projector"} in our list can light well here.` : `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest an everyday projector can light well here. For the full size, choose “Any, including rental” in step 4${!two && shapeOf(a) >= 2.2 ? ", or use two projectors" : ""}.`
+      );
+    if (WZ.rental)
+      flags.push("No everyday projector suits this space, so this is a larger model you would usually rent.");
+    if (ch.spot && a.place !== "close" && a.place !== "down" && ch.gap > 1)
+      flags.push(
+        ch.level ? "Its lens needs it near the wall, standing level and square to it, in front of visitors. Keep people from walking between it and the image." : a.place === "back" ? `Its lens needs it closer than the back of the ${a.space === "outdoor" ? "site, so it needs a stand" : "room, so it needs a stand, a shelf or a ceiling mount"} there, clear of heads.` : "Its lens sets how far from the image it has to hang."
+      );
+    if (two && shapeOf(a) < 2.2)
+      flags.push(
+        "Two side by side work best on images more than twice as wide as they are tall. On this shape much of their light is unused."
+      );
+    if (two)
+      flags.push(
+        "The two pictures overlap in the middle, which shows as a brighter strip here. Blending in the projectors or the media player evens it out."
+      );
+    if (scr && scr.cov < 0.9)
+      flags.push(`It lights only ${pct(scr.cov)} of the image from there. Try another place for it, or a smaller image.`);
+    if (p.h < 0) flags.push("Standing level, its lens would be under the floor. Hang it, or lift the image higher.");
     if (mk === "ceiling") flags.push("It hangs upside down (ceiling mount); the app flips the picture for you.");
     if (isPortrait(mk)) flags.push("It runs on its side (portrait).");
-    if (Math.abs(p.shiftV) > 0.5 || Math.abs(p.shiftH) > 0.5)
+    if ((Math.abs(p.shiftV) > 0.5 || Math.abs(p.shiftH) > 0.5) && !(ch.m.off != null && !ch.m.sv))
       flags.push(`It uses lens shift (${pctS(p.shiftV)} up/down) to line the picture up without tilting.`);
     if (st && st.keystone > 12)
       flags.push(`It meets the surface at ${st.keystone.toFixed(0)}°, so expect some keystone correction.`);
     if (a.light === "bright") flags.push("The room is bright: blacks will look grey. Darken the room if you can.");
-    if (a.aspect === "9:16")
+    if (shapeOf(a) < 1 && !two)
       flags.push(
-        "A portrait image uses the middle of a landscape projector’s frame. A projector turned on its side would be brighter, if the model allows it."
+        "A tall image uses the middle of a landscape projector’s frame. A projector turned on its side would be brighter, if the model allows it."
       );
-    const where = {
-      back: "from the back of the room",
-      ceiling: "from the ceiling",
-      close: "close to the wall",
-      down: "from overhead, pointing down"
-    }[a.place];
-    const got = st && st.avg ? ` It should reach about ${fmtL(st.avg, sc.gain)} on the image (you asked for ${fmtL(S.target, sc.gain)}).` : "";
-    return `<p>Your image is <b>${img}</b> in <b>${L.t.toLowerCase()}</b> light, so it needs about <b>${(Math.round(ch.req / 100) * 100).toLocaleString()} lumens</b>.</p>
-    <p>${esc(where[0].toUpperCase() + where.slice(1))}, ${dist ? fmtLen(dist) + " away, " : ""}that needs a lens with a throw ratio near <b>${(q ? q.tr : ch.need).toFixed(2)}:1</b>.</p>
-    <p>We chose the <b>${esc(ch.m.mfr)} ${esc(ch.m.name)}</b> (${ch.m.lm.toLocaleString()} lm) with the <b>${esc(ch.l.name.split(" (")[0])}</b> lens: bright enough with some headroom, and the lens covers that distance.${got}</p>
-    ${flags.length ? `<ul class="wzflags">${flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}`;
+    S.projectors.forEach(
+      (x) => projWarnings(x).filter((w) => w.lvl === "bad").forEach((w) => flags.push(w.t))
+    );
+    const name = ch.m.custom ? a.own.cName || "Your projector" : `${ch.m.mfr} ${ch.m.name}`, lens = ch.m.fx || ch.m.custom ? "" : ` with the <b>${esc(ch.l.name.split(" (")[0])}</b> lens`, got = scr && scr.avg ? scr.avg : 0, k = got / S.target;
+    const bright = !got ? "" : k >= 0.97 ? `The image should reach about <b>${fmtL(got, sc.gain)}</b>. We aimed for ${fmtL(S.target, sc.gain)}, so it is <span class="ok">bright enough</span>.` : `The image should reach about <b>${fmtL(got, sc.gain)}</b>, and this light needs about ${fmtL(S.target, sc.gain)}, so it will look <span class="${k > 0.75 ? "warn" : "bad"}">${k > 0.75 ? "a little dim" : "dim"}</span>. An image about ${fmtLen(chordOf(sc) * Math.sqrt(k))} wide would be bright enough, or make the room darker.`;
+    return `<p>${two ? "Two of the" : a.kind === "own" ? "" : "We chose the"} <b>${esc(name)}</b> (${(+ch.m.lm).toLocaleString()} lumens${two ? " each" : ""})${lens}${a.kind === "own" ? ` can fill an image` : " for an image"} <b>${img}</b>.</p>
+    <p>${bright}</p>
+    <p>${two ? "Each stands" : "It stands"} <b>${dist ? fmtLen(dist) : "—"}</b> from the middle of the image, with the lens ${fmtLen(p.h)} up${q ? ` (throw ratio ${q.tr.toFixed(2)}:1)` : ""}.</p>
+    ${flags.length ? `<ul class="wzflags">${flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+    <p class="note">These are planning estimates. Confirm the lens and distance with the maker’s calculator before you buy or rent.</p>`;
   }
   function wzCard(title, desc, on, fn, dis) {
     const b = el("button", "wzcard");
@@ -14022,13 +15535,48 @@ textarea.notes {
   }
   function openWizard() {
     if (!WZ) WZ = Object.assign(wzDefaults(), S && S.wizard ? { ...S.wizard, step: 0 } : {});
+    WZ.own = { ...wzDefaults().own, ...WZ.own };
     WZ.step = 0;
+    WZ.kept = null;
+    if (WZ.aspect === "art" && !(WZ.art && IMGS[WZ.art.key])) Object.assign(WZ, { art: null, aspect: "16:9" });
     markWizardSeen();
     wzRender();
   }
   function wzClose() {
     $("#modal").hidden = true;
     markWizardSeen();
+  }
+  function ownFields(a) {
+    const o = a.own, w = el("div", "grid2"), list2 = sel(o, "model", modelOptions(), {
+      id: "wz-own",
+      on: "none",
+      after: () => {
+        o.lens = defaultLens2(modelOf2({ ...newProjector(), ...o }));
+        wzRender();
+      }
+    });
+    w.append(
+      fld("Find it in the list", modelSearch(list2, "wz-find"), { wide: true }),
+      fld("Your projector", list2, { wide: true })
+    );
+    if (o.model === "custom")
+      w.append(
+        fld("Lumens", num(o, "cLm", { id: "wz-lm", kind: "n", step: 100, min: 50, max: 1e5, on: "none" })),
+        fld(
+          "Throw ratio, smallest",
+          num(o, "cMin", { id: "wz-min", kind: "n", step: 0.01, min: 0.1, max: 30, on: "none" })
+        ),
+        fld(
+          "Throw ratio, largest",
+          num(o, "cMax", { id: "wz-max", kind: "n", step: 0.01, min: 0.1, max: 30, on: "none" })
+        ),
+        el(
+          "p",
+          "note",
+          "Not in the list? Both figures are in the manual or on the maker’s page. A lens that doesn’t zoom has one throw ratio: type it twice."
+        )
+      );
+    return w;
   }
   function wzRender() {
     const a = WZ;
@@ -14060,13 +15608,20 @@ textarea.notes {
           ["theatre", "Theatre", "A stage with a proscenium and seating"],
           ["outdoor", "Outdoors", "A field, courtyard or building front"],
           ["model", "I have a SketchUp model", "Import your own venue from SketchUp"]
-        ].forEach(([v, t, d]) => g.append(wzCard(t, d, a.space === v, () => set("space", v))));
+        ].forEach(
+          ([v, t, d]) => g.append(
+            wzCard(t, d, a.space === v, () => {
+              if (v === "outdoor" && a.place === "ceiling") a.place = "back";
+              set("space", v);
+            })
+          )
+        );
         if (a.space === "gallery") {
           body.append(el("p", "wzq", "How big is the room?"));
           const g2 = grid();
           Object.entries(WZ_ROOMS).forEach(
             ([k, r]) => g2.append(
-              wzCard(r.t, r.d, a.room === k, () => {
+              wzCard(r.t, `about ${len0(r.W)} × ${len0(r.L)}, ${len0(r.H)} high: ${r.d}`, a.room === k, () => {
                 a.room = k;
                 a.W = r.W;
                 a.L = r.L;
@@ -14107,7 +15662,7 @@ textarea.notes {
           ([v, t, d]) => g.append(
             wzCard(t, d, a.surface === v, () => {
               a.surface = v;
-              if (v !== "floor" && a.place === "down") a.place = "ceiling";
+              if (v !== "floor" && a.place === "down") a.place = a.space === "outdoor" ? "back" : "ceiling";
               if (v === "floor") a.place = "down";
               wzRender();
             })
@@ -14134,15 +15689,46 @@ textarea.notes {
           body.append(r);
           setTimeout(() => setRO("wzu", S.units), 0);
         }
-        body.append(el("p", "wzq", "What shape is the artwork?"));
+        body.append(el("p", "wzq", "What is the artwork?"));
         const g3 = grid();
+        const pick2 = el("input");
+        pick2.type = "file";
+        pick2.accept = IMG_ACCEPT;
+        pick2.addEventListener("change", async () => {
+          const f = pick2.files[0];
+          if (!f) return;
+          try {
+            a.art = await addArtwork(f);
+            a.aspect = "art";
+          } catch (e) {
+            toast(badArtwork(f));
+          }
+          wzRender();
+        });
+        g3.append(
+          wzCard(
+            a.art ? "Your artwork" : "Choose a file",
+            a.art ? `${a.art.name}. Press to choose another` : "a picture or video, to see it in the space",
+            a.aspect === "art",
+            () => pick2.click()
+          )
+        );
         [
-          ["16:9", "Widescreen 16:9", "most video"],
-          ["4:3", "4:3", "older video, many photos"],
+          ["16:9", "Widescreen", "16:9, most video"],
+          ["4:3", "Standard", "4:3, older video, many photos"],
           ["1:1", "Square", "1:1"],
           ["2.39:1", "Cinema wide", "2.39:1"],
+          ["32:9", "Very wide", "32:9, like two widescreens side by side"],
           ["9:16", "Portrait", "9:16, phone-shaped"]
-        ].forEach(([v, t, d]) => g3.append(wzCard(t, d, a.aspect === v, () => set("aspect", v))));
+        ].forEach(
+          ([v, t, d]) => g3.append(
+            wzCard(t, d, a.aspect === v, () => {
+              a.art = null;
+              set("aspect", v);
+            })
+          )
+        );
+        body.append(el("p", "note", "No file yet? Pick its shape. Files stay in this browser and are never uploaded."));
       } else if (a.step === 2) {
         body.append(el("p", "wzq", "How much light will be in the room?"));
         const g = grid();
@@ -14162,10 +15748,29 @@ textarea.notes {
           ["ceiling", "On the ceiling, angled", "hung from the ceiling to one side"]
         ] : [
           ["back", "Behind the audience", "at the back of the room, on a shelf or stand above heads"],
-          ["ceiling", "On the ceiling", "hung upside down between the audience and the image"],
+          ...a.space === "outdoor" ? [] : [["ceiling", "On the ceiling", "hung upside down between the audience and the image"]],
           ["close", "Close to the wall", "a short-throw projector just in front of the image"]
         ];
         opts.forEach(([v, t, d]) => g.append(wzCard(t, d, a.place === v, () => set("place", v))));
+        body.append(el("p", "wzq", "Which projector?"));
+        const g2 = grid();
+        [
+          ["everyday", "Suggest an everyday one", "home, office and classroom models: easier to buy or borrow"],
+          ["any", "Any, including rental", "the big ones too, for large or bright rooms"],
+          ["own", "I already have one", "see what it can do in this room"]
+        ].forEach(([v, t, d]) => g2.append(wzCard(t, d, a.kind === v, () => set("kind", v))));
+        if (a.kind === "own") body.append(ownFields(a));
+        body.append(el("p", "wzq", "How many projectors?"));
+        const g3 = grid();
+        g3.append(
+          wzCard("One", "the simplest to set up", a.count !== 2, () => set("count", 1)),
+          wzCard(
+            "Two side by side",
+            "for a very wide image: each shows half, blended in the middle",
+            a.count === 2,
+            () => set("count", 2)
+          )
+        );
       } else {
         const r = el("div", "wzresult");
         r.innerHTML = wzWhy(a);
@@ -14178,9 +15783,7 @@ textarea.notes {
             const u = btn("Use this instead", () => {
               WZ.pick = c;
               wzBuild(a, WZ.sc, WZ.spot, c);
-              changed("obj");
-              buildObjects();
-              compute();
+              wzSettle(a, WZ.sc);
               wzRender();
             });
             const why = c.m.lm > WZ.pick.m.lm * 1.4 ? "brighter, more headroom" : c.m.lm < WZ.pick.m.lm * 0.75 ? "smaller and lighter, less headroom" : "similar brightness";
@@ -14246,6 +15849,8 @@ textarea.notes {
           btn(
             "Build my mockup",
             () => {
+              if (a.own.cMax < a.own.cMin) [a.own.cMin, a.own.cMax] = [a.own.cMax, a.own.cMin];
+              if (WZ.kept == null) WZ.kept = keepMine();
               wzRun(a);
               a.step = 4;
               wzRender();
@@ -14270,8 +15875,10 @@ textarea.notes {
             () => {
               wzClose();
               setCam("orbit");
+              setView("content");
               setTab(WZ.pick ? "proj" : "scr");
               save();
+              if (WZ.kept) toast("Your earlier plan is in Save and open.");
             },
             "btn pri"
           )
@@ -14287,108 +15894,23 @@ textarea.notes {
       if (e.target.id === "modal") e.target.hidden = true;
     });
     $("#wizBtn").addEventListener("click", () => openWizard());
+    $("#keysBtn").addEventListener("click", openKeys);
     $("#viewMode").after(help("heat"));
     $("#lumUnit").after(help("nits"));
-    $("#fileBtn").addEventListener(
-      "click",
-      () => openModal("Save or load a plan", (b) => {
-        b.append(
-          el(
-            "p",
-            "note",
-            "Your plan is kept in this browser automatically. To move it elsewhere, copy the plan code below and paste it back in later, or load a .json plan file."
-          )
-        );
-        const ta = el("textarea");
-        ta.id = "f-plan-json";
-        ta.value = JSON.stringify(S, null, 1);
-        b.append(ta);
-        const r = el("div", "row");
-        r.append(
-          btn("Copy plan code", () => {
-            copyText(ta.value);
-          }),
-          btn(
-            "Load from text above",
-            () => {
-              try {
-                const o = JSON.parse(ta.value);
-                setS(Object.assign(baseState(), o));
-                $("#modal").hidden = true;
-                afterLoad();
-              } catch (e) {
-                toast("That text isn’t a valid plan. Paste the full plan code, starting with {");
-              }
-            },
-            "btn sm pri"
-          )
-        );
-        const fi = el("input");
-        fi.type = "file";
-        fi.accept = ".json,application/json";
-        fi.id = "f-plan-file";
-        fi.addEventListener("change", () => {
-          const f = fi.files[0];
-          if (!f) return;
-          const rd = new FileReader();
-          rd.onload = () => {
-            ta.value = rd.result;
-          };
-          rd.readAsText(f);
-        });
-        const fl = el("label", "fld");
-        fl.append(el("span", "", "Open a plan file"), fi);
-        b.append(r, fl);
-        const r22 = el("div", "row");
-        r22.append(
-          btn(
-            "Start empty room",
-            () => {
-              setS(freshState());
-              S.name = "New gallery";
-              $("#modal").hidden = true;
-              afterLoad();
-            },
-            "btn sm danger"
-          )
-        );
-        b.append(r22);
-      })
-    );
+    $("#fileBtn").addEventListener("click", openFiles);
+    $("#shareBtn").addEventListener("click", openShare);
+    $("#undoBtn").addEventListener("click", () => undo(-1));
+    $("#redoBtn").addEventListener("click", () => undo(1));
     $("#resetBtn").addEventListener(
       "click",
-      () => openModal("Reset the plan", (b) => {
-        b.append(
-          el(
-            "p",
-            "note",
-            "This replaces the current plan with a basic interior gallery: a 12 × 9 × 4 m room, one 6 m 16:9 wall screen, one projector aimed and zoomed to fill it, and two visitors. Copy your plan code from Save / load first if you want to keep it."
-          )
-        );
-        const r = el("div", "row");
-        r.append(
-          btn(
-            "Reset to basic gallery",
-            () => {
-              preset("basic");
-              $("#modal").hidden = true;
-              afterLoad();
-            },
-            "btn sm pri"
-          ),
-          btn("Cancel", () => {
-            $("#modal").hidden = true;
-          })
-        );
-        b.append(r);
-      })
+      () => replacePlan(() => preset("basic"), "Started again from the basic gallery")
     );
     $("#presetSel").addEventListener("change", (e) => {
-      const v = e.target.value;
+      const v = e.target.value, name = e.target.selectedOptions[0].textContent;
       if (!v) return;
-      preset(v);
+      replacePlan(() => preset(v), `Loaded “${name}”`);
+      markExample();
       e.target.value = "";
-      afterLoad();
     });
     $("#sceneName").addEventListener("input", (e) => {
       S.name = e.target.value;
@@ -14397,6 +15919,7 @@ textarea.notes {
     document.querySelectorAll("#unitsSeg button").forEach(
       (b) => b.addEventListener("click", () => {
         S.units = b.dataset.v;
+        saveUnits(S.units);
         syncHeader();
         save();
         render();
@@ -14410,6 +15933,31 @@ textarea.notes {
       save();
       render();
     });
+  }
+  var CONTROLS = [
+    ["Look around", "Drag empty space"],
+    ["Slide the view", "Shift + drag, or drag with the right button"],
+    ["Zoom", "Scroll, or pinch"],
+    ["See everything", "Show all, or Shift + Z"],
+    ["Change something", "Click it. Drag to move it"],
+    ["Move two things together", "Click one, then Shift + click the other"],
+    ["Let go of the selection", "Click empty space"],
+    ["Move the camera", "W A S D, and Q or E for down or up"],
+    ["Undo, redo", "Ctrl or Command + Z, and with Shift to redo"],
+    ["Cancel a drag or a tool", "Escape"]
+  ];
+  function openKeys() {
+    openModal(
+      "Mouse and keyboard",
+      (b) => b.append(
+        el("table", "keys", CONTROLS.map(([a, k]) => `<tr><th scope="row">${a}</th><td>${k}</td></tr>`).join("")),
+        el(
+          "p",
+          "note",
+          "It works like SketchUp: O, H and Z switch to Orbit, Pan and Zoom, and Space goes back to Select."
+        )
+      )
+    );
   }
   function setView(v) {
     S.view = v;
@@ -14427,7 +15975,8 @@ textarea.notes {
     $("#lumUnit").value = S.lumUnit;
     $("#beamBtn").setAttribute("aria-pressed", S.beams ? "true" : "false");
   }
-  function afterLoad() {
+  function afterLoad(keepCam) {
+    S.units = loadUnits();
     setTimeout(loadContent, 0);
     mergeLib2(S.lib);
     withDefaults(S);
@@ -14444,7 +15993,7 @@ textarea.notes {
     });
     syncHeader();
     dirty.surf = dirty.objs = dirty.compute = true;
-    setCam("orbit");
+    if (keepCam !== true) setCam("orbit");
     save();
     render();
   }
@@ -14553,11 +16102,13 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
 <footer class="sh-foot">Planning estimates made with BeamerBuddy. Lumens are rated values derated ${S.derate}% for calibration and ageing. Confirm lens choice and shift range with the manufacturers’ lens calculators before ordering.</footer>
 </article>`;
   }
-  function openSheet() {
+  var openSheet = () => showSheet(sheetHTML());
+  function showSheet(html) {
     const sh = $("#sheet");
-    sh.innerHTML = sheetHTML();
+    sh.innerHTML = html;
     sh.hidden = false;
     sh.scrollTop = 0;
+    $("#app").inert = true;
     document.body.classList.add("printing");
     $("#modal").hidden = true;
     sh.querySelector('[data-sh="close"]').focus();
@@ -14566,7 +16117,101 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const sh = $("#sheet");
     sh.hidden = true;
     sh.innerHTML = "";
+    $("#app").inert = false;
     document.body.classList.remove("printing");
+  }
+
+  // src/ui/panels/install.js
+  function initInstall() {
+    $("#installBtn").addEventListener("click", openInstall);
+  }
+  function openInstall() {
+    if (S.projectors.length) showSheet(installHTML());
+    else
+      openModal(
+        "Install sheet",
+        (b) => b.append(el("p", "", "Add a projector first: this sheet shows where each one goes."))
+      );
+  }
+  var f1 = (n) => n.toFixed(1);
+  var text = (x, y, t, a = "middle", c = "") => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${a}" class="${c}">${esc(t)}</text>`;
+  var line = (a, b, c) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" class="${c}"/>`;
+  var svg = (w, h, body, label) => `<svg class="in-draw" viewBox="0 0 ${f1(w)} ${f1(h)}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+  function planSVG() {
+    const { W, L } = siteDims(), k = Math.min(620 / W, 560 / L), pad = 34, at = (x, z) => [pad + x * k, pad + z * k], pts2 = roomPts() || [
+      [0, 0],
+      [W, 0],
+      [W, L],
+      [0, L]
+    ];
+    let b = `<polygon points="${pts2.map(([x, z]) => at(x, z).map(f1).join(",")).join(" ")}" class="wall"/>`;
+    b += text(pad + W * k / 2, pad - 12, `Front · ${fmtLen(W)}`);
+    b += `<g transform="translate(${pad - 12} ${f1(pad + L * k / 2)}) rotate(-90)">${text(0, 0, fmtLen(L))}</g>`;
+    S.screens.forEach((s) => {
+      const top = [];
+      for (let i = 0; i <= 12; i++) top.push(screenWorld(s, i / 12, 0).p);
+      for (let i = 12; i >= 0; i--) top.push(screenWorld(s, i / 12, 1).p);
+      b += `<polygon points="${top.map((p) => at(p.x, p.z).map(f1).join(",")).join(" ")}" class="scr"/>`;
+      const c = screenWorld(s, 0.5, 0.5).p, [x, y] = at(c.x, c.z);
+      b += text(x, y + 16, s.name);
+    });
+    S.projectors.forEach((p) => {
+      const st = stats.proj[p.id], o = lensPos(p), a = at(o.x, o.z);
+      if (st && st.q && st.dist) {
+        const { f, r, Wc, cx } = st.q, end2 = (u) => {
+          const e = o.clone().addScaledVector(f, st.dist).addScaledVector(r, (cx + u * Wc) * st.dist);
+          return at(e.x, e.z);
+        };
+        b += line(a, end2(-0.5), "beam") + line(a, end2(0.5), "beam");
+      }
+      b += line(a, at(0, o.z), "dim") + line(a, at(o.x, 0), "dim");
+      b += `<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="6" class="proj"/>` + text(a[0] + 10, a[1] + 16, p.name, "start", "b");
+    });
+    return svg(W * k + pad * 2, L * k + pad * 2, b, "Floor plan with the position of each projector and screen");
+  }
+  function sideSVG(p, s) {
+    const o = lensPos(p), mid = screenWorld(s, 0.5, 0.5).p, lo = screenWorld(s, 0.5, 0).p, hi = screenWorld(s, 0.5, 1).p, run = Math.hypot(o.x - mid.x, o.z - mid.z), dir = V(o.x - mid.x, 0, o.z - mid.z).multiplyScalar(run ? 1 / run : 0), y0 = Math.min(floorY(o.x, o.z), floorY(mid.x, mid.z)), top = Math.max(o.y, hi.y, lo.y) - y0, along2 = (q) => (q.x - mid.x) * dir.x + (q.z - mid.z) * dir.z, back = Math.min(along2(lo), along2(hi), 0), k = Math.min(520 / Math.max(run - back, 0.5), 190 / Math.max(top, 0.5)), L = 70, at = (d, y) => [L + (d - back) * k, 22 + (top - (y - y0)) * k], lens = at(run, o.y), floor = at(run, floorY(o.x, o.z)), a = at(along2(lo), lo.y), b = at(along2(hi), hi.y);
+    let g = line(at(back - 20 / k, y0), at(run + 40 / k, y0), "wall");
+    g += line(a, b, "scr") + line(lens, a, "beam") + line(lens, b, "beam") + line(lens, floor, "dim");
+    g += `<circle cx="${f1(lens[0])}" cy="${f1(lens[1])}" r="6" class="proj"/>`;
+    g += text(lens[0] + 10, (lens[1] + floor[1]) / 2 + 4, fmtLen(o.y - floorY(o.x, o.z)), "start");
+    if (s.tilt === 0)
+      g += text(b[0] - 8, b[1] + 4, fmtLen(hi.y - y0), "end") + text(a[0] - 8, a[1] + 4, fmtLen(lo.y - y0), "end");
+    g += text((at(0, 0)[0] + lens[0]) / 2, at(0, y0)[1] + 18, `${fmtLen(run)} along the floor`);
+    return svg(at(run, 0)[0] + 90, 22 + top * k + 28, g, `Side view of ${p.name}`);
+  }
+  function projHTML(p) {
+    const st = stats.proj[p.id];
+    if (!st || !st.q) return "";
+    const q = st.q, s = st.tgt && st.tgt.kind === "screen" && st.tgt.ref || S.screens.find((x) => x.id === p.target), row = (a, b) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`, turn2 = (v, neg, pos) => Math.abs(v) < 0.05 ? "none" : `${Math.abs(v).toFixed(1)}° ${v < 0 ? neg : pos}`;
+    const bad = projWarnings(p);
+    return `<section class="in-proj"><h2>${esc(p.name)}</h2>
+${s ? sideSVG(p, s) : ""}
+<div class="sh-tbl"><table><tbody>
+${row("Projector", `${esc(q.m.mfr === "Other" ? "" : q.m.mfr)} ${esc(q.m.name)}`)}
+${row("Lens", `${esc(q.lens.custom ? p.cLensName || "Custom lens" : q.lens.name)}, set to a throw ratio of <b>${q.tr.toFixed(2)}:1</b>`)}
+${row("Mounting", esc(MOUNTS.find((m) => m[0] === mountOf(p))[1]))}
+${row("Lens height above the floor", `<b>${fmtLen(lensPos(p).y - floorY(p.x, p.z))}</b>`)}
+${dimsFor({ id: p.id, pos: projCenter(p) }, true).filter((d) => d.k !== "y").map((d) => row(esc(d.row[0]) + " (projector body, centre)", d.row[1])).join("")}
+${row("Lens to the image, straight line", `<b>${st.dist ? fmtLen(st.dist) : "—"}</b>`)}
+${row("Picture size there", st.dist ? `${fmtLen(q.Wc * st.dist)} × ${fmtLen(q.Hc * st.dist)}` : "—")}
+${s ? row("Falls on", `${esc(s.name)}, ${fmtLen(chordOf(s))} × ${fmtLen(chordHOf(s))}`) : ""}
+${row("Tilt", turn2(p.pitch, "down", "up"))}
+${row("Lens shift", `${pctS(p.shiftV)} up or down, ${pctS(p.shiftH)} sideways`)}
+${row("Light output", `${p.out}%`)}
+${p.ks ? row("Keystone correction", "on") : ""}
+</tbody></table></div>
+${bad.length ? `<ul class="sh-warn">${bad.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("")}</ul>` : ""}</section>`;
+  }
+  function installHTML() {
+    const date = (/* @__PURE__ */ new Date()).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+    return `<div class="sh-bar"><b>Install sheet</b><span>Print it, or choose “Save as PDF” in the print dialog.</span><span class="sp"></span><button class="btn pri" type="button" data-sh="print">Print / save PDF</button><button class="btn" type="button" data-sh="close">Close</button></div>
+<article class="sh-page">
+<header class="sh-head"><div><div class="sh-kicker">Install sheet</div><h1>${esc(S.name || "Untitled plan")}</h1><div class="sh-meta">${date} · ${esc(venueText())}</div></div></header>
+<figure>${planSVG()}<figcaption>Floor plan, to scale. Dots mark the lens; dashed lines run to the left and front edges of the space.</figcaption></figure>
+${S.projectors.filter((p) => p.on !== false).map(projHTML).join("")}
+<footer class="sh-foot">Planning estimates made with BeamerBuddy. Measure the room and check each distance with the manufacturer’s lens calculator before drilling or hanging anything. This sheet doesn’t cover rigging, load or electrical safety.</footer>
+</article>`;
   }
 
   // src/ui/panels/options.js
@@ -14722,7 +16367,6 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
           () => {
             S.options = S.options.filter((x) => x !== o);
             if (S.activeOpt === o.id) S.activeOpt = null;
-            (o.plan.projectors || []).forEach((p) => dropImg(p.img));
             $("#modal").hidden = true;
             save();
             render();
@@ -14874,12 +16518,15 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   function renderProposal() {
     const P = S.proposal;
-    const s = sec("Proposal sheet", [btn("Open proposal sheet", openSheet, "btn sm pri")]);
+    const s = sec("Sheets to print", [
+      btn("Proposal sheet", () => openSheet(), "btn sm pri"),
+      btn("Install sheet", openInstall)
+    ]);
     s.append(
       el(
         "p",
         "note",
-        "A printable page for a curator, venue or funder: renders of the space with the artwork, the equipment list, how it performs and what still needs checking. Print it or save it as a PDF. Set up the 3D view first; the sheet uses the current camera."
+        "The install sheet gives whoever hangs the projectors their distances and heights. The proposal sheet is a printable page for a curator, venue or funder: renders of the space with the artwork, the equipment list, how it performs and what still needs checking. Print it or save it as a PDF. Set up the 3D view first; the sheet uses the current camera."
       )
     );
     const g = el("div", "grid2");
@@ -14955,7 +16602,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     setCamera(keepCam);
     controls.object = keepObj;
     renderer.setPixelRatio(camMoving ? Math.min(1, FULL_PR) : FULL_PR);
-    resize();
+    resize2();
     if (S.view !== keepV) {
       S.view = keepV;
       compute();
@@ -14969,16 +16616,52 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     if (LIB.projectors.length)
       groups["My equipment"] = LIB.projectors.map((u) => [
         u.id,
-        `${u.mfr ? u.mfr + " " : ""}${u.name} — ${(+u.lm / 1e3).toFixed(1)}k lm`
+        `${u.mfr ? u.mfr + " " : ""}${u.name} — ${(+u.lm).toLocaleString()} lm`
       ]);
     MODELS.forEach((m) => {
       const g = m.mfr + " · " + m.series;
       (groups[g] = groups[g] || []).push([
         m.id,
-        m.custom ? m.name : `${m.name} — ${(m.lm / 1e3).toFixed(m.lm % 1e3 ? 1 : 0)}k lm${m.dis ? " (discontinued)" : ""}`
+        m.custom ? m.name : `${m.mfr} ${m.name} — ${m.lm.toLocaleString()} lm${m.dis ? " (discontinued)" : ""}`
       ]);
     });
     return Object.entries(groups).map(([g, items]) => ({ group: g, items }));
+  }
+  function modelSearch(list2, id) {
+    const q = el("input");
+    q.type = "search";
+    q.id = id;
+    q.placeholder = "Type a maker or model, like Epson";
+    q.setAttribute("aria-label", "Search projectors");
+    const all2 = [...list2.children], none = el("option");
+    none.disabled = true;
+    none.textContent = "No match. Try fewer letters, or choose Custom projector";
+    q.addEventListener("input", () => {
+      const words = q.value.toLowerCase().split(/\s+/).filter(Boolean), keep = list2.value;
+      let n = 0;
+      list2.replaceChildren(
+        ...all2.flatMap((g) => {
+          const own = g.cloneNode(false);
+          own.append(
+            ...[...g._all || (g._all = [...g.children])].filter((o) => {
+              const t = `${g.label} ${o.textContent}`.toLowerCase();
+              return words.every((w) => t.includes(w));
+            })
+          );
+          n += own.children.length;
+          return own.children.length ? [own] : [];
+        })
+      );
+      if (!n) list2.append(none);
+      list2.size = words.length ? Math.min(8, Math.max(3, n + list2.children.length)) : 0;
+      list2.value = keep;
+    });
+    q.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "Enter") return;
+      e.preventDefault();
+      list2.focus();
+    });
+    return q;
   }
   function zoomSlider(p, id) {
     const zr = el("input");
@@ -15048,7 +16731,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       mid.style.minWidth = "0";
       mid.append(
         el("div", "nm", esc(p2.name) + (p2.on ? "" : ' <span class="muted">(off)</span>')),
-        el("div", "sub", esc(m2.name))
+        el("div", "sub", esc(m2.custom || m2.mfr === "My equipment" ? m2.name : `${m2.mfr} ${m2.name}`))
       );
       const ro = el("div", "ro");
       ro.dataset.ro = "plist-" + p2.id;
@@ -15056,8 +16739,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       it.addEventListener("click", () => select("proj", p2.id));
       list2.append(it);
     });
-    if (!S.projectors.length)
-      list2.append(el("p", "note", "No projectors yet. Add one, then aim it at a screen with “Aim at target”."));
+    if (!S.projectors.length) list2.append(el("p", "note", "No projectors yet. Add one, then press “Fill the screen”."));
     s.append(list2);
     panel.append(s);
     const p = S.sel && S.sel.kind === "proj" && S.projectors.find((x) => x.id === S.sel.id);
@@ -15080,7 +16762,6 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         "Delete",
         () => {
           S.projectors = S.projectors.filter((x) => x !== p);
-          dropImg(p.img);
           S.sel = null;
           changed("obj");
           render();
@@ -15106,23 +16787,20 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       p.color = cl.value;
       changed("obj");
     });
-    g.append(fld("Name", nm), fld("Colour", cl));
-    g.append(fld(`Cost (${S.currency || "$"}, optional)`, costIn(p)));
+    g.append(fld("Name", nm, { wide: true }));
+    const models = sel(p, "model", modelOptions(), {
+      on: "obj",
+      after: () => {
+        const mm = modelOf2(p);
+        p.lens = defaultLens2(mm);
+        p.shiftV = restShift(mm, lensOf2(p));
+        p.shiftH = 0;
+        render();
+      }
+    });
     g.append(
-      fld(
-        "Make & model",
-        sel(p, "model", modelOptions(), {
-          on: "obj",
-          after: () => {
-            const mm = modelOf2(p);
-            p.lens = defaultLens2(mm);
-            p.shiftV = restShift(mm, lensOf2(p));
-            p.shiftH = 0;
-            render();
-          }
-        }),
-        { wide: true }
-      )
+      fld("Find a projector", modelSearch(models, "f-" + p.id + "-find"), { wide: true }),
+      fld("Make & model", models, { wide: true })
     );
     if (m.custom) {
       const cn = el("input");
@@ -15227,11 +16905,11 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       )
     );
     const tsel = sel(p, "target", targetOptions(p), {});
-    const pos = sec("Position & aim");
+    const pos = sec("Position"), fine = el("div", "sec");
     const g2 = el("div", "grid3");
     g2.append(
-      fld("X", num(p, "x", { min: -500, max: 1500 })),
-      fld("Z", num(p, "z", { min: -500, max: 1500 })),
+      fld("Left to right (X)", num(p, "x", { min: -500, max: 1500 })),
+      fld("Front to back (Z)", num(p, "z", { min: -500, max: 1500 })),
       fld("Height above ground", num(p, "h", { min: -5, max: 100 }))
     );
     if (S.mode === "theatre" && S.th.bal)
@@ -15279,7 +16957,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     });
     g2.append(
       fld(
-        "Yaw °",
+        "Turn (yaw) °",
         num(p, "yaw", {
           kind: "n",
           step: 0.5,
@@ -15288,33 +16966,35 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         })
       ),
       fld(
-        "Pitch °",
+        "Tilt (pitch) °",
         num(p, "pitch", {
           kind: "n",
           step: 0.5,
           min: -90,
           max: 90
         })
-      ),
-      fld("Roll °", roll)
+      )
     );
+    pos.append(g2, chk(p, "on", "Projector on", { on: "obj" }));
     const { ss, shV, shH, vLabel, hLabel } = shiftFields(p, m, lens);
-    g2.append(
+    const g4 = el("div", "grid2");
+    g4.append(
       fld(vLabel, shV),
       fld(hLabel, shH),
-      fld("Light output %", num(p, "out", { kind: "n", step: 1, min: 1, max: 100 }))
+      fld("Light output %", num(p, "out", { kind: "n", step: 1, min: 1, max: 100 })),
+      fld("Roll °", roll)
     );
-    pos.append(g2);
+    fine.append(g4);
     if (ss && ss.fixed)
-      pos.append(
+      fine.append(
         el(
           "p",
           "note",
-          `Fixed lens offset${m.off != null ? ` (${m.off}% projection offset)` : ""}: the image centre sits ${ss.base}% of the image height above the lens axis (below it when hung upside down). There is no lens shift: “Place level for target” positions it the way it would be installed, while “Aim at target” tilts it instead (which adds keystone).`
+          `Fixed lens offset${m.off != null ? ` (${m.off}% projection offset)` : ""}: the image centre sits ${ss.base}% of the image height above the lens axis (below it when hung upside down). There is no lens shift: “Place level” positions it the way it would be installed, while “Aim only” tilts it instead (which adds keystone).`
         )
       );
     else if (ss)
-      pos.append(
+      fine.append(
         el(
           "p",
           "note",
@@ -15322,92 +17002,73 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         )
       );
     else
-      pos.append(
+      fine.append(
         el("p", "note", "This lens’s shift range isn’t in the catalog, so shift isn’t limited. Check the lens spec.")
       );
     const sm = el("div", "shiftmeter");
     sm.dataset.ro = "pshift";
-    pos.append(sm);
+    fine.append(sm);
     const yn = (v) => v === false ? '<span class="bad">no</span>' : v ? '<span class="ok">yes</span>' : "not listed";
-    pos.append(
+    fine.append(
       el(
         "p",
         "note",
         o ? `Mounting for the ${esc(m.name)}: ceiling ${yn(o.ceil)} · portrait ${yn(o.port)} · ${o.free ? "any tilt (360°)" : o.tilt === 0 ? "no tilt" : o.tilt != null ? `tilt up to ±${o.tilt}°` : "tilt limits not listed"}${o.roll != null ? ` · side tilt ±${o.roll}°` : ""}${o.note ? ". " + esc(o.note) : ""}${o.est ? " (estimated)" : ""}.` : `Mounting limits for the ${esc(m.name)} aren’t in the catalog; check the maker’s manual before hanging it upside down or on its side.`
       )
     );
-    pos.append(
+    fine.append(
       el(
         "p",
         "note",
-        "Auto mounting turns the projector portrait for a tall target and hangs it upside down when its lens is above the image, if this model allows it; it re-checks when you move the projector or use Fit to target. Yaw 0° points toward the front (−Z). Pitch is positive upward; −90° points straight down for floor projection. Roll fine-tunes the mount."
+        "Auto mounting turns the projector portrait for a tall target and hangs it upside down when its lens is above the image, if this model allows it; it re-checks when you move the projector or aim it. Yaw 0° points toward the front (−Z). Pitch is positive upward; −90° points straight down for floor projection. Roll fine-tunes the mount."
       )
     );
-    const g3 = el("div", "grid2");
-    g3.append(
-      fld(
-        "Content aspect",
-        sel(
-          p,
-          "content",
-          [
-            ["native", "Native chip"],
-            ["1.78", "16:9"],
-            ["1.6", "16:10"],
-            ["1.33", "4:3"],
-            ["1.85", "1.85:1 flat"],
-            ["2.39", "2.39:1 scope"],
-            ["1", "1:1"],
-            ["0.5625", "9:16 portrait"],
-            ["3.56", "32:9"]
-          ],
-          {}
-        )
-      ),
-      fld("Target surface", tsel)
+    const g3 = el("div", "grid2"), shapes = [
+      ["native", "The projector’s full frame"],
+      ["1.78", "16:9"],
+      ["1.6", "16:10"],
+      ["1.33", "4:3"],
+      ["1.85", "1.85:1 flat"],
+      ["2.39", "2.39:1 scope"],
+      ["1", "1:1"],
+      ["0.5625", "9:16 portrait"],
+      ["3.56", "32:9"]
+    ];
+    if (!shapes.some(([v]) => v === String(p.content))) shapes.push([String(p.content), `${(+p.content).toFixed(2)}:1`]);
+    g3.append(fld("Artwork shape", sel(p, "content", shapes, {}), { wide: true }));
+    fine.append(g3);
+    fine.append(chk(p, "pastWalls", "Can sit past walls (booth or window)", { on: "obj" }));
+    const fit = sec("Aim and size");
+    fit.append(fld("Aim at", tsel));
+    const r = el("div", "row");
+    r.append(
+      btn("Fill the screen", () => fitProj(p, "fill"), "btn sm pri"),
+      btn("Fit inside the screen", () => fitProj(p, "fit")),
+      btn("Aim only", () => fitProj(p, "aim")),
+      btn("Move back or closer to fill", () => fitProj(p, "move")),
+      btn("Place level", () => fitProj(p, "place"))
     );
-    pos.append(g3);
-    pos.append(chk(p, "on", "Projector on", { on: "obj" }));
-    pos.append(chk(p, "pastWalls", "Can sit past walls (booth or window)", { on: "obj" }));
-    const fit = sec("Fit to target");
+    fit.append(r);
     fit.append(
       el(
         "p",
         "note",
-        "Uses the target surface, or the first screen if set to “whatever the beam hits”. “Place level for target” sets the projector level and square to the surface, at the distance that fills it and the height its lens offset needs, which is how short-throw and ultra-short-throw projectors are installed."
+        "“Place level” stands it square to the screen at the distance and height its lens needs. Short-throw projectors are installed this way."
       )
     );
-    const r = el("div", "row");
-    r.append(
-      btn("Aim at target", () => {
-        fitProj(p, "aim");
-      }),
-      btn("Zoom to fill", () => {
-        fitProj(p, "fill");
-      }),
-      btn("Zoom to fit inside", () => {
-        fitProj(p, "fit");
-      }),
-      btn("Move to fill distance", () => {
-        fitProj(p, "move");
-      }),
-      btn("Place level for target", () => {
-        fitProj(p, "place");
-      })
-    );
-    fit.append(r);
+    const figs = el("div", "sec");
     const out = el("dl", "readout");
     out.dataset.ro = "pread";
-    fit.append(out);
+    figs.append(out);
     const pv = el("p", "verdict");
     pv.dataset.ro = "pverdict";
     e.append(pv);
     const lmn = el("p", "note");
     lmn.dataset.ro = "plm";
-    fit.append(lmn);
+    figs.append(lmn);
     const w = el("ul", "msgs");
     w.dataset.ro = "pwarn";
-    fit.append(w);
+    e.append(w);
     const sug = el("div", "sec");
     sug.dataset.ro = "psug";
     fit.append(sug);
@@ -15421,8 +17082,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       fitProj(p, "fill");
       toast(`${p.name}: ${modelOf2(p).name} with ${lensOf2(p).name.split(" (")[0]}, aimed and zoomed to fill.`);
     });
-    const dm = sec("Dimensions");
-    dm.append(
+    figs.append(
       el(
         "p",
         "note",
@@ -15431,7 +17091,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     );
     const dro = el("dl", "readout");
     dro.dataset.ro = "pdim";
-    dm.append(dro);
+    figs.append(dro);
     const ct = sec("Artwork");
     const im = p.img, ci = im && IMGS[im.key];
     if (im) {
@@ -15462,7 +17122,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       if (f) setContent(p, f);
     });
     const fl = el("label", "fld wide");
-    fl.append(el("span", "", im ? "Replace artwork" : "Choose artwork (JPG, PNG, WebP)"), fi);
+    fl.append(el("span", "", im ? "Replace artwork" : "Choose a picture or video"), fi);
     ct.append(fl);
     ct.addEventListener("dragover", (e2) => {
       if ([...e2.dataTransfer.types].includes("Files")) {
@@ -15481,10 +17141,8 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     });
     if (im)
       ct.append(
-        btn("Remove image", () => {
-          const o2 = p.img;
+        btn("Remove artwork", () => {
           p.img = null;
-          dropImg(o2);
           changed();
           render();
         })
@@ -15493,10 +17151,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       el(
         "p",
         "note",
-        "Drop an image here or choose a file. Show it with Show → Content preview; it also appears on the proposal sheet. The picture fills the projector’s content area without stretching (upside-down hangs are turned upright). Its brightness follows the light that actually lands, with the target luminance as full white. Transparent areas project as black. Images are kept in this browser, not in the plan code."
+        "Or drop the file here. It is shown without stretching, as bright as the light that really lands, and stays in this browser."
       )
     );
-    const kss = sec("Keystone");
+    const kss = el("div", "sec");
     kss.append(chk(p, "ks", "Apply keystone correction", { on: "obj" }));
     const kro = el("dl", "readout");
     kro.dataset.ro = "ksro";
@@ -15508,7 +17166,18 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         "Keystone correction is digital: it squeezes the picture on the chip so it lands square, which costs pixels, and it can’t fix the far side being dimmer. Lens shift moves the picture without losing anything, so level the projector and use shift first where the lens allows it."
       )
     );
-    panel.append(e, groupSec("proj", p), pos, kss, ct, fit, dm);
+    const own = el("div", "grid2");
+    own.append(fld("Colour in the view", cl), fld(`Cost (${S.currency || "$"}, optional)`, costIn(p)));
+    panel.append(
+      e,
+      ct,
+      fit,
+      pos,
+      fold("Lens shift, artwork shape and fine tuning", fine),
+      fold("Keystone correction", kss),
+      fold("Distances and figures", figs),
+      fold("Cost, colour and grouping", own, groupSec("proj", p))
+    );
   }
   function needFor(m, p, s, dist) {
     return throwNeeded(m, p.content === "native" ? null : aspectVal(p.content), chordOf(s), chordHOf(s), dist);
@@ -15551,8 +17220,8 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     if (st && st.tgt && st.tgt.kind === "screen") return st.tgt.ref;
     return S.screens[0] || null;
   }
-  function fitProj(p, mode) {
-    const s = targetScreen(p);
+  function fitProj(p, mode, onto) {
+    const s = onto || targetScreen(p);
     if (!s) {
       toast("Add a screen first");
       return;
@@ -15563,7 +17232,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       const n = screenWorld(s, 0.5, 0.5).n;
       const nh = V(n.x, 0, n.z);
       if (nh.lengthSq() < 1e-6) {
-        toast("The target faces up or down. Use “Aim at target” instead.");
+        toast("The target faces up or down. Use “Aim only” instead.");
         return;
       }
       nh.normalize();
@@ -15750,7 +17419,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       el(
         "p",
         "note",
-        `Each surface point receives E = (lumens ÷ image area at 1 m) × cos(incidence) ÷ (axial distance² × cos(off-axis angle)), summed over every projector that reaches it without being blocked by a screen or a person. Luminance = E × gain ÷ π (nits); 1 fL = 3.426 nits. Lumens are spec values × lens factor × output % × derate. Contrast is (projected + ambient) ÷ ambient luminance. These are planning estimates: confirm lens choice and shift range with the Christie and Barco lens calculators before ordering.`
+        `Each surface point receives E = (lumens ÷ image area at 1 m) × cos(incidence) ÷ (axial distance² × cos(off-axis angle)), summed over every projector that reaches it without being blocked by a screen or a person. Luminance = E × gain ÷ π (nits); 1 fL = 3.426 nits. Lumens are spec values × lens factor × output % × derate. Contrast is (projected + ambient) ÷ ambient luminance. These are planning estimates: confirm lens choice and shift range with the maker’s lens calculator before ordering.`
       )
     );
     panel.append(s4);
@@ -15995,15 +17664,15 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       d: () => "Light in the room that isn’t from the projector: spotlights, exit signs, daylight. It doesn’t make the image dimmer, but it lifts the blacks to grey, so the image looks washed out. Less room light = more contrast."
     },
     derate: {
-      t: "Lumen derate",
-      d: () => "Projectors rarely reach their spec-sheet lumens once colour is calibrated and the lamp or laser ages. The derate scales every projector down to a realistic figure; 80–85% is a common planning number."
+      t: "Real-world light (derate)",
+      d: () => "Projectors rarely reach their spec-sheet lumens once colour is calibrated and the lamp or laser ages. This counts only part of the spec-sheet light; 80–85% is a common planning number."
     },
     uniformity: {
-      t: "Uniformity",
+      t: "Brightness at the corners (uniformity)",
       d: () => "Images are brighter in the middle than at the corners. 90% means the corners get about 90% of the centre’s light."
     },
     gain: {
-      t: "Surface gain",
+      t: "How much a surface reflects (gain)",
       d: () => "How much light a surface reflects back toward the audience, compared with a matte white screen (1.0). White paint is about 0.8–0.9, grey 0.3–0.5, black about 0.05. Higher gain looks brighter."
     },
     contrast: {
@@ -16035,7 +17704,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       d: () => 'When a projector isn’t square to the surface the picture becomes a trapezoid ("keystone") and one side is dimmer. Small angles can be corrected digitally; big ones lose resolution and brightness.'
     },
     content: {
-      t: "Content aspect",
+      t: "Artwork shape",
       d: () => "The shape of your artwork. If it doesn’t match the projector’s chip, the picture uses part of the frame (with black bars) and the rest of the light is wasted."
     },
     edges: {
@@ -16051,7 +17720,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       d: () => "People and objects between a projector and the image block the light. The app checks every person and instrument you place and darkens the patches they shadow."
     },
     quality: {
-      t: "Resolution (sample density)",
+      t: "Accuracy",
       d: () => "How finely the app measures light across surfaces. Fine is more accurate; Draft is faster on slow computers. It doesn’t change the projector."
     },
     guides: {
@@ -16059,23 +17728,23 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       d: () => "Dotted lines on the floor at set distances from the walls, like tape on the floor of the space. Dragged objects snap onto them."
     },
     heat: {
-      t: "Reading the heatmap",
+      t: "Reading the brightness colours",
       d: () => "Colours show how bright each spot looks: dark purple is dim, orange to pale yellow is bright. The ▼ on the scale marks your target; you want the image at or a little above it, and as even as possible."
     }
   };
   var HELP_BY_LABEL = [
     [/^Lumens/, "lumens"],
-    [/^Target \(nits\)/, "target"],
-    [/^Ambient/, "ambient"],
-    [/^Lumen derate/, "derate"],
-    [/^Uniformity/, "uniformity"],
-    [/gain$/i, "gain"],
+    [/^Brightness to aim for/, "target"],
+    [/^Room light/, "ambient"],
+    [/^Real-world light/, "derate"],
+    [/^Brightness at the corners/, "uniformity"],
+    [/\(gain\)$/, "gain"],
     [/^Zoom/, "throw"],
     [/^Lens shift/, "shift"],
     [/^Mounting$/, "mount"],
     [/^Light output/, "output"],
-    [/^Content aspect/, "content"],
-    [/^Resolution/, "quality"]
+    [/^Artwork shape/, "content"],
+    [/^Accuracy/, "quality"]
   ];
   var helpFor = null;
   function closeHelp() {
@@ -16113,7 +17782,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const st = stats.proj[p.id];
     if (!st) return "";
     if (!st.q.on) return '<span class="muted">Switched off.</span>';
-    if (!st.tgt) return '<span class="bad">Not hitting a surface yet.</span> Use “Aim at target”.';
+    if (!st.tgt) return '<span class="bad">Not hitting a surface yet.</span> Use “Fill the screen”.';
     if (st.back) return `<span class="bad">No picture.</span> ${esc(backText(p, st.back))}`;
     const k = st.avg / S.target, b = k >= 1 ? `<span class="ok">Bright enough</span>${k > 1.6 ? " with plenty to spare" : k > 1.15 ? " with some headroom" : ""}` : k >= 0.8 ? `<span class="warn">A little dim</span>, about ${Math.round((1 - k) * 100)}% under the target` : `<span class="bad">Too dim for this light</span>, about ${Math.round((1 - k) * 100)}% under the target`;
     const ang = st.keystone == null ? "" : st.keystone <= 8 ? "square to the surface" : st.keystone <= 20 ? "a little angled to the surface" : '<span class="warn">strongly angled</span>: the image will be keystoned';
@@ -16138,15 +17807,11 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
 
   // src/ui/legend.js
   function drawLegend() {
-    const lg = $("#legend");
+    const lg = $("#legend"), held = lg.contains(document.activeElement) && document.activeElement.id;
     lg.innerHTML = "";
     if (S.view === "lum") {
       const [a, b] = scaleRange();
-      const lt = el(
-        "div",
-        "lbl",
-        S.lumUnit === "lux" ? "Illuminance on surface (lux)" : `Surface luminance (${lumUnitLabel()})`
-      );
+      const lt = el("div", "lbl", S.lumUnit === "lux" ? "Light on the surface (lux)" : `Brightness (${lumUnitLabel()})`);
       lt.append(" ", help("heat"));
       lg.append(lt);
       const c = el("canvas");
@@ -16189,7 +17854,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       });
       lg.append(w);
     } else if (S.view === "edges") {
-      lg.append(el("div", "lbl", "Image edges · line = edge of each picture, tint = covered, deeper tint = overlap"));
+      lg.append(el("div", "lbl", "Edge of each picture · deeper colour where two overlap"));
       const w = el("div", "swatches");
       S.projectors.filter((p) => p.on).forEach((p) => {
         const s = el("span");
@@ -16204,16 +17869,18 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         el(
           "div",
           "lbl",
-          `Content preview · full white = ${Math.round(CEXPN || S.target)} nits${CEXPN > S.target + 0.5 ? " (brightest screen; target " + S.target + ")" : " (target)"}` + (S.projectors.filter((p) => p.on).length > CMAX ? ` · first ${CMAX} projectors shown` : "")
+          `Artwork · white is ${Math.round(CEXPN || S.target)} nits${CEXPN > S.target + 0.5 ? " (aiming for " + S.target + ")" : ""}` + (S.projectors.filter((p) => p.on).length > CMAX ? ` · first ${CMAX} projectors shown` : "")
         )
       );
-      lg.append(
-        el(
-          "div",
-          "note",
-          "Projectors without an image show plain white. Brightness follows falloff, overlap and shadows."
-        )
-      );
+      if (!S.projectors.some((p) => p.img)) {
+        lg.append(el("div", "note", "Projectors without artwork show plain white."));
+        if (S.projectors.length && !VIEWONLY) lg.append(btn("Add artwork", pickArtwork, "btn sm pri"));
+      }
+      if (hasVideo()) {
+        const b = btn(playing ? "Pause video" : "Play video", () => setPlaying(!playing));
+        b.id = "playBtn";
+        lg.append(b);
+      }
     } else if (S.view === "source") {
       lg.append(el("div", "lbl", "Brightest projector on each point"));
       const w = el("div", "swatches");
@@ -16226,12 +17893,20 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       });
       lg.append(w);
     } else {
-      lg.append(el("div", "lbl", "Realistic glow · includes ambient light"));
+      lg.append(el("div", "lbl", "Realistic glow, with the room light"));
     }
     const sh = el("div", "note");
     sh.style.marginTop = "4px";
-    sh.textContent = `Darkened patches = ${S.furniture ? "shadows of people and furniture" : "people shadows"}`;
+    sh.textContent = `Dark patches are shadows of ${S.furniture ? "people and furniture" : "people"}`;
     lg.append(sh);
+    if (held) document.getElementById(held)?.focus();
+  }
+  function pickArtwork() {
+    const sel2 = S.sel && S.sel.kind === "proj" && S.projectors.find((p2) => p2.id === S.sel.id), p = sel2 || S.projectors[0], f = el("input");
+    f.type = "file";
+    f.accept = IMG_ACCEPT;
+    f.addEventListener("change", () => f.files[0] && setContent(p, f.files[0]));
+    f.click();
   }
 
   // src/ui/panels/furniture.js
@@ -17095,7 +18770,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         fld("Width", num(r, "w", { min: 0.2, max: 40, on: "surf" })),
         fld("Depth", num(r, "d", { min: 0.2, max: 40, on: "surf" })),
         fld("Height", num(r, "h", { min: 0.05, max: 5, on: "surf" })),
-        fld("Surface gain", num(r, "gain", { kind: "n", step: 0.02, min: 0, max: 2, on: "surf" }))
+        fld("Surface reflects (gain)", num(r, "gain", { kind: "n", step: 0.02, min: 0, max: 2, on: "surf" }))
       );
       g3.append(
         fld("X (centre)", num(r, "x", { min: -500, max: 1500, on: "surf" })),
@@ -17446,7 +19121,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     }
   }
   var step = () => S.units === "m" ? 0.1 : 0.25 / FT;
-  var snap = (v) => Math.round(v / step()) * step();
+  var snap2 = (v) => Math.round(v / step()) * step();
   function pick(e) {
     setMouse(e);
     const p = V();
@@ -17461,8 +19136,8 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     }
     if (e.altKey) return { at: [p.x, p.z] };
     const last2 = pts[pts.length - 1];
-    if (!last2) return { at: [snap(p.x), snap(p.z)] };
-    const a = Math.round(Math.atan2(p.z - last2[1], p.x - last2[0]) / (Math.PI / 12)) * (Math.PI / 12), l = snap(Math.hypot(p.x - last2[0], p.z - last2[1]));
+    if (!last2) return { at: [snap2(p.x), snap2(p.z)] };
+    const a = Math.round(Math.atan2(p.z - last2[1], p.x - last2[0]) / (Math.PI / 12)) * (Math.PI / 12), l = snap2(Math.hypot(p.x - last2[0], p.z - last2[1]));
     return { at: [last2[0] + l * Math.cos(a), last2[1] + l * Math.sin(a)] };
   }
   function drawDown(e) {
@@ -19859,6 +21534,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
         return;
       }
       setMouse(e);
+      if (VIEWONLY) return;
       const hit = ray.intersectObjects(pickables, false)[0];
       if (!hit) {
         if (e.button === 0 && e.isPrimary) emptyDown = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -19959,15 +21635,21 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       } catch (e) {
       }
     });
-    const vm = $("#viewMenu");
-    document.addEventListener("pointerdown", (e) => {
-      if (vm.open && !vm.contains(e.target)) vm.open = false;
-    });
-    vm.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || !vm.open) return;
-      e.stopPropagation();
-      vm.open = false;
-      $("summary", vm).focus();
+    document.querySelectorAll(".vmenu").forEach((vm) => {
+      document.addEventListener("pointerdown", (e) => {
+        if (vm.open && !vm.contains(e.target) && !e.target.closest(".helppop")) vm.open = false;
+      });
+      vm.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !vm.open) return;
+        e.stopPropagation();
+        vm.open = false;
+        $("summary", vm).focus();
+      });
+      vm.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b || b.classList.contains("helpbtn")) return;
+        if (!b.hasAttribute("aria-pressed") || b.dataset.nav || b.id === "guideBtn") vm.open = false;
+      });
     });
     $("#beamBtn").addEventListener("click", () => {
       S.beams = !S.beams;
@@ -20264,14 +21946,14 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     h.id = "card-title";
     h.textContent = t.obj.name;
     const oid = t.obj.id;
-    const fold = btn("", () => setFolded(!folded), "btn sm ghost cardfold");
-    fold.id = `c-${oid}-fold`;
-    fold.setAttribute("aria-controls", "card-body");
+    const fold2 = btn("", () => setFolded(!folded), "btn sm ghost cardfold");
+    fold2.id = `c-${oid}-fold`;
+    fold2.setAttribute("aria-controls", "card-body");
     const x = btn("×", close, "btn sm ghost cardx");
     x.id = `c-${oid}-close`;
     x.setAttribute("aria-label", "Close (deselect)");
     x.title = "Close (deselect)";
-    head.append(h, fold, x);
+    head.append(h, fold2, x);
     const main = el("div", "cardbody");
     main.id = "card-body";
     main.append(...body);
@@ -20516,7 +22198,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
           }
         })
       ),
-      fld("Screen gain", num(x, "gain", { kind: "n", step: 0.05, min: 0.05, max: 5, on: "surf" }))
+      fld("Screen reflects (gain)", num(x, "gain", { kind: "n", step: 0.05, min: 0.05, max: 5, on: "surf" }))
     );
     g.append(fld(`Cost (${S.currency || "$"}, optional)`, costIn(x)));
     if (x.type === "curved") {
@@ -20581,12 +22263,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     const pos = sec("Placement");
     const g2 = el("div", "grid3");
     g2.append(
-      fld("X (centre)", num(x, "x", { min: -500, max: 1500, on: "surf" })),
-      fld("Z", num(x, "z", { min: -500, max: 1500, on: "surf" })),
+      fld("Left to right (X, centre)", num(x, "x", { min: -500, max: 1500, on: "surf" })),
+      fld("Front to back (Z)", num(x, "z", { min: -500, max: 1500, on: "surf" })),
       fld("Bottom above ground", num(x, "elev", { min: -10, max: 200, on: "surf" }))
     );
     g2.append(
-      fld("Facing (yaw °)", num(x, "yaw", { kind: "n", step: 1, min: -360, max: 360, on: "surf" })),
+      fld("Turn (yaw) °", num(x, "yaw", { kind: "n", step: 1, min: -360, max: 360, on: "surf" })),
       fld("Tilt °", num(x, "tilt", { kind: "n", step: 1, min: -90, max: 90, on: "surf" }))
     );
     pos.append(g2);
@@ -20899,6 +22581,14 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     s.append(h);
     return s;
   }
+  var opened = /* @__PURE__ */ new Set();
+  function fold(title, ...parts) {
+    const d = el("details", "fold");
+    d.open = opened.has(title);
+    d.append(el("summary", "", title), ...parts);
+    d.addEventListener("toggle", () => d.open ? opened.add(title) : opened.delete(title));
+    return d;
+  }
   function btn(t, fn, cls = "btn sm") {
     const b = el("button", cls);
     b.type = "button";
@@ -20927,7 +22617,45 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
 
   // src/ui/dom.js
-  var VIEW_HINT = "Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up";
+  var HINT3 = "Drag to look around · scroll to zoom · click a projector or screen to change it";
+  var VIEW_HINT = HINT3;
+  function initDom() {
+    const h = $("#hint"), x = $("#hintX"), m = $("#modal");
+    try {
+      if (localStorage.getItem("throwline:hintSeen") === "1") {
+        VIEW_HINT = "";
+        view.classList.add("seen");
+      }
+    } catch (e) {
+    }
+    h.textContent = VIEW_HINT;
+    const sync = () => x.hidden = h.textContent !== HINT3;
+    new MutationObserver(sync).observe(h, { childList: true, characterData: true, subtree: true });
+    sync();
+    x.addEventListener("click", () => {
+      VIEW_HINT = "";
+      h.textContent = "";
+      view.classList.add("seen");
+      try {
+        localStorage.setItem("throwline:hintSeen", "1");
+      } catch (e) {
+      }
+    });
+    let back = null;
+    new MutationObserver(() => {
+      const open = !m.hidden, app = $("#app");
+      if (open === app.inert) return;
+      if (open) back = document.activeElement;
+      app.inert = open;
+      if (open) m.querySelector(".box").focus();
+      else if (back && back.isConnected) back.focus();
+    }).observe(m, { attributes: true, attributeFilter: ["hidden"] });
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || m.hidden || !$(".helppop").hidden) return;
+      e.stopImmediatePropagation();
+      m.hidden = true;
+    });
+  }
   var $ = (s, r = document) => r.querySelector(s);
   var el = (t, c, h) => {
     const e = document.createElement(t);
@@ -20936,12 +22664,20 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     return e;
   };
   var esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  function toast(t) {
-    const d = el("div", "chip");
-    d.style.cssText = "position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:var(--ink);border-color:var(--accent);z-index:5;max-width:90%";
-    d.textContent = t;
+  function toast(t, act) {
+    const d = el("div", "chip toast");
+    d.setAttribute("role", "status");
+    view.querySelectorAll(".toast").forEach((x) => x.remove());
     view.append(d);
-    setTimeout(() => d.remove(), 4200);
+    d.append(el("span", "", esc(t)));
+    if (act)
+      d.append(
+        btn(act[0], () => {
+          d.remove();
+          act[1]();
+        })
+      );
+    setTimeout(() => d.remove(), act ? 9e3 : 4200);
   }
   function copyText(t) {
     const done = () => toast("Copied to clipboard");
@@ -20963,9 +22699,12 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
   }
   function openModal(title, fill) {
     const m = $("#modal");
+    const list2 = () => [...m.querySelectorAll("button, input, select, textarea")], was = m.hidden ? null : list2().find((x) => x === document.activeElement), at = was ? list2().indexOf(was) : -1, text2 = was && was.textContent;
     m.innerHTML = "";
     const b = el("div", "box");
+    b.tabIndex = -1;
     b.setAttribute("role", "dialog");
+    b.setAttribute("aria-modal", "true");
     b.setAttribute("aria-label", title);
     const h = el("div", "row");
     h.style.justifyContent = "space-between";
@@ -20980,6 +22719,10 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     b.append(h);
     fill(b);
     m.append(b);
+    if (was) {
+      const same = list2()[at];
+      (same && same.textContent === text2 ? same : b).focus();
+    }
     m.hidden = false;
   }
 
@@ -21030,7 +22773,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       readTheme();
       dirty.objs = dirty.color = dirty.surf = true;
     }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    new ResizeObserver(resize).observe(view);
+    new ResizeObserver(resize2).observe(view);
   }
   function fitCam(c, aspect) {
     if (c.isOrthographicCamera) {
@@ -21068,7 +22811,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
     ].forEach((k) => TC[k] = new THREE.Color(cssVar(k)));
     scene.background = TC["--scene"];
   }
-  function resize() {
+  function resize2() {
     const r = view.getBoundingClientRect();
     renderer.setSize(r.width, r.height, false);
     const a = r.width / Math.max(1, r.height);
@@ -21127,7 +22870,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
       for (let k = 0; k < CMAX; k++) {
         const w = (k < 4 ? "vW0." : "vW1.") + "xyzw"[k % 4];
         f += `  if(${w}>0.){vec3 d=vPos-PL[${k}];float z=dot(d,PF[${k}]);if(z>0.){vec3 hk=PH[${k}]*vec3(vec2(dot(d,PR[${k}]),dot(d,PU[${k}]))/z-PG[${k}].xy,1.);vec2 uv=hk.xy/max(hk.z,1e-6)/PG[${k}].zw*PA[${k}].xy*PA[${k}].z+.5;if(hk.z<=0.)uv=vec2(-1.);
-    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.){float l=${w}*EXP;pic+=texture2D(T[${k}],uv).rgb*l;lit+=l;}}}
+    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.){float l=${w}*EXP;pic+=texture2D(T[${k}],vec2(PC[${k}].x+uv.x*PC[${k}].y,uv.y)).rgb*l;lit+=l;}}}
 `;
       }
     const vf = venue ? `vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));vec3 an=abs(n);float vf=1.;
@@ -21147,7 +22890,7 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
 void main(){vClear=clear;vW0=cw0;vW1=cw1;vCol=color;vec4 wp=modelMatrix*vec4(position,1.);vPos=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
 #include <clipping_planes_vertex>
 }`,
-      fragmentShader: `uniform float EXP;uniform sampler2D T[${CMAX}];uniform vec3 PL[${CMAX}];uniform vec3 PR[${CMAX}];uniform vec3 PU[${CMAX}];uniform vec3 PF[${CMAX}];uniform vec4 PG[${CMAX}];uniform vec4 PA[${CMAX}];uniform mat3 PH[${CMAX}];
+      fragmentShader: `uniform float EXP;uniform sampler2D T[${CMAX}];uniform vec3 PL[${CMAX}];uniform vec3 PR[${CMAX}];uniform vec3 PU[${CMAX}];uniform vec3 PF[${CMAX}];uniform vec4 PG[${CMAX}];uniform vec4 PA[${CMAX}];uniform vec2 PC[${CMAX}];uniform mat3 PH[${CMAX}];
 uniform float AL;uniform float PAT;uniform float GS;
 varying float vClear;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
 #include <clipping_planes_pars_fragment>
@@ -21876,7 +23619,7 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
     const g2 = el("div", "grid2");
     g2.append(
       fld(
-        "Model surface gain",
+        "Model reflects (gain)",
         num(M, "gain", { kind: "n", step: 0.05, min: 0, max: 2, id: "f-model-gain", on: "surf" })
       ),
       fld("Floor search height", num(M, "floorH", { min: 0.2, max: 500, id: "f-model-floorh", on: "model" }))
@@ -22093,11 +23836,13 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
       PF: { value: [] },
       PG: { value: [] },
       PA: { value: [] },
-      PH: { value: [] }
+      PH: { value: [] },
+      PC: { value: [] }
     };
     for (let k = 0; k < CMAX; k++) {
       ["PL", "PR", "PU", "PF"].forEach((n) => CUNI[n].value.push(V(0, 0, 1)));
       CUNI.PH.value.push(new THREE.Matrix3());
+      CUNI.PC.value.push(new THREE.Vector2(0, 1));
       CUNI.PG.value.push(new THREE.Vector4(0, 0, 1, 1));
       CUNI.PA.value.push(new THREE.Vector4(1, 1, 1, 0));
     }
@@ -22114,7 +23859,9 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
       CUNI.PG.value[j].set(q.cx, q.cy, q.Wc, q.Hc);
       if (q.H) CUNI.PH.value[j].set(...q.H);
       else CUNI.PH.value[j].identity();
-      const ia = ci ? ci.w / ci.h : q.Wc / q.Hc, ca = q.Wc / q.Hc;
+      const [from, share] = ci && im.part || [0, 1];
+      CUNI.PC.value[j].set(from, share);
+      const ia = ci ? ci.w * share / ci.h : q.Wc / q.Hc, ca = q.Wc / q.Hc;
       CUNI.T.value[j] = ci ? ci.tex : WHITE;
       CUNI.PA.value[j].set(ia > ca ? 1 : ca / ia, ia > ca ? ia / ca : 1, Math.cos(q.p.roll * D2R) < 0 ? -1 : 1, 0);
     });
@@ -22136,7 +23883,7 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
       else g.setAttribute(n, new THREE.BufferAttribute(a, 4));
     }
   }
-  var IMG_ACCEPT = "image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp";
+  var IMG_ACCEPT = "video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm,.m4v,image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp";
   async function readImg(file) {
     if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name))
       throw new Error("not an image");
@@ -22163,31 +23910,35 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return { tex: t, w: cv.width, h: cv.height, thumb: fitCanvas(cv, 240).toDataURL("image/jpeg", 0.8) };
   }
-  async function setContent(p, file) {
-    try {
-      const { cv, blob } = await readImg(file);
-      const key = uid("img");
-      IMGS[key] = imgEntry(cv);
-      idbPut({ name: file.name, blob }, "img:" + key).catch(() => {
-      });
-      const old = p.img;
-      p.img = { key, name: file.name, w: cv.width, h: cv.height };
-      dropImg(old);
-      changed();
-      if (S.view !== "content") setView("content");
-      render();
-    } catch (e) {
-      toast("Could not read that file. Choose a JPG, PNG or WebP image.");
+  async function addArtwork(file) {
+    const key = uid("img"), video = isVideo(file);
+    let blob = file;
+    if (video) IMGS[key] = await videoEntry(file);
+    else {
+      const r = await readImg(file);
+      blob = r.blob;
+      IMGS[key] = imgEntry(r.cv);
     }
+    idbPut({ name: file.name, blob, at: Date.now() }, "img:" + key).catch(
+      () => toast("This browser had no room to keep that file. It shows now, but choose it again next time.")
+    );
+    const { w, h } = IMGS[key];
+    return { key, name: file.name, w, h, ...video ? { video: true } : {} };
   }
-  function dropImg(im) {
-    const uses = (ps) => (ps || []).some((p) => p.img && p.img.key === im.key);
-    if (!im || uses(S.projectors) || (S.options || []).some((o) => uses(o.plan.projectors))) return;
-    const c = IMGS[im.key];
-    if (c) c.tex.dispose();
-    delete IMGS[im.key];
-    idbDel("img:" + im.key).catch(() => {
-    });
+  var badArtwork = (file) => isVideo(file) ? "This browser can’t play that video. Export it as MP4 (H.264) and try again." : "Could not read that file. Choose a JPG, PNG or WebP picture, or an MP4 video.";
+  async function setContent(p, file) {
+    let im;
+    try {
+      im = await addArtwork(file);
+    } catch (e) {
+      toast(badArtwork(file));
+      return;
+    }
+    const old = p.img, all2 = old && old.part ? S.projectors.filter((q) => q.img && q.img.part && q.img.key === old.key) : [p];
+    all2.forEach((q) => q.img = { ...im, ...q.img && q.img.part ? { part: q.img.part } : {} });
+    changed();
+    if (S.view !== "content") setView("content");
+    render();
   }
   async function loadContent() {
     for (const p of S.projectors) {
@@ -22199,7 +23950,7 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
         if (!v) {
           IMGS[im.key] = false;
         } else {
-          IMGS[im.key] = imgEntry(fitCanvas(await createImageBitmap(v.blob), 2048));
+          IMGS[im.key] = im.video ? await videoEntry(v.blob) : imgEntry(fitCanvas(await createImageBitmap(v.blob), 2048));
         }
       } catch (e) {
         IMGS[im.key] = false;
@@ -22207,6 +23958,44 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
       dirty.compute = true;
       if (tab === "proj") render();
     }
+  }
+  var isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
+  var playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function setPlaying(on) {
+    playing = on;
+    syncVideos();
+    drawLegend();
+  }
+  var hasVideo = () => S.projectors.some((p) => p.img && IMGS[p.img.key] && IMGS[p.img.key].video);
+  function syncVideos() {
+    const used = new Set(S.view === "content" && playing ? S.projectors.map((p) => p.img && p.img.key) : []);
+    for (const [k, c] of Object.entries(IMGS)) {
+      if (!c || !c.video) continue;
+      if (used.has(k) && c.video.paused) c.video.play().catch(() => {
+      });
+      else if (!used.has(k) && !c.video.paused) c.video.pause();
+    }
+  }
+  async function videoEntry(blob) {
+    const v = document.createElement("video");
+    v.muted = v.loop = v.playsInline = true;
+    v.preload = "auto";
+    v.src = URL.createObjectURL(blob);
+    try {
+      await new Promise((res, rej) => {
+        v.onloadeddata = res;
+        v.onerror = () => rej(new Error("video"));
+        setTimeout(() => rej(new Error("video")), 2e4);
+      });
+      if (!v.videoWidth) throw new Error("video");
+    } catch (e) {
+      URL.revokeObjectURL(v.src);
+      throw e;
+    }
+    v.width = v.videoWidth;
+    v.height = v.videoHeight;
+    const t = new THREE.VideoTexture(v);
+    return { tex: t, w: v.width, h: v.height, thumb: fitCanvas(v, 240).toDataURL("image/jpeg", 0.8), video: v };
   }
   var PCOL = [];
   var SCREEN = new THREE.Color();
@@ -22295,6 +24084,7 @@ ${f}  c=c*mix(1.,${(CONTENT_LIT / CONTENT_BASE).toFixed(3)},min(lit,1.))+pic;
       mesh.material = isVenueSurf(sf) ? sf.isModel ? [vm("double"), vm("front"), vm("glass")] : vm(two ? "double" : "front") : cv ? two ? CMAT.double : CMAT.front : mesh.userData.mat0;
     }
     applyLook();
+    syncVideos();
     drawLegend();
   }
 
@@ -23044,6 +24834,7 @@ ${vis.join("\n")}
   }
 
   // src/main.js
+  initDom();
   initThree();
   initContent();
   initLook();
@@ -23051,6 +24842,7 @@ ${vis.join("\n")}
   initCrowds();
   initOptionsPanel();
   initProposal();
+  initInstall();
   initCamera();
   initNavigate();
   initCard();
@@ -23066,7 +24858,10 @@ ${vis.join("\n")}
   initHelp();
   initWizard();
   initHeader();
+  initPlans();
   loadLib();
+  var link = linkedPlan();
+  if (link) setVIEWONLY(true);
   setS(load());
   var freshVisit = !S;
   if (S) {
@@ -23076,12 +24871,12 @@ ${vis.join("\n")}
   } else {
     preset("gallery");
   }
-  S.units = "ft";
+  S.units = loadUnits();
   {
     const t = loadTab();
     if (t) setTabValue(t);
   }
-  resize();
+  resize2();
   syncHeader();
   buildSurfaces();
   buildObjects();
@@ -23091,14 +24886,17 @@ ${vis.join("\n")}
   setTab(tab);
   dirty.surf = dirty.objs = false;
   dirty.compute = false;
+  resetHistory();
+  if (freshVisit) markExample();
   loop();
+  sweepArtwork().catch(() => {
+  });
   loadFigures().then(
     () => dirty.objs = true,
     (e) => console.warn("Audience figures did not load; using simple shapes.", e)
   );
-  if (freshVisit) {
-    if (!wizardSeen()) openWizard();
-  }
+  if (link) openLinkedPlan(link);
+  else if (freshVisit && !wizardSeen()) openWizard();
 })();
 </script>
 

@@ -18,24 +18,20 @@
 
 <div id="app">
   <header>
-    <div class="brand"><i aria-hidden="true"></i>BeamerBuddy <small>projection planner</small></div>
+    <div class="brand"><i aria-hidden="true"></i>BeamerBuddy</div>
+    <input id="sceneName" type="text" aria-label="Plan name" title="Plan name">
     <div class="tb">
-      <input id="sceneName" type="text" aria-label="Plan name" style="width:190px">
-      <div class="seg" id="unitsSeg" role="group" aria-label="Length units"><button data-v="m">m</button><button data-v="ft">ft</button></div>
-      <label class="row"><span class="lbl">Show</span>
-        <select id="viewMode" aria-label="Surface display">
-          <option value="lum">Brightness heatmap</option>
-          <option value="real">Realistic glow</option>
-          <option value="overlap">Overlap / blend zones</option>
-          <option value="source">Which projector</option>
-          <option value="edges">Image edges (coverage)</option>
-          <option value="content">Content preview (images)</option>
-        </select></label>
-      <select id="lumUnit" aria-label="Brightness unit">
-        <option value="nits">nits (cd/m²)</option>
-        <option value="fl">foot-lamberts</option>
-        <option value="lux">lux on surface</option>
-      </select>
+      <div class="seg edit" role="group" aria-label="Undo and redo"><button id="undoBtn" disabled title="Undo (Ctrl or Command + Z)">Undo</button><button id="redoBtn" disabled title="Redo (Shift + Ctrl or Command + Z)">Redo</button></div>
+      <button class="btn pri edit" id="wizBtn" title="Answer a few plain questions and get a working mockup with a projector picked for you">Start here</button>
+      <button class="btn edit" id="fileBtn">Save and open</button>
+      <button class="btn edit" id="shareBtn" title="A link that lets someone look around this plan without changing it">Share</button>
+      <button class="btn" id="sheetBtn" title="A printable page for a curator, venue or funder">Proposal sheet</button>
+      <details class="vmenu" id="moreMenu">
+        <summary class="btn">More</summary>
+        <div class="vmenu-pop" role="group" aria-label="More">
+          <button class="btn sm" id="installBtn" title="A printable drawing with distances and heights for whoever hangs the projector">Install sheet</button>
+          <button class="btn sm edit" id="skpBtn">Export to SketchUp</button>
+          <label class="fld edit"><span>Try an example</span>
       <select id="presetSel" aria-label="Example plans">
         <option value="">Load example…</option>
         <option value="basic">Basic gallery (default)</option>
@@ -45,13 +41,20 @@
         <option value="concert">Band in front of a projection wall</option>
         <option value="theatre">Proscenium theatre with balcony</option>
         <option value="curve">Curved screen, 2.39:1</option>
-      </select>
-      <button class="btn pri" id="wizBtn" title="Answer a few plain questions and get a working mockup with a projector picked for you">Start here</button>
-      <button class="btn" id="fileBtn">Save / load</button>
-      <button class="btn" id="sheetBtn" title="A printable page for a curator, venue or funder">Proposal sheet</button>
-      <button class="btn" id="skpBtn">Export to SketchUp</button>
-      <button class="btn" id="resetBtn">Reset</button>
+      </select></label>
+          <div class="fld"><span>Lengths in</span><div class="seg" id="unitsSeg" role="group" aria-label="Length units"><button data-v="m">Metres</button><button data-v="ft">Feet</button></div></div>
+          <div class="fld"><span>Brightness in</span><span class="row">
+      <select id="lumUnit" aria-label="Brightness unit">
+        <option value="nits">nits (cd/m²)</option>
+        <option value="fl">foot-lamberts</option>
+        <option value="lux">lux on surface</option>
+      </select></span></div>
+          <button class="btn sm" id="keysBtn">Mouse and keyboard</button>
+          <button class="btn sm danger edit" id="resetBtn">Start again</button>
+        </div>
+      </details>
     </div>
+    <div id="viewBar" class="row" hidden></div>
   </header>
   <main>
     <section id="view" aria-label="3D venue">
@@ -61,25 +64,34 @@
       <div class="viewtop">
         <div class="viewbtns">
           <div class="vgrp">
-            <div class="seg" id="dispSeg" role="group" aria-label="Surface display"><button data-v="lum">Luminance</button><button data-v="edges">Image edges</button><button data-v="content">Content</button></div>
+            <div class="seg" id="dispSeg" role="group" aria-label="What to show"><button data-v="content" title="The artwork as it will look in the space">Artwork</button><button data-v="lum" title="How bright every surface is, as colours">Brightness</button><button data-v="edges" title="Where each projector’s picture lands">Image edges</button></div>
             <div class="seg" id="camSeg" role="group" aria-label="Camera"><button data-v="orbit" title="The venue in perspective, from outside">3D</button><button data-v="top" title="A flat floor plan, seen from above">Top</button><button data-v="pov">Lens view</button><button data-v="person" title="Walk around at eye level and see the show as someone in the audience">Walk</button></div>
           </div>
           <div class="vgrp">
-            <div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
-            <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
-            <button class="btn sm" id="extBtn" title="Zoom extents (Shift + Z): fit the whole venue in the view">Zoom extents</button>
-            <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button>
-          </div>
-          <div class="vgrp">
-            <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
-            <button class="btn sm" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, furniture, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
-            <button class="btn sm" id="guideBtn" aria-pressed="false" title="Tape-measure guides: click a wall, screen or the floor and drag out a dotted floor line at a distance from the wall. Type a number while dragging for an exact distance, V for a vertical line, Esc to cancel.">Guide</button>
+            <button class="btn sm" id="extBtn" title="Fit the whole venue in the view (Shift + Z)">Show all</button>
+            <button class="btn sm edit" id="measBtn" aria-pressed="false" title="Measure between any two points: click one, then another. Snaps to projector lenses, screen corners and edges, people, furniture, risers, walls and the floor. Measurements stay and follow the objects.">Measure</button>
             <details class="vmenu" id="viewMenu">
               <summary class="btn sm">View options</summary>
               <div class="vmenu-pop" role="group" aria-label="View options">
-                <div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div>
-                <button class="btn sm" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Dims</button>
-                <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Fast orbit</button>
+                <div class="fld"><span>Show on surfaces</span><span class="row">
+        <select id="viewMode" aria-label="Surface display">
+          <option value="lum">Brightness (colours)</option>
+          <option value="real">Realistic glow, no artwork</option>
+          <option value="overlap">Where projectors overlap</option>
+          <option value="source">Which projector lights it</option>
+          <option value="edges">Image edges</option>
+          <option value="content">Artwork</option>
+        </select></span></div>
+                <div class="fld"><span>Look from</span><div class="seg" id="sideSeg" role="group" aria-label="Standard views"><button data-side="iso" title="From above, at a corner">Iso</button><button data-side="front" title="Facing the front wall">Front</button><button data-side="back" title="Facing the back wall">Back</button><button data-side="left" title="From the left side">Left</button><button data-side="right" title="From the right side">Right</button></div></div>
+                <div class="fld" id="moveTools"><span>Move about</span><div class="seg" id="navSeg" role="group" aria-label="Move about the view"><button data-nav="" aria-pressed="true" title="Select and move objects (Space)">Select</button><button data-nav="orbit" aria-pressed="false" title="Orbit (O): drag to turn the view. With any tool: drag with the middle button, or Control + Command + drag on a Mac trackpad">Orbit</button><button data-nav="pan" aria-pressed="false" title="Pan (H): drag to slide the view. With any tool: Shift + middle button drag">Pan</button><button data-nav="zoom" aria-pressed="false" title="Zoom (Z): drag up to go closer, down to back away. With any tool: scroll, or pinch on a trackpad">Zoom</button></div>
+                <button class="btn sm" data-nav="window" aria-pressed="false" title="Zoom window: drag a box, and what is in it fills the view">Zoom window</button>
+                <button class="btn sm" data-nav="place" aria-pressed="false" title="Position camera: click the floor to stand there at eye level, or press and drag to what you want to look at">Stand here</button></div>
+                <div class="fld"><span>Drawn in the view</span>
+                <button class="btn sm" id="beamBtn" aria-pressed="true">Beams</button>
+                <button class="btn sm edit" id="dimBtn" aria-pressed="true" title="Distances for the selected object: height, the nearest walls and its screen. Click a number to type an exact distance and the object moves there.">Distances</button>
+                <button class="btn sm edit" id="guideBtn" aria-pressed="false" title="Tape-measure guides: click a wall, screen or the floor and drag out a dotted floor line at a distance from the wall. Type a number while dragging for an exact distance, V for a vertical line, Esc to cancel.">Place a guide line</button>
+                <button class="btn sm" id="fastBtn" aria-pressed="true" title="While the camera moves: render at lower resolution and hide beams, image-edge outlines, model edges, dimensions and labels. Full detail returns when the camera stops.">Quick drawing while moving</button></div>
+                <div class="chip" id="perf"></div>
               </div>
             </details>
           </div>
@@ -110,7 +122,7 @@
           </div>
         </div>
         <div id="legend"></div>
-        <div class="status"><div class="chip" id="hint">Click an object to change it · drag space or the middle button to orbit, with Shift to pan · scroll to zoom at the pointer · click empty space to deselect · Shift-click a second object to group them · WASD to move, Q/E down/up</div><div class="chip" id="perf"></div></div>
+        <div class="status"><div class="hintrow"><div class="chip" id="hint"></div><button class="btn sm" id="hintX" type="button" hidden>Got it</button></div></div>
       </div>
     </section>
     <aside>
@@ -118,7 +130,7 @@
         <button class="tab" role="tab" data-t="venue">Venue</button>
         <button class="tab" role="tab" data-t="proj">Projectors</button>
         <button class="tab" role="tab" data-t="scr">Screens</button>
-        <button class="tab" role="tab" data-t="ppl">People &amp; stage</button>
+        <button class="tab" role="tab" data-t="ppl">People</button>
         <button class="tab" role="tab" data-t="rep">Report</button>
         <button class="tab" role="tab" data-t="cat">Catalog</button>
       </div>

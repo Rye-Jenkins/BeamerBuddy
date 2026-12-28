@@ -6,7 +6,7 @@ import { hRange, restShift, shiftSpec } from '../../core/catalog/shift.js';
 import { lensFit, throwNeeded } from '../../core/suggest.js';
 import { D2R, clamp } from '../../core/units.js';
 import { prep, stats } from '../../scene/compute.js';
-import { IMGS, IMG_ACCEPT, dropImg, setContent } from '../../scene/content.js';
+import { IMGS, IMG_ACCEPT, setContent } from '../../scene/content.js';
 import {
   V,
   aspectVal,
@@ -25,7 +25,7 @@ import { saveLib } from '../../state/storage.js';
 import { LIB, S } from '../../state/live.js';
 import { el, esc, toast } from '../dom.js';
 import { MOUNTS, applyAutoMount, mountOK, mountOf, setMount } from '../mounting.js';
-import { btn, changed, chk, fld, num, panel, render, sec, sel, select } from '../panel.js';
+import { btn, changed, chk, fld, fold, num, panel, render, sec, sel, select } from '../panel.js';
 import { groupSec } from '../groups.js';
 import { costIn } from './options.js';
 import { flashShift } from '../readouts.js';
@@ -35,18 +35,55 @@ export function modelOptions() {
   if (LIB.projectors.length)
     groups['My equipment'] = LIB.projectors.map((u) => [
       u.id,
-      `${u.mfr ? u.mfr + ' ' : ''}${u.name} — ${(+u.lm / 1000).toFixed(1)}k lm`,
+      `${u.mfr ? u.mfr + ' ' : ''}${u.name} — ${(+u.lm).toLocaleString()} lm`,
     ]);
   MODELS.forEach((m) => {
     const g = m.mfr + ' · ' + m.series;
     (groups[g] = groups[g] || []).push([
       m.id,
-      m.custom
-        ? m.name
-        : `${m.name} — ${(m.lm / 1000).toFixed(m.lm % 1000 ? 1 : 0)}k lm${m.dis ? ' (discontinued)' : ''}`,
+      m.custom ? m.name : `${m.mfr} ${m.name} — ${m.lm.toLocaleString()} lm${m.dis ? ' (discontinued)' : ''}`,
     ]);
   });
   return Object.entries(groups).map(([g, items]) => ({ group: g, items }));
+}
+/* a box to type in over the model list: it narrows the list to makers and models with every word typed */
+export function modelSearch(list, id) {
+  const q = el('input');
+  q.type = 'search';
+  q.id = id;
+  q.placeholder = 'Type a maker or model, like Epson';
+  q.setAttribute('aria-label', 'Search projectors');
+  const all = [...list.children],
+    none = el('option');
+  none.disabled = true;
+  none.textContent = 'No match. Try fewer letters, or choose Custom projector';
+  q.addEventListener('input', () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean),
+      keep = list.value;
+    let n = 0;
+    list.replaceChildren(
+      ...all.flatMap((g) => {
+        const own = g.cloneNode(false);
+        own.append(
+          ...[...(g._all || (g._all = [...g.children]))].filter((o) => {
+            const t = `${g.label} ${o.textContent}`.toLowerCase();
+            return words.every((w) => t.includes(w));
+          }),
+        );
+        n += own.children.length;
+        return own.children.length ? [own] : [];
+      }),
+    );
+    if (!n) list.append(none);
+    list.size = words.length ? Math.min(8, Math.max(3, n + list.children.length)) : 0;
+    list.value = keep;
+  });
+  q.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
+    e.preventDefault();
+    list.focus();
+  });
+  return q;
 }
 /* the zoom slider, shared by the side panel and the in-view card */
 export function zoomSlider(p, id) {
@@ -126,7 +163,7 @@ export function renderProj() {
     mid.style.minWidth = '0';
     mid.append(
       el('div', 'nm', esc(p.name) + (p.on ? '' : ' <span class="muted">(off)</span>')),
-      el('div', 'sub', esc(m.name)),
+      el('div', 'sub', esc(m.custom || m.mfr === 'My equipment' ? m.name : `${m.mfr} ${m.name}`)),
     );
     const ro = el('div', 'ro');
     ro.dataset.ro = 'plist-' + p.id;
@@ -134,8 +171,7 @@ export function renderProj() {
     it.addEventListener('click', () => select('proj', p.id));
     list.append(it);
   });
-  if (!S.projectors.length)
-    list.append(el('p', 'note', 'No projectors yet. Add one, then aim it at a screen with “Aim at target”.'));
+  if (!S.projectors.length) list.append(el('p', 'note', 'No projectors yet. Add one, then press “Fill the screen”.'));
   s.append(list);
   panel.append(s);
   const p = S.sel && S.sel.kind === 'proj' && S.projectors.find((x) => x.id === S.sel.id);
@@ -159,7 +195,6 @@ export function renderProj() {
       'Delete',
       () => {
         S.projectors = S.projectors.filter((x) => x !== p);
-        dropImg(p.img);
         S.sel = null;
         changed('obj');
         render();
@@ -185,23 +220,20 @@ export function renderProj() {
     p.color = cl.value;
     changed('obj');
   });
-  g.append(fld('Name', nm), fld('Colour', cl));
-  g.append(fld(`Cost (${S.currency || '$'}, optional)`, costIn(p)));
+  g.append(fld('Name', nm, { wide: true }));
+  const models = sel(p, 'model', modelOptions(), {
+    on: 'obj',
+    after: () => {
+      const mm = modelOf(p);
+      p.lens = defaultLens(mm);
+      p.shiftV = restShift(mm, lensOf(p));
+      p.shiftH = 0;
+      render();
+    },
+  });
   g.append(
-    fld(
-      'Make & model',
-      sel(p, 'model', modelOptions(), {
-        on: 'obj',
-        after: () => {
-          const mm = modelOf(p);
-          p.lens = defaultLens(mm);
-          p.shiftV = restShift(mm, lensOf(p));
-          p.shiftH = 0;
-          render();
-        },
-      }),
-      { wide: true },
-    ),
+    fld('Find a projector', modelSearch(models, 'f-' + p.id + '-find'), { wide: true }),
+    fld('Make & model', models, { wide: true }),
   );
   if (m.custom) {
     const cn = el('input');
@@ -306,11 +338,12 @@ export function renderProj() {
     ),
   );
   const tsel = sel(p, 'target', targetOptions(p), {});
-  const pos = sec('Position & aim');
+  const pos = sec('Position'),
+    fine = el('div', 'sec');
   const g2 = el('div', 'grid3');
   g2.append(
-    fld('X', num(p, 'x', { min: -500, max: 1500 })),
-    fld('Z', num(p, 'z', { min: -500, max: 1500 })),
+    fld('Left to right (X)', num(p, 'x', { min: -500, max: 1500 })),
+    fld('Front to back (Z)', num(p, 'z', { min: -500, max: 1500 })),
     fld('Height above ground', num(p, 'h', { min: -5, max: 100 })),
   );
   if (S.mode === 'theatre' && S.th.bal)
@@ -359,7 +392,7 @@ export function renderProj() {
   });
   g2.append(
     fld(
-      'Yaw °',
+      'Turn (yaw) °',
       num(p, 'yaw', {
         kind: 'n',
         step: 0.5,
@@ -368,7 +401,7 @@ export function renderProj() {
       }),
     ),
     fld(
-      'Pitch °',
+      'Tilt (pitch) °',
       num(p, 'pitch', {
         kind: 'n',
         step: 0.5,
@@ -376,26 +409,28 @@ export function renderProj() {
         max: 90,
       }),
     ),
-    fld('Roll °', roll),
   );
+  pos.append(g2, chk(p, 'on', 'Projector on', { on: 'obj' }));
   /* shift is limited to the published range for this body and lens where we know it; trying to go past it flashes the alert */
   const { ss, shV, shH, vLabel, hLabel } = shiftFields(p, m, lens);
-  g2.append(
+  const g4 = el('div', 'grid2');
+  g4.append(
     fld(vLabel, shV),
     fld(hLabel, shH),
     fld('Light output %', num(p, 'out', { kind: 'n', step: 1, min: 1, max: 100 })),
+    fld('Roll °', roll),
   );
-  pos.append(g2);
+  fine.append(g4);
   if (ss && ss.fixed)
-    pos.append(
+    fine.append(
       el(
         'p',
         'note',
-        `Fixed lens offset${m.off != null ? ` (${m.off}% projection offset)` : ''}: the image centre sits ${ss.base}% of the image height above the lens axis (below it when hung upside down). There is no lens shift: “Place level for target” positions it the way it would be installed, while “Aim at target” tilts it instead (which adds keystone).`,
+        `Fixed lens offset${m.off != null ? ` (${m.off}% projection offset)` : ''}: the image centre sits ${ss.base}% of the image height above the lens axis (below it when hung upside down). There is no lens shift: “Place level” positions it the way it would be installed, while “Aim only” tilts it instead (which adds keystone).`,
       ),
     );
   else if (ss)
-    pos.append(
+    fine.append(
       el(
         'p',
         'note',
@@ -403,14 +438,14 @@ export function renderProj() {
       ),
     );
   else
-    pos.append(
+    fine.append(
       el('p', 'note', 'This lens’s shift range isn’t in the catalog, so shift isn’t limited. Check the lens spec.'),
     );
   const sm = el('div', 'shiftmeter');
   sm.dataset.ro = 'pshift';
-  pos.append(sm);
+  fine.append(sm);
   const yn = (v) => (v === false ? '<span class="bad">no</span>' : v ? '<span class="ok">yes</span>' : 'not listed');
-  pos.append(
+  fine.append(
     el(
       'p',
       'note',
@@ -419,78 +454,60 @@ export function renderProj() {
         : `Mounting limits for the ${esc(m.name)} aren’t in the catalog; check the maker’s manual before hanging it upside down or on its side.`,
     ),
   );
-  pos.append(
+  fine.append(
     el(
       'p',
       'note',
-      'Auto mounting turns the projector portrait for a tall target and hangs it upside down when its lens is above the image, if this model allows it; it re-checks when you move the projector or use Fit to target. Yaw 0° points toward the front (−Z). Pitch is positive upward; −90° points straight down for floor projection. Roll fine-tunes the mount.',
+      'Auto mounting turns the projector portrait for a tall target and hangs it upside down when its lens is above the image, if this model allows it; it re-checks when you move the projector or aim it. Yaw 0° points toward the front (−Z). Pitch is positive upward; −90° points straight down for floor projection. Roll fine-tunes the mount.',
     ),
   );
-  const g3 = el('div', 'grid2');
-  g3.append(
-    fld(
-      'Content aspect',
-      sel(
-        p,
-        'content',
-        [
-          ['native', 'Native chip'],
-          ['1.78', '16:9'],
-          ['1.6', '16:10'],
-          ['1.33', '4:3'],
-          ['1.85', '1.85:1 flat'],
-          ['2.39', '2.39:1 scope'],
-          ['1', '1:1'],
-          ['0.5625', '9:16 portrait'],
-          ['3.56', '32:9'],
-        ],
-        {},
-      ),
-    ),
-    fld('Target surface', tsel),
+  const g3 = el('div', 'grid2'),
+    shapes = [
+      ['native', 'The projector’s full frame'],
+      ['1.78', '16:9'],
+      ['1.6', '16:10'],
+      ['1.33', '4:3'],
+      ['1.85', '1.85:1 flat'],
+      ['2.39', '2.39:1 scope'],
+      ['1', '1:1'],
+      ['0.5625', '9:16 portrait'],
+      ['3.56', '32:9'],
+    ];
+  if (!shapes.some(([v]) => v === String(p.content))) shapes.push([String(p.content), `${(+p.content).toFixed(2)}:1`]);
+  g3.append(fld('Artwork shape', sel(p, 'content', shapes, {}), { wide: true }));
+  fine.append(g3);
+  fine.append(chk(p, 'pastWalls', 'Can sit past walls (booth or window)', { on: 'obj' }));
+  const fit = sec('Aim and size');
+  fit.append(fld('Aim at', tsel));
+  const r = el('div', 'row');
+  r.append(
+    btn('Fill the screen', () => fitProj(p, 'fill'), 'btn sm pri'),
+    btn('Fit inside the screen', () => fitProj(p, 'fit')),
+    btn('Aim only', () => fitProj(p, 'aim')),
+    btn('Move back or closer to fill', () => fitProj(p, 'move')),
+    btn('Place level', () => fitProj(p, 'place')),
   );
-  pos.append(g3);
-  pos.append(chk(p, 'on', 'Projector on', { on: 'obj' }));
-  pos.append(chk(p, 'pastWalls', 'Can sit past walls (booth or window)', { on: 'obj' }));
-  const fit = sec('Fit to target');
+  fit.append(r);
   fit.append(
     el(
       'p',
       'note',
-      'Uses the target surface, or the first screen if set to “whatever the beam hits”. “Place level for target” sets the projector level and square to the surface, at the distance that fills it and the height its lens offset needs, which is how short-throw and ultra-short-throw projectors are installed.',
+      '“Place level” stands it square to the screen at the distance and height its lens needs. Short-throw projectors are installed this way.',
     ),
   );
-  const r = el('div', 'row');
-  r.append(
-    btn('Aim at target', () => {
-      fitProj(p, 'aim');
-    }),
-    btn('Zoom to fill', () => {
-      fitProj(p, 'fill');
-    }),
-    btn('Zoom to fit inside', () => {
-      fitProj(p, 'fit');
-    }),
-    btn('Move to fill distance', () => {
-      fitProj(p, 'move');
-    }),
-    btn('Place level for target', () => {
-      fitProj(p, 'place');
-    }),
-  );
-  fit.append(r);
+  const figs = el('div', 'sec');
   const out = el('dl', 'readout');
   out.dataset.ro = 'pread';
-  fit.append(out);
+  figs.append(out);
   const pv = el('p', 'verdict');
   pv.dataset.ro = 'pverdict';
   e.append(pv);
   const lmn = el('p', 'note');
   lmn.dataset.ro = 'plm';
-  fit.append(lmn);
+  figs.append(lmn);
   const w = el('ul', 'msgs');
   w.dataset.ro = 'pwarn';
-  fit.append(w);
+  e.append(w);
   const sug = el('div', 'sec');
   sug.dataset.ro = 'psug';
   fit.append(sug);
@@ -504,8 +521,7 @@ export function renderProj() {
     fitProj(p, 'fill');
     toast(`${p.name}: ${modelOf(p).name} with ${lensOf(p).name.split(' (')[0]}, aimed and zoomed to fill.`);
   });
-  const dm = sec('Dimensions');
-  dm.append(
+  figs.append(
     el(
       'p',
       'note',
@@ -514,7 +530,7 @@ export function renderProj() {
   );
   const dro = el('dl', 'readout');
   dro.dataset.ro = 'pdim';
-  dm.append(dro);
+  figs.append(dro);
   const ct = sec('Artwork');
   const im = p.img,
     ci = im && IMGS[im.key];
@@ -546,7 +562,7 @@ export function renderProj() {
     if (f) setContent(p, f);
   });
   const fl = el('label', 'fld wide');
-  fl.append(el('span', '', im ? 'Replace artwork' : 'Choose artwork (JPG, PNG, WebP)'), fi);
+  fl.append(el('span', '', im ? 'Replace artwork' : 'Choose a picture or video'), fi);
   ct.append(fl);
   /* drop an image anywhere on this section */
   ct.addEventListener('dragover', (e) => {
@@ -566,10 +582,8 @@ export function renderProj() {
   });
   if (im)
     ct.append(
-      btn('Remove image', () => {
-        const o = p.img;
+      btn('Remove artwork', () => {
         p.img = null;
-        dropImg(o);
         changed();
         render();
       }),
@@ -578,10 +592,10 @@ export function renderProj() {
     el(
       'p',
       'note',
-      'Drop an image here or choose a file. Show it with Show → Content preview; it also appears on the proposal sheet. The picture fills the projector’s content area without stretching (upside-down hangs are turned upright). Its brightness follows the light that actually lands, with the target luminance as full white. Transparent areas project as black. Images are kept in this browser, not in the plan code.',
+      'Or drop the file here. It is shown without stretching, as bright as the light that really lands, and stays in this browser.',
     ),
   );
-  const kss = sec('Keystone');
+  const kss = el('div', 'sec');
   kss.append(chk(p, 'ks', 'Apply keystone correction', { on: 'obj' }));
   const kro = el('dl', 'readout');
   kro.dataset.ro = 'ksro';
@@ -593,7 +607,18 @@ export function renderProj() {
       'Keystone correction is digital: it squeezes the picture on the chip so it lands square, which costs pixels, and it can’t fix the far side being dimmer. Lens shift moves the picture without losing anything, so level the projector and use shift first where the lens allows it.',
     ),
   );
-  panel.append(e, groupSec('proj', p), pos, kss, ct, fit, dm);
+  const own = el('div', 'grid2');
+  own.append(fld('Colour in the view', cl), fld(`Cost (${S.currency || '$'}, optional)`, costIn(p)));
+  panel.append(
+    e,
+    ct,
+    fit,
+    pos,
+    fold('Lens shift, artwork shape and fine tuning', fine),
+    fold('Keystone correction', kss),
+    fold('Distances and figures', figs),
+    fold('Cost, colour and grouping', own, groupSec('proj', p)),
+  );
 }
 /* ---------- lens and projector suggestions for where the projector stands now ---------- */
 /* fill ratio for a body: content-area fraction of the raster (as in prep) sets how wide the image must be */
@@ -656,8 +681,9 @@ export function targetScreen(p) {
   if (st && st.tgt && st.tgt.kind === 'screen') return st.tgt.ref;
   return S.screens[0] || null;
 }
-export function fitProj(p, mode) {
-  const s = targetScreen(p);
+/* onto: a stretch of a screen to fill instead of the whole target (two projectors side by side) */
+export function fitProj(p, mode, onto) {
+  const s = onto || targetScreen(p);
   if (!s) {
     toast('Add a screen first');
     return;
@@ -669,7 +695,7 @@ export function fitProj(p, mode) {
     const n = screenWorld(s, 0.5, 0.5).n;
     const nh = V(n.x, 0, n.z);
     if (nh.lengthSq() < 1e-6) {
-      toast('The target faces up or down. Use “Aim at target” instead.');
+      toast('The target faces up or down. Use “Aim only” instead.');
       return;
     }
     nh.normalize();

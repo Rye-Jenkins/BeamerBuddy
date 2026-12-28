@@ -7,6 +7,12 @@ export function setS(v) {
   S = v;
 }
 
+/** A plan opened from a shared link: it can be looked at, not changed, and nothing is saved over the viewer's own. */
+export let VIEWONLY = false;
+export function setVIEWONLY(v) {
+  VIEWONLY = v;
+}
+
 /** My equipment: { projectors, lenses }, kept in this browser and inside saved plans. */
 export let LIB = { projectors: [], lenses: [] };
 export function setLIB(v) {

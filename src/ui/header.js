@@ -1,15 +1,16 @@
 // The top bar (plan name, units, Show mode, brightness unit, Save / load, Reset, examples) and loading a plan.
 import { loadContent } from '../scene/content.js';
 import { MODELFILE, RAWMODEL, loadModelData, rebuildModel } from '../scene/model.js';
-import { baseState, freshState, newProjector, withDefaults } from '../state/plan.js';
+import { newProjector, withDefaults } from '../state/plan.js';
 import { preset } from '../state/presets.js';
-import { idbGet, mergeLib, save } from '../state/storage.js';
-import { S, setMODELMSG, setS } from '../state/live.js';
+import { idbGet, loadUnits, mergeLib, save, saveUnits } from '../state/storage.js';
+import { S, setMODELMSG } from '../state/live.js';
 import { setCam } from './camera.js';
-import { $, copyText, el, openModal, toast } from './dom.js';
+import { $, el, openModal } from './dom.js';
 import { help } from './help.js';
 import { dirty } from './loop.js';
-import { btn, render } from './panel.js';
+import { render } from './panel.js';
+import { markExample, openFiles, openShare, replacePlan, undo } from './plans.js';
 import { openWizard } from './wizard.js';
 /* runs where this section ran before, in start-up order (called from main.js) */
 export function initHeader() {
@@ -17,106 +18,23 @@ export function initHeader() {
     if (e.target.id === 'modal') e.target.hidden = true;
   });
   $('#wizBtn').addEventListener('click', () => openWizard());
+  $('#keysBtn').addEventListener('click', openKeys);
   $('#viewMode').after(help('heat'));
   $('#lumUnit').after(help('nits'));
-  $('#fileBtn').addEventListener('click', () =>
-    openModal('Save or load a plan', (b) => {
-      b.append(
-        el(
-          'p',
-          'note',
-          'Your plan is kept in this browser automatically. To move it elsewhere, copy the plan code below and paste it back in later, or load a .json plan file.',
-        ),
-      );
-      const ta = el('textarea');
-      ta.id = 'f-plan-json';
-      ta.value = JSON.stringify(S, null, 1);
-      b.append(ta);
-      const r = el('div', 'row');
-      r.append(
-        btn('Copy plan code', () => {
-          copyText(ta.value);
-        }),
-        btn(
-          'Load from text above',
-          () => {
-            try {
-              const o = JSON.parse(ta.value);
-              setS(Object.assign(baseState(), o));
-              $('#modal').hidden = true;
-              afterLoad();
-            } catch (e) {
-              toast('That text isn’t a valid plan. Paste the full plan code, starting with {');
-            }
-          },
-          'btn sm pri',
-        ),
-      );
-      const fi = el('input');
-      fi.type = 'file';
-      fi.accept = '.json,application/json';
-      fi.id = 'f-plan-file';
-      fi.addEventListener('change', () => {
-        const f = fi.files[0];
-        if (!f) return;
-        const rd = new FileReader();
-        rd.onload = () => {
-          ta.value = rd.result;
-        };
-        rd.readAsText(f);
-      });
-      const fl = el('label', 'fld');
-      fl.append(el('span', '', 'Open a plan file'), fi);
-      b.append(r, fl);
-      const r2 = el('div', 'row');
-      r2.append(
-        btn(
-          'Start empty room',
-          () => {
-            setS(freshState());
-            S.name = 'New gallery';
-            $('#modal').hidden = true;
-            afterLoad();
-          },
-          'btn sm danger',
-        ),
-      );
-      b.append(r2);
-    }),
-  );
+  $('#fileBtn').addEventListener('click', openFiles);
+  $('#shareBtn').addEventListener('click', openShare);
+  $('#undoBtn').addEventListener('click', () => undo(-1));
+  $('#redoBtn').addEventListener('click', () => undo(1));
   $('#resetBtn').addEventListener('click', () =>
-    openModal('Reset the plan', (b) => {
-      b.append(
-        el(
-          'p',
-          'note',
-          'This replaces the current plan with a basic interior gallery: a 12 × 9 × 4 m room, one 6 m 16:9 wall screen, one projector aimed and zoomed to fill it, and two visitors. Copy your plan code from Save / load first if you want to keep it.',
-        ),
-      );
-      const r = el('div', 'row');
-      r.append(
-        btn(
-          'Reset to basic gallery',
-          () => {
-            preset('basic');
-            $('#modal').hidden = true;
-            afterLoad();
-          },
-          'btn sm pri',
-        ),
-        btn('Cancel', () => {
-          $('#modal').hidden = true;
-        }),
-      );
-      b.append(r);
-    }),
+    replacePlan(() => preset('basic'), 'Started again from the basic gallery'),
   );
   $('#presetSel').addEventListener('change', (e) => {
-    const v = e.target.value;
+    const v = e.target.value,
+      name = e.target.selectedOptions[0].textContent;
     if (!v) return;
-    preset(v);
+    replacePlan(() => preset(v), `Loaded “${name}”`);
+    markExample();
     e.target.value = '';
-    afterLoad();
   });
   $('#sceneName').addEventListener('input', (e) => {
     S.name = e.target.value;
@@ -125,6 +43,7 @@ export function initHeader() {
   document.querySelectorAll('#unitsSeg button').forEach((b) =>
     b.addEventListener('click', () => {
       S.units = b.dataset.v;
+      saveUnits(S.units);
       syncHeader();
       save();
       render();
@@ -138,6 +57,31 @@ export function initHeader() {
     save();
     render();
   });
+}
+/* the README's table of controls, for the More menu */
+const CONTROLS = [
+  ['Look around', 'Drag empty space'],
+  ['Slide the view', 'Shift + drag, or drag with the right button'],
+  ['Zoom', 'Scroll, or pinch'],
+  ['See everything', 'Show all, or Shift + Z'],
+  ['Change something', 'Click it. Drag to move it'],
+  ['Move two things together', 'Click one, then Shift + click the other'],
+  ['Let go of the selection', 'Click empty space'],
+  ['Move the camera', 'W A S D, and Q or E for down or up'],
+  ['Undo, redo', 'Ctrl or Command + Z, and with Shift to redo'],
+  ['Cancel a drag or a tool', 'Escape'],
+];
+function openKeys() {
+  openModal('Mouse and keyboard', (b) =>
+    b.append(
+      el('table', 'keys', CONTROLS.map(([a, k]) => `<tr><th scope="row">${a}</th><td>${k}</td></tr>`).join('')),
+      el(
+        'p',
+        'note',
+        'It works like SketchUp: O, H and Z switch to Orbit, Pan and Zoom, and Space goes back to Select.',
+      ),
+    ),
+  );
 }
 export function setView(v) {
   S.view = v;
@@ -161,7 +105,9 @@ export function syncHeader() {
   $('#lumUnit').value = S.lumUnit;
   $('#beamBtn').setAttribute('aria-pressed', S.beams ? 'true' : 'false');
 }
-export function afterLoad() {
+/* keepCam: the view stays where it is (undo, when the venue hasn't changed) */
+export function afterLoad(keepCam) {
+  S.units = loadUnits();
   setTimeout(loadContent, 0);
   mergeLib(S.lib);
   withDefaults(S);
@@ -178,7 +124,7 @@ export function afterLoad() {
   });
   syncHeader();
   dirty.surf = dirty.objs = dirty.compute = true;
-  setCam('orbit');
+  if (keepCam !== true) setCam('orbit');
   save();
   render();
 }

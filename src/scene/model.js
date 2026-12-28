@@ -783,7 +783,7 @@ export function renderModel() {
   const g2 = el('div', 'grid2');
   g2.append(
     fld(
-      'Model surface gain',
+      'Model reflects (gain)',
       num(M, 'gain', { kind: 'n', step: 0.05, min: 0, max: 2, id: 'f-model-gain', on: 'surf' }),
     ),
     fld('Floor search height', num(M, 'floorH', { min: 0.2, max: 500, id: 'f-model-floorh', on: 'model' })),

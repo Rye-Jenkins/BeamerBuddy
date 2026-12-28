@@ -755,7 +755,7 @@ export function renderPpl() {
       fld('Width', num(r, 'w', { min: 0.2, max: 40, on: 'surf' })),
       fld('Depth', num(r, 'd', { min: 0.2, max: 40, on: 'surf' })),
       fld('Height', num(r, 'h', { min: 0.05, max: 5, on: 'surf' })),
-      fld('Surface gain', num(r, 'gain', { kind: 'n', step: 0.02, min: 0, max: 2, on: 'surf' })),
+      fld('Surface reflects (gain)', num(r, 'gain', { kind: 'n', step: 0.02, min: 0, max: 2, on: 'surf' })),
     );
     g3.append(
       fld('X (centre)', num(r, 'x', { min: -500, max: 1500, on: 'surf' })),

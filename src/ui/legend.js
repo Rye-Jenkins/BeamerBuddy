@@ -1,22 +1,21 @@
 // The colour legend under the 3D view for the current Show mode.
 import { NITS_PER_FL } from '../core/units.js';
-import { CMAX, OVC } from '../scene/content.js';
+import { CMAX, IMG_ACCEPT, OVC, hasVideo, playing, setContent, setPlaying } from '../scene/content.js';
 import { ramp, scaleRange, tFor } from '../scene/look.js';
 import { lumUnitLabel } from '../state/bound.js';
-import { CEXPN, S } from '../state/live.js';
+import { CEXPN, S, VIEWONLY } from '../state/live.js';
 import { $, el } from './dom.js';
 import { help } from './help.js';
+import { btn } from './panel.js';
 /* ============================== LEGEND ============================== */
 export function drawLegend() {
-  const lg = $('#legend');
+  const lg = $('#legend'),
+    /* drawn again while its button is in use: the new one takes the focus */
+    held = lg.contains(document.activeElement) && document.activeElement.id;
   lg.innerHTML = '';
   if (S.view === 'lum') {
     const [a, b] = scaleRange();
-    const lt = el(
-      'div',
-      'lbl',
-      S.lumUnit === 'lux' ? 'Illuminance on surface (lux)' : `Surface luminance (${lumUnitLabel()})`,
-    );
+    const lt = el('div', 'lbl', S.lumUnit === 'lux' ? 'Light on the surface (lux)' : `Brightness (${lumUnitLabel()})`);
     lt.append(' ', help('heat'));
     lg.append(lt);
     const c = el('canvas');
@@ -59,7 +58,7 @@ export function drawLegend() {
     });
     lg.append(w);
   } else if (S.view === 'edges') {
-    lg.append(el('div', 'lbl', 'Image edges · line = edge of each picture, tint = covered, deeper tint = overlap'));
+    lg.append(el('div', 'lbl', 'Edge of each picture · deeper colour where two overlap'));
     const w = el('div', 'swatches');
     S.projectors
       .filter((p) => p.on)
@@ -76,17 +75,19 @@ export function drawLegend() {
       el(
         'div',
         'lbl',
-        `Content preview · full white = ${Math.round(CEXPN || S.target)} nits${CEXPN > S.target + 0.5 ? ' (brightest screen; target ' + S.target + ')' : ' (target)'}` +
+        `Artwork · white is ${Math.round(CEXPN || S.target)} nits${CEXPN > S.target + 0.5 ? ' (aiming for ' + S.target + ')' : ''}` +
           (S.projectors.filter((p) => p.on).length > CMAX ? ` · first ${CMAX} projectors shown` : ''),
       ),
     );
-    lg.append(
-      el(
-        'div',
-        'note',
-        'Projectors without an image show plain white. Brightness follows falloff, overlap and shadows.',
-      ),
-    );
+    if (!S.projectors.some((p) => p.img)) {
+      lg.append(el('div', 'note', 'Projectors without artwork show plain white.'));
+      if (S.projectors.length && !VIEWONLY) lg.append(btn('Add artwork', pickArtwork, 'btn sm pri'));
+    }
+    if (hasVideo()) {
+      const b = btn(playing ? 'Pause video' : 'Play video', () => setPlaying(!playing));
+      b.id = 'playBtn';
+      lg.append(b);
+    }
   } else if (S.view === 'source') {
     lg.append(el('div', 'lbl', 'Brightest projector on each point'));
     const w = el('div', 'swatches');
@@ -99,10 +100,21 @@ export function drawLegend() {
     });
     lg.append(w);
   } else {
-    lg.append(el('div', 'lbl', 'Realistic glow · includes ambient light'));
+    lg.append(el('div', 'lbl', 'Realistic glow, with the room light'));
   }
   const sh = el('div', 'note');
   sh.style.marginTop = '4px';
-  sh.textContent = `Darkened patches = ${S.furniture ? 'shadows of people and furniture' : 'people shadows'}`;
+  sh.textContent = `Dark patches are shadows of ${S.furniture ? 'people and furniture' : 'people'}`;
   lg.append(sh);
+  if (held) document.getElementById(held)?.focus();
+}
+/* straight to a file for the selected projector, or the first one */
+function pickArtwork() {
+  const sel = S.sel && S.sel.kind === 'proj' && S.projectors.find((p) => p.id === S.sel.id),
+    p = sel || S.projectors[0],
+    f = el('input');
+  f.type = 'file';
+  f.accept = IMG_ACCEPT;
+  f.addEventListener('change', () => f.files[0] && setContent(p, f.files[0]));
+  f.click();
 }

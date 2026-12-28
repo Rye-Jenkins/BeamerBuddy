@@ -13,7 +13,7 @@ import { el, toast } from '../dom.js';
 import { renderGuides } from '../guides.js';
 import { drawTool, setDrawTool } from '../roomdraw.js';
 import { drawLegend } from '../legend.js';
-import { btn, changed, chk, fld, num, panel, render, sec, sel } from '../panel.js';
+import { btn, changed, chk, fld, fold, num, panel, render, sec, sel } from '../panel.js';
 import { curProj } from './catalog.js';
 import { renderDoors } from './doors.js';
 import { fitProj, targetScreen } from './projectors.js';
@@ -422,9 +422,9 @@ export function renderVenue() {
     }
     const g2 = el('div', 'grid3');
     g2.append(
-      fld('Wall gain', num(S.room, 'wallGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
-      fld('Floor gain', num(S.room, 'floorGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
-      fld('Ceiling gain', num(S.room, 'ceilGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
+      fld('Walls reflect (gain)', num(S.room, 'wallGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
+      fld('Floor reflects (gain)', num(S.room, 'floorGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
+      fld('Ceiling reflects (gain)', num(S.room, 'ceilGain', { kind: 'n', step: 0.05, min: 0, max: 2, on: 'surf' })),
     );
     s.append(g2);
     const r = el('div', 'row');
@@ -438,7 +438,7 @@ export function renderVenue() {
       el(
         'p',
         'note',
-        'Gain is the surface reflectance vs. a matte white reference: white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. ' +
+        'Gain is how much light a surface sends back, next to matte white (1.0): white paint ≈ 0.8–0.9, grey ≈ 0.3–0.5, black ≈ 0.05. ' +
           (Array.isArray(S.room.shape)
             ? 'Wall 1 runs along X from the origin and the room runs toward +Z.'
             : 'The front wall sits at Z = 0 and the room runs toward +Z.'),
@@ -459,7 +459,7 @@ export function renderVenue() {
     );
     g.append(
       fld('Uphill direction (°)', num(S.site, 'dir', { kind: 'n', step: 5, min: -180, max: 180, on: 'surf' })),
-      fld('Ground gain', num(S.site, 'gain', { kind: 'n', step: 0.02, min: 0, max: 1.5, on: 'surf' })),
+      fld('Ground reflects (gain)', num(S.site, 'gain', { kind: 'n', step: 0.02, min: 0, max: 1.5, on: 'surf' })),
     );
     s.append(g);
     s.append(
@@ -471,15 +471,14 @@ export function renderVenue() {
     );
     panel.append(s);
   }
-  renderLook();
-  const s3 = sec('Light & planning');
+  const s3 = sec('Light');
   const g3 = el('div', 'grid2');
   const ambOpts = AMBIENT.map((a) => [String(a[0]), a[1]]);
   const amb = el('select');
   amb.id = 'f-amb-preset';
   const o0 = el('option');
   o0.value = '';
-  o0.textContent = 'Preset…';
+  o0.textContent = 'Choose…';
   amb.append(o0);
   ambOpts.forEach((o) => {
     const op = el('option');
@@ -495,19 +494,22 @@ export function renderVenue() {
     }
   });
   g3.append(
-    fld('Ambient light (lux)', num(S, 'ambient', { kind: 'n', step: 0.1, min: 0, max: 100000 })),
-    fld('Ambient preset', amb),
+    fld('Room light (lux)', num(S, 'ambient', { kind: 'n', step: 0.1, min: 0, max: 100000 })),
+    fld('Or pick a kind of room', amb),
   );
   g3.append(
-    fld('Lumen derate %', num(S, 'derate', { kind: 'n', step: 1, min: 10, max: 120 }), {}),
-    fld('Uniformity %', num(S, 'uniformity', { kind: 'n', step: 1, min: 50, max: 100 })),
-  );
-  g3.append(
-    fld(`Target (nits)`, num(S, 'target', { kind: 'n', step: 5, min: 1, max: 5000, after: () => drawLegend() }), {
-      ro: 'targetfl',
-    }),
     fld(
-      'Resolution',
+      `Brightness to aim for (nits)`,
+      num(S, 'target', { kind: 'n', step: 5, min: 1, max: 5000, after: () => drawLegend() }),
+      { ro: 'targetfl', wide: true },
+    ),
+  );
+  const calc = el('div', 'grid2');
+  calc.append(
+    fld('Real-world light % (derate)', num(S, 'derate', { kind: 'n', step: 1, min: 10, max: 120 }), {}),
+    fld('Brightness at the corners %', num(S, 'uniformity', { kind: 'n', step: 1, min: 50, max: 100 })),
+    fld(
+      'Accuracy',
       sel(
         S,
         'quality',
@@ -524,17 +526,23 @@ export function renderVenue() {
     el(
       'p',
       'note',
-      `Lumen derate scales every projector’s spec-sheet lumens before any brightness is calculated (${S.derate}% now), because installed projectors rarely reach their rated output once lamps or lasers age and colour is calibrated. 100% uses the raw spec figures.`,
+      'Usual brightness to aim for: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light.',
     ),
   );
-  s3.append(
-    el(
-      'p',
-      'note',
-      'Derate covers calibration, colour correction and laser/lamp ageing (80–85% is a common planning figure). Uniformity models the corner fall-off of the lens. Typical targets: 48 nits (14 fL) cinema in blackout, 80–150 nits gallery art, 200–400+ nits outdoors with ambient light.',
+  panel.append(
+    s3,
+    fold(
+      'How brightness is worked out',
+      calc,
+      el(
+        'p',
+        'note',
+        `Projectors rarely give the light on their spec sheet once they age and their colour is set, so the figures here count ${S.derate}% of it. 80–85% is a common planning figure; 100% uses the spec sheet as printed.`,
+      ),
     ),
   );
-  panel.append(s3);
+  renderLook();
+  panel.append(fold('Colours and drawing style', panel.lastChild));
   renderGuides();
 }
 export function fillSeats(where) {
@@ -631,9 +639,9 @@ export function renderTheatre() {
     fld('Apron width', num(t, 'apronW', { min: 1, max: 80, ...o })),
   );
   g2.append(
-    fld('Stage floor gain', num(t, 'stageGain', { kind: 'n', step: 0.02, min: 0, max: 2, ...o })),
-    fld('Cyc / back wall gain', num(t, 'cycGain', { kind: 'n', step: 0.05, min: 0, max: 2, ...o })),
-    fld('House surfaces gain', num(t, 'wallGain', { kind: 'n', step: 0.02, min: 0, max: 2, ...o })),
+    fld('Stage floor reflects (gain)', num(t, 'stageGain', { kind: 'n', step: 0.02, min: 0, max: 2, ...o })),
+    fld('Back wall reflects (gain)', num(t, 'cycGain', { kind: 'n', step: 0.05, min: 0, max: 2, ...o })),
+    fld('House reflects (gain)', num(t, 'wallGain', { kind: 'n', step: 0.02, min: 0, max: 2, ...o })),
   );
   b.append(g2);
   b.append(
@@ -741,7 +749,7 @@ export function renderTheatre() {
     el(
       'p',
       'note',
-      'Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Zoom to fill.',
+      'Each button moves the projector on the Projectors tab, keeps its lens, and aims it at its target screen. Then use Fill the screen.',
     ),
   );
   panel.append(f);

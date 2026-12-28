@@ -2,7 +2,6 @@
 import { contentWidthPx, planMetrics } from '../../core/stats.js';
 import { pct } from '../../core/units.js';
 import { compute, stats } from '../../scene/compute.js';
-import { dropImg } from '../../scene/content.js';
 import { slope } from '../../scene/geometry.js';
 import { MODELGEO } from '../../scene/model.js';
 import { OCAM, controls, fitCam, renderer, resize, scene } from '../../scene/three.js';
@@ -15,6 +14,7 @@ import { $, el, esc, openModal, toast } from '../dom.js';
 import { afterLoad } from '../header.js';
 import { FULL_PR, camMoving, dirty, setLite } from '../loop.js';
 import { btn, changed, chk, fld, panel, render, sec } from '../panel.js';
+import { openInstall } from './install.js';
 import { openSheet } from './proposal.js';
 import { allWarnings, buildReportTables } from './report.js';
 export let contentPx;
@@ -183,7 +183,6 @@ export function deleteOption(o) {
         () => {
           S.options = S.options.filter((x) => x !== o);
           if (S.activeOpt === o.id) S.activeOpt = null;
-          (o.plan.projectors || []).forEach((p) => dropImg(p.img));
           $('#modal').hidden = true;
           save();
           render();
@@ -359,12 +358,15 @@ export function renderOptions() {
 }
 export function renderProposal() {
   const P = S.proposal;
-  const s = sec('Proposal sheet', [btn('Open proposal sheet', openSheet, 'btn sm pri')]);
+  const s = sec('Sheets to print', [
+    btn('Proposal sheet', () => openSheet(), 'btn sm pri'),
+    btn('Install sheet', openInstall),
+  ]);
   s.append(
     el(
       'p',
       'note',
-      'A printable page for a curator, venue or funder: renders of the space with the artwork, the equipment list, how it performs and what still needs checking. Print it or save it as a PDF. Set up the 3D view first; the sheet uses the current camera.',
+      'The install sheet gives whoever hangs the projectors their distances and heights. The proposal sheet is a printable page for a curator, venue or funder: renders of the space with the artwork, the equipment list, how it performs and what still needs checking. Print it or save it as a PDF. Set up the 3D view first; the sheet uses the current camera.',
     ),
   );
   const g = el('div', 'grid2');

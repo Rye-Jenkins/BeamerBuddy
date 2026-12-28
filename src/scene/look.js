@@ -60,7 +60,7 @@ export function cMat(side, { venue = false, content = true, glass = false } = {}
     for (let k = 0; k < CMAX; k++) {
       const w = (k < 4 ? 'vW0.' : 'vW1.') + 'xyzw'[k % 4];
       f += `  if(${w}>0.){vec3 d=vPos-PL[${k}];float z=dot(d,PF[${k}]);if(z>0.){vec3 hk=PH[${k}]*vec3(vec2(dot(d,PR[${k}]),dot(d,PU[${k}]))/z-PG[${k}].xy,1.);vec2 uv=hk.xy/max(hk.z,1e-6)/PG[${k}].zw*PA[${k}].xy*PA[${k}].z+.5;if(hk.z<=0.)uv=vec2(-1.);
-    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.){float l=${w}*EXP;pic+=texture2D(T[${k}],uv).rgb*l;lit+=l;}}}\n`;
+    if(uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.){float l=${w}*EXP;pic+=texture2D(T[${k}],vec2(PC[${k}].x+uv.x*PC[${k}].y,uv.y)).rgb*l;lit+=l;}}}\n`;
     }
   const vf = venue
     ? `vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));vec3 an=abs(n);float vf=1.;
@@ -81,7 +81,7 @@ export function cMat(side, { venue = false, content = true, glass = false } = {}
 void main(){vClear=clear;vW0=cw0;vW1=cw1;vCol=color;vec4 wp=modelMatrix*vec4(position,1.);vPos=wp.xyz;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
 #include <clipping_planes_vertex>
 }`,
-    fragmentShader: `uniform float EXP;uniform sampler2D T[${CMAX}];uniform vec3 PL[${CMAX}];uniform vec3 PR[${CMAX}];uniform vec3 PU[${CMAX}];uniform vec3 PF[${CMAX}];uniform vec4 PG[${CMAX}];uniform vec4 PA[${CMAX}];uniform mat3 PH[${CMAX}];
+    fragmentShader: `uniform float EXP;uniform sampler2D T[${CMAX}];uniform vec3 PL[${CMAX}];uniform vec3 PR[${CMAX}];uniform vec3 PU[${CMAX}];uniform vec3 PF[${CMAX}];uniform vec4 PG[${CMAX}];uniform vec4 PA[${CMAX}];uniform vec2 PC[${CMAX}];uniform mat3 PH[${CMAX}];
 uniform float AL;uniform float PAT;uniform float GS;
 varying float vClear;varying vec4 vW0;varying vec4 vW1;varying vec3 vPos;varying vec3 vCol;
 #include <clipping_planes_pars_fragment>

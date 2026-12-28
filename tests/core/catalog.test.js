@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODELS, MODEL, FAM, orientOf } from '../../src/core/catalog/projectors.js';
+import { shiftSpec } from '../../src/core/catalog/shift.js';
 import {
   userLenses,
   userModel,
@@ -81,4 +82,19 @@ test('orientOf: a model’s own mounting info wins over its series', () => {
   assert.equal(orientOf(null), null);
   assert.equal(orientOf({ mfr: 'Barco', series: 'UDX' }).free, true);
   assert.equal(orientOf({ orient: { ceil: false }, mfr: 'Barco', series: 'UDX' }).ceil, false);
+});
+
+test('everyday projectors: every built-in lens has a sane range, and shift data matches the source', () => {
+  const by = (n) => MODELS.find((m) => m.name === n),
+    spec = (n) => shiftSpec(by(n), lensesFor(by(n), { projectors: [], lenses: [] })[0]);
+  for (const mfr of ['Epson', 'Optoma', 'NEC'])
+    assert.ok(
+      MODELS.some((m) => m.mfr === mfr),
+      mfr,
+    );
+  for (const m of MODELS.filter((x) => x.fx)) assert.ok(m.fx[0] > 0 && m.fx[0] <= m.fx[1] && m.lm > 0, m.name);
+  assert.equal(new Set(MODELS.map((m) => m.id)).size, MODELS.length, 'ids are unique');
+  assert.deepEqual(spec('PowerLite L530U').v, [-50, 50]);
+  assert.deepEqual(spec('GT2100HDR').v, [66, 66]); // 116% offset: the image centre 66% above the lens axis
+  assert.deepEqual(spec('ZH406').v, [34, 66]);
 });
