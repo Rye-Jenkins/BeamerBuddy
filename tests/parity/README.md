@@ -1,7 +1,7 @@
 # Parity harness
 
 Proves a change didn't move any number or word users see, by comparing recorded snapshots
-(`tests/parity/golden/`, captured from commit 6e38698) with snapshots from the current build. When they were recorded,
+(`tests/parity/golden/`, captured when the touch, keyboard and print fixes were merged) with snapshots from the current build. When they were recorded,
 every figure was still identical to the original app's (commit 043fa2a); only on-screen text had changed.
 
 1. `npm run parity:serve` (serves the repo on http://localhost:8765 and saves snapshots)

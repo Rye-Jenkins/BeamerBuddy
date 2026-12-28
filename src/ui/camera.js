@@ -96,6 +96,8 @@ export function initCamera() {
       ox: obj.x - gp.x,
       oz: obj.z - gp.z,
       moved: false,
+      sx: e.clientX,
+      sy: e.clientY,
       id: e.pointerId,
       walls,
       grp: grabGroup(obj),
@@ -113,6 +115,9 @@ export function initCamera() {
   renderer.domElement.addEventListener('pointerup', crowdUp);
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    /* a tap that wobbles selects; it doesn't move the object */
+    if (!drag.moved && e.pointerType === 'touch' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < slop(e))
+      return;
     setMouse(e);
     const gp = V();
     if (!ray.ray.intersectPlane(drag.plane, gp)) return;
@@ -149,7 +154,8 @@ export function initCamera() {
     const d = emptyDown;
     emptyDown = null;
     if (!d || !S.sel) return;
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4 && performance.now() - d.t < 400) select(S.sel.kind, null);
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < slop(e) && performance.now() - d.t < 400)
+      select(S.sel.kind, null);
   });
   renderer.domElement.addEventListener('pointercancel', () => (emptyDown = null));
   renderer.domElement.addEventListener('pointercancel', endDrag);
@@ -175,6 +181,10 @@ export function initCamera() {
       e.stopPropagation();
       vm.open = false;
       $('summary', vm).focus();
+    });
+    vm.addEventListener('focusout', (e) => {
+      const to = e.relatedTarget;
+      if (to && !vm.contains(to) && !to.closest('.helppop')) vm.open = false;
     });
     /* an action closes its menu; switches and tools with a state leave it open */
     vm.addEventListener('click', (e) => {
@@ -290,6 +300,8 @@ export function groundPlane() {
   const n = V(-s * Math.sin(d), 1, -s * Math.cos(d)).normalize();
   return new THREE.Plane().setFromNormalAndCoplanarPoint(n, V(W / 2, 0, L / 2));
 }
+/* how far (px) a press may wander and still be a click; fingers wander more */
+export const slop = (e) => (e.pointerType === 'touch' ? 12 : 5);
 export let drag = null;
 let emptyDown = null;
 /* take hold of a door or opening at the point pressed: it slides along its wall, within the wall's ends */
@@ -303,6 +315,8 @@ function grabOpening(e, pk, at) {
     wall: x.wall,
     off: x.p.x0 - alongWall(x.wall, at),
     moved: false,
+    sx: e.clientX,
+    sy: e.clientY,
     id: e.pointerId,
   };
   controls.enabled = false;

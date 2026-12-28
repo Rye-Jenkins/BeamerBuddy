@@ -6,7 +6,7 @@ import { PROJ_CLR, SCR_CLR, ceilAt, dragPoints, startsInside, venueHit } from '.
 import { siteDims } from '../scene/geometry.js';
 import { groupOf, groupables, joinGroup, leaveGroup, membersOf, ungroup } from '../state/groups.js';
 import { S } from '../state/live.js';
-import { el, esc, toast } from './dom.js';
+import { el, esc, toast, touch } from './dom.js';
 import { btn, changed, fld, render, sec } from './panel.js';
 
 /* what holds an object's height above the ground; people and risers always stand on it */
@@ -174,7 +174,8 @@ export function groupSec(kind, o) {
     el(
       'p',
       'note',
-      'In the 3D view, Shift-click another object to add it or take it out. Aim, fit and wall buttons still move only the object they belong to.',
+      (touch() ? '' : 'In the 3D view, Shift-click another object to add it or take it out. ') +
+        'Aim, fit and wall buttons still move only the object they belong to.',
     ),
   );
   return s;

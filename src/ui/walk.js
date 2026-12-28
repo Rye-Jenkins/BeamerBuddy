@@ -14,7 +14,7 @@ import { fmtLen } from '../state/bound.js';
 import { S, camera } from '../state/live.js';
 import { camMode, setCam } from './camera.js';
 import { parseLen } from './dimensions.js';
-import { $, el, toast } from './dom.js';
+import { $, el, touch, toast } from './dom.js';
 import { setView } from './header.js';
 import { KEYS } from './loop.js';
 import { targetScreen } from './panels/projectors.js';
@@ -213,8 +213,9 @@ export function enterWalk(h) {
     wasView = S.view;
     setView('content');
   }
-  $('#hint').textContent =
-    `Eye level${!h ? ' in the audience' : h.spot ? '' : ' from ' + personLabel(h, S.people.indexOf(h))} · drag to look around, or choose Walk to drag your way through · arrow keys or WASD to walk, Shift for faster · Esc to leave`;
+  $('#hint').textContent = touch()
+    ? 'Drag to look around · hold an arrow to walk or turn'
+    : `Eye level${!h ? ' in the audience' : h.spot ? '' : ' from ' + personLabel(h, S.people.indexOf(h))} · drag to look around, or choose Walk to drag your way through · arrow keys or WASD to walk, Shift for faster · Esc to leave`;
 }
 export function leaveWalk() {
   if (!me) return;

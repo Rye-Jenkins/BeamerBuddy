@@ -184,8 +184,10 @@ function syncVideos() {
   const used = new Set(S.view === 'content' && playing ? S.projectors.map((p) => p.img && p.img.key) : []);
   for (const [k, c] of Object.entries(IMGS)) {
     if (!c || !c.video) continue;
-    if (used.has(k) && c.video.paused) c.video.play().catch(() => {});
-    else if (!used.has(k) && !c.video.paused) c.video.pause();
+    if (used.has(k) && c.video.paused) {
+      /* refused (Low Power Mode on an iPhone): offer Play video, as a press is allowed to start it */
+      c.video.play().catch((e) => e.name === 'NotAllowedError' && playing && setPlaying(false));
+    } else if (!used.has(k) && !c.video.paused) c.video.pause();
   }
 }
 async function videoEntry(blob) {
@@ -193,6 +195,8 @@ async function videoEntry(blob) {
   v.muted = v.loop = v.playsInline = true;
   v.preload = 'auto';
   v.src = URL.createObjectURL(blob);
+  /* iPhones load no picture until a video is asked to play */
+  v.play().catch(() => {});
   try {
     await new Promise((res, rej) => {
       v.onloadeddata = res;
@@ -204,6 +208,7 @@ async function videoEntry(blob) {
     URL.revokeObjectURL(v.src);
     throw e;
   }
+  v.pause();
   /* so it can be drawn and measured like a picture */
   v.width = v.videoWidth;
   v.height = v.videoHeight;

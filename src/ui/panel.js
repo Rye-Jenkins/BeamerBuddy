@@ -5,7 +5,7 @@ import { save, saveTab } from '../state/storage.js';
 import { scrubValue } from '../core/scrub.js';
 import { S, setDraft, setTabValue, tab } from '../state/live.js';
 import { buildCard } from './card.js';
-import { $, el } from './dom.js';
+import { $, el, keepFocus } from './dom.js';
 import { grabGroup } from './groups.js';
 import { HELP_BY_LABEL, help } from './help.js';
 import { dirty } from './loop.js';
@@ -22,7 +22,19 @@ export function initPanel() {
   /* ============================== UI: FORM BUILDERS ============================== */
 
   panel = $('#panel');
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.t)));
+  const tabs = [...document.querySelectorAll('.tab')];
+  tabs.forEach((b, i) => {
+    b.addEventListener('click', () => setTab(b.dataset.t));
+    b.addEventListener('keydown', (e) => {
+      const n = tabs.length,
+        to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+      if (to == null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      tabs[(to + n) % n].focus();
+      setTab(tabs[(to + n) % n].dataset.t);
+    });
+  });
 }
 export function changed(kind) {
   if (kind === 'look') {
@@ -52,6 +64,11 @@ export function fld(label, input, opts = {}) {
     const t = el('i', 'fldt');
     t.append(...s.childNodes, help(hk));
     s.append(t);
+    /* a label belongs to the first control inside it, which is now the ? button: point it at the field, and name that */
+    if (input.matches('input, select, textarea')) {
+      w.htmlFor = input.id;
+      input.setAttribute('aria-label', label);
+    }
   }
   if (opts.ro) {
     const em = el('em');
@@ -305,17 +322,25 @@ export function select(kind, id) {
 }
 export function setTab(t) {
   setTabValue(t);
-  document
-    .querySelectorAll('.tab')
-    .forEach((b) => b.setAttribute('aria-selected', b.dataset.t === t ? 'true' : 'false'));
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.setAttribute('aria-selected', b.dataset.t === t ? 'true' : 'false');
+    b.tabIndex = b.dataset.t === t ? 0 : -1;
+  });
+  panel.setAttribute('aria-labelledby', 'tab-' + t);
   render();
   saveTab(t);
 }
 export function render() {
-  panel.innerHTML = '';
-  ({ venue: renderVenue, proj: renderProj, scr: renderScr, ppl: renderPpl, rep: renderReport, cat: renderCatalog })[
-    tab
-  ]();
+  const draw = () => {
+      panel.innerHTML = '';
+      ({ venue: renderVenue, proj: renderProj, scr: renderScr, ppl: renderPpl, rep: renderReport, cat: renderCatalog })[
+        tab
+      ]();
+    },
+    at = document.activeElement;
+  /* only for the keyboard: after a mouse press the keys go on working the 3D view */
+  if (at && panel.contains(at) && at.matches(':focus-visible')) keepFocus(panel, draw, () => panel);
+  else draw();
   updateReadouts();
   buildCard();
 }

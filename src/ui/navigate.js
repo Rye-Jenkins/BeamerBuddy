@@ -8,7 +8,7 @@ import { V, onBalcony, siteDims } from '../scene/geometry.js';
 import { G, controls, renderer, view, viewAspect } from '../scene/three.js';
 import { S, camera, pickables, surfaces } from '../state/live.js';
 import { camMode, drag, frameScene, ray, setCam, setMouse } from './camera.js';
-import { $, el } from './dom.js';
+import { $, el, say } from './dom.js';
 import { guideTool, setGuideTool, siteH } from './guides.js';
 import { handleDrag } from './handles.js';
 import { typing } from './loop.js';
@@ -191,7 +191,7 @@ export function setNavTool(t) {
   if (t && !works.includes(camMode)) setCam('orbit');
   const hint = $('#hint');
   if (t && !navTool) wasHint = hint.textContent;
-  if (t) hint.textContent = TOOLS[t].hint;
+  if (t) hint.textContent = say(TOOLS[t].hint);
   else if (navTool) hint.textContent = wasHint;
   navTool = t;
   const other = measTool || guideTool || drawTool || crowdTool;

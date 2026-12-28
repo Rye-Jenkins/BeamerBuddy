@@ -8,8 +8,8 @@ import { fmtLen } from '../state/bound.js';
 import { uid } from '../state/plan.js';
 import { save } from '../state/storage.js';
 import { S, camera, surfaces, tab } from '../state/live.js';
-import { camMode, ray, setMouse } from './camera.js';
-import { $, VIEW_HINT, esc, toast } from './dom.js';
+import { camMode, ray, setMouse, slop } from './camera.js';
+import { $, VIEW_HINT, esc, say, toast } from './dom.js';
 import { guideTool, setGuideTool } from './guides.js';
 import { typing } from './loop.js';
 import { setNavTool } from './navigate.js';
@@ -189,7 +189,7 @@ export function measSegs(seg) {
     save();
   }
   S.measures.forEach((m) => draw(endPos(m.a), endPos(m.b)));
-  if (measTool && measA && measHover) draw(measA.pos, measHover.pos);
+  if (measTool && measA && measHover && measHover !== measA) draw(measA.pos, measHover.pos);
   else if (measTool && measHover) {
     const p = measHover.pos,
       k = 0.12;
@@ -217,7 +217,7 @@ export function measLabels(items) {
       });
   });
   if (!measTool || !measHover) return;
-  if (measA)
+  if (measA && measHover !== measA)
     items.push({
       id: 'm:live',
       dist: true,
@@ -244,7 +244,7 @@ export function setMeasTool(on) {
   if (on && guideTool) setGuideTool(false);
   if (on && drawTool) setDrawTool(false);
   renderer.domElement.style.cursor = on ? 'crosshair' : '';
-  $('#hint').textContent = on ? MEAS_HINT : VIEW_HINT;
+  $('#hint').textContent = on ? say(MEAS_HINT, ' · tap Measure again to stop') : VIEW_HINT;
 }
 /* a click (not a drag, which still orbits) sets the start, then the end */
 export function measDown(e) {
@@ -252,21 +252,22 @@ export function measDown(e) {
 }
 export function measUp(e) {
   if (!measTool || !mDown) return;
-  const moved = Math.hypot(e.clientX - mDown.x, e.clientY - mDown.y) > 5;
+  const moved = Math.hypot(e.clientX - mDown.x, e.clientY - mDown.y) > slop(e);
   mDown = null;
   if (moved) return;
   const s = measSnap(e);
   if (!s) {
-    toast('Click a projector, screen, person, wall or the floor.');
+    toast(say('Click a projector, screen, person, wall or the floor.'));
     return;
   }
   if (!measA) {
-    measA = s;
+    /* shown at once: a finger has no pointer to follow */
+    measA = measHover = s;
     return;
   }
   if (s.pos.distanceTo(measA.pos) < 0.005) return;
   S.measures.push({ id: uid('m'), a: measA.e, b: s.e });
-  measA = null;
+  measA = measHover = null;
   save();
   if (tab === 'rep') render();
 }

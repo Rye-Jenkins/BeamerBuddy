@@ -8,7 +8,7 @@ import { IMGS, fitCanvas } from '../../scene/content.js';
 import { RAMP, scaleRange, tFor } from '../../scene/look.js';
 import { fmtL, fmtLen, lumUnitLabel } from '../../state/bound.js';
 import { S } from '../../state/live.js';
-import { $, esc } from '../dom.js';
+import { $, esc, focusBack } from '../dom.js';
 import { compareCols, compareHTML, contentPx, fmtPix, money, planSummary, shot, venueText } from './options.js';
 import { allWarnings } from './report.js';
 /* runs where this section ran before, in start-up order (called from main.js) */
@@ -122,8 +122,8 @@ export function sheetHTML() {
 ${lumBar()}
 <section><h2>The space</h2><p>${esc(venueText())}. Room light about ${S.ambient} lux; brightness target ${fmtL(S.target, 1)}.</p>${ops.length ? `<ul>${ops.map((x) => `<li><b>${esc(x.o.name)}</b>: ${esc(openingText(x))}</li>`).join('')}</ul><p class="sh-small">Clear widths are a planning aid, not a code check. Confirm exits and routes with the venue.</p>` : ''}${S.furniture ? `<p>Furniture: ${esc(furnitureLines().join('; '))}.</p>` : ''}</section>
 ${S.projectors.length ? `<section><h2>Artwork</h2><div class="sh-art">${art}</div></section>` : ''}
-<section><h2>Equipment</h2><div class="sh-tbl"><table><thead><tr><th>Qty</th><th>Item</th><th>Detail</th><th>Cost</th></tr></thead><tbody>${eq || '<tr><td colspan="4">No equipment in this plan.</td></tr>'}</tbody></table></div></section>
-${S.screens.length ? `<section><h2>How it performs</h2><div class="sh-tbl"><table><thead><tr><th>Screen</th><th>Average</th><th>Against target</th><th>Covered</th><th>Uniformity</th><th>Contrast</th></tr></thead><tbody>${perf}</tbody></table></div>${sum.pix ? `<p class="sh-small">Largest projected pixel about ${fmtPix(sum.pix)} across (measured on the lens axis).</p>` : ''}</section>` : ''}
+<section><h2>Equipment</h2><div class="sh-tbl"><table><thead><tr><th class="n">Qty</th><th>Item</th><th>Detail</th><th class="n">Cost</th></tr></thead><tbody>${eq || '<tr><td colspan="4">No equipment in this plan.</td></tr>'}</tbody></table></div></section>
+${S.screens.length ? `<section><h2>How it performs</h2><div class="sh-tbl"><table><thead><tr><th>Screen</th><th class="n">Average</th><th>Against target</th><th class="n">Covered</th><th class="n">Uniformity</th><th class="n">Contrast</th></tr></thead><tbody>${perf}</tbody></table></div>${sum.pix ? `<p class="sh-small">Largest projected pixel about ${fmtPix(sum.pix)} across (measured on the lens axis).</p>` : ''}</section>` : ''}
 ${cmp}
 <section><h2>To resolve before ordering</h2>${
     ws.length
@@ -134,14 +134,17 @@ ${cmp}
       : '<p>Nothing flagged: no shadows, out-of-range lenses or people in beams.</p>'
   }</section>
 ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(P.notes.trim())}</p></section>` : ''}
-<footer class="sh-foot">Planning estimates made with BeamerBuddy. Lumens are rated values derated ${S.derate}% for calibration and ageing. Confirm lens choice and shift range with the manufacturers’ lens calculators before ordering.</footer>
+<footer class="sh-foot">Planning estimates made with BeamerBuddy. Brightness counts ${S.derate}% of each projector’s rated lumens, to allow for calibration and ageing. Confirm lens choice and shift range with the manufacturers’ lens calculators before ordering.</footer>
 </article>`;
 }
 export const openSheet = () => showSheet(sheetHTML());
+let back = null;
 /* a printable page over the app; Close and Escape put the app back */
 export function showSheet(html) {
   const sh = $('#sheet');
+  back = document.activeElement;
   sh.innerHTML = html;
+  sh.setAttribute('aria-label', $('.sh-bar b', sh).textContent);
   sh.hidden = false;
   sh.scrollTop = 0;
   $('#app').inert = true;
@@ -155,4 +158,6 @@ export function closeSheet() {
   sh.innerHTML = '';
   $('#app').inert = false;
   document.body.classList.remove('printing');
+  focusBack(back);
+  back = null;
 }

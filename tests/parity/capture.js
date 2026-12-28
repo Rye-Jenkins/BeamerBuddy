@@ -96,6 +96,8 @@ async function snapshot(bb, name, quality, errors) {
     bb.dirty.color = true;
     for (const t of TABS) {
       bb.setTab(t);
+      /* read the figures in closed sections too */
+      document.querySelectorAll('#panel details').forEach((d) => (d.open = true));
       await frame();
       text[`${units}/${lum}/${t}`] = textOf('#panel');
     }
