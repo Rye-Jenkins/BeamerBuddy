@@ -123,3 +123,73 @@ test('points inside a hole in the wall take no light', () => {
   assert.equal(sf.E[0], 0);
   assert.ok(sf.E[1] > 0);
 });
+
+/* two 2:1 projectors side by side, each 4 m wide on the 4 m screen, 3 m apart: they share the middle metre */
+function pair(blend, over = {}) {
+  return [-1.5, 1.5].map((x, k) => ({ ...projector(), L: { x, y: 0, z: 0 }, k, blend, ...over }));
+}
+const light = (sf, PJ, opts = {}, caps = []) =>
+  illuminate(
+    [sf],
+    PJ,
+    { quads: [], caps, bvhTrace: null },
+    { target: 100, peopleCount: caps.length, slotOf: new Int8Array(PJ.length).fill(-1), contentView: false, ...opts },
+  );
+const row = 20 * 41, // the middle row of the 41 × 41 grid
+  at = (sf, x) => sf.E[row + Math.round((x + 2) * 10)];
+
+test('blending off: overlapping pictures add up; on: they fade into each other and stay even', () => {
+  const off = screen(),
+    on = screen();
+  light(off, pair(false));
+  light(on, pair(true));
+  const alone = at(off, -1.5);
+  within(at(off, 0), 2 * alone, 0.1);
+  for (const e of Array.from(on.E)) within(e, 1000, 0.12); // inverse square and angle still vary it a little
+  within(at(on, -0.3), 1000, 0.12);
+  assert.equal(at(on, -1.5), alone); // outside the overlap nothing changes
+});
+
+test('blending: each projector gives way evenly across the overlap', () => {
+  const sf = screen(),
+    PJ = pair(true);
+  light(sf, [PJ[0], { ...PJ[1], sigma: 0 }]);
+  within(at(sf, 0), 500, 0.12);
+  assert.ok(at(sf, -0.4) > at(sf, 0) && at(sf, 0) > at(sf, 0.4));
+});
+
+test('blending needs two projectors that have it on', () => {
+  const one = screen(),
+    plain = screen(),
+    PJ = pair(false);
+  light(plain, PJ);
+  light(one, [{ ...PJ[0], blend: true }, PJ[1]]);
+  assert.deepEqual(one.E, plain.E);
+  light(one, [
+    { ...PJ[0], blend: true },
+    { ...PJ[1], blend: true, on: false },
+  ]);
+  light(plain, [PJ[0], { ...PJ[1], on: false }]);
+  assert.deepEqual(one.E, plain.E);
+});
+
+test('blending: where someone blocks one projector the other stays faded', () => {
+  const sf = screen(),
+    caps = buildCapsules([{ x: -0.75, z: -4, type: 'standing' }], {
+      PT: { standing: { r: 0.1, h: 3 } },
+      personH: () => 3,
+      personBase: () => -1.5,
+    });
+  light(sf, pair(true), {}, caps); // on the way from the left lens (-1.5) to the middle of the screen
+  assert.equal(sf.sh[row + 20], 1);
+  within(at(sf, 0), 500, 0.12);
+});
+
+test('blending gives the same figures in the Artwork view, and its weights match them', () => {
+  const plain = screen(),
+    art = screen();
+  light(plain, pair(true));
+  light(art, pair(true), { slotOf: new Int8Array([0, 1]), contentView: true });
+  assert.deepEqual(art.E, plain.E);
+  within((art.W0[(row + 20) * 4] + art.W0[(row + 20) * 4 + 1]) * 100 * Math.PI, at(art, 0), 1e-5);
+});

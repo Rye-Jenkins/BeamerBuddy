@@ -4,10 +4,17 @@
 import { PI } from './units.js';
 import { segCap, blockedByQuads } from './occlusion.js';
 
+/** How deep a point is inside a picture, for blending: 1 at its middle, falling evenly to nothing at each edge.
+ *  x, y run from -1 to 1 across the picture. The floor keeps two pictures' shared top edge from being 0 ÷ 0. */
+export function blendDepth(x, y) {
+  return Math.max(1e-6, 1 - Math.abs(x)) * Math.max(1e-6, 1 - Math.abs(y));
+}
+
 /**
  * Lights every surface: writes sf.E (lux), sf.cnt (projectors reaching it), sf.src (brightest projector), sf.sh
  * (in shadow), and the content-view weights sf.W0/W1. occ = {quads, caps, bvhTrace (or null)}; opts = {target nits,
  * peopleCount, slotOf (content slot per projector), contentView}. onSurfaceDone(sf) runs after each surface.
+ * Projectors with blend on fade into each other where their pictures overlap, so their shares there add up to one.
  * Returns pAcc[k][surfaceKey] = {sum, n} of each projector's light, and shadowBy[screenKey][person] counts.
  */
 export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
@@ -16,6 +23,12 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
   const nP = PJ.length;
   const pAcc = PJ.map(() => ({}));
   const shadowBy = {};
+  /* per projector at one point: its light (lux, -1 when none), whether that is just past its picture's edge, and its
+     blendDepth (0: not blending here) */
+  const lux = new Float64Array(nP),
+    past = new Uint8Array(nP),
+    depth = new Float64Array(nP);
+  const blending = PJ.filter((q) => q.on && q.blend).length > 1;
   for (const sf of surfaces) {
     const P = sf.P,
       Nn = sf.N3,
@@ -50,8 +63,13 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
         c = 0,
         best = -1,
         bestE = 0,
-        s = 0;
+        s = 0,
+        /* all the blending pictures' depths here: those the point is inside, and those it is just past */
+        inside = 0,
+        beside = 0;
       for (let k = 0; k < nP; k++) {
+        lux[k] = -1;
+        depth[k] = 0;
         const q = PJ[k];
         if (!q.on) continue;
         const dx = px - q.L.x,
@@ -67,11 +85,14 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
           hh = q.Hc / 2;
         let out = xn < -hw || xn > hw || yn < -hh || yn > hh;
         const sl = slotOf[k];
+        // X, Y: the same point in the picture once keystone correction has reshaped it
+        let X = xn,
+          Y = yn;
         if (q.H && !out) {
           const H = q.H,
-            w = H[6] * xn + H[7] * yn + H[8],
-            X = (H[0] * xn + H[1] * yn + H[2]) / w,
-            Y = (H[3] * xn + H[4] * yn + H[5]) / w;
+            w = H[6] * xn + H[7] * yn + H[8];
+          X = (H[0] * xn + H[1] * yn + H[2]) / w;
+          Y = (H[3] * xn + H[4] * yn + H[5]) / w;
           out = !(w > 0) || X < -hw || X > hw || Y < -hh || Y > hh;
         }
         if (out && (sl < 0 || Math.abs(xn) > hw * 1.25 || Math.abs(yn) > hh * 1.25)) continue;
@@ -84,6 +105,12 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
         }
         if (quads.length && blockedByQuads(quads, q.L.x, q.L.y, q.L.z, dx, dy, dz, sf.owner)) continue;
         if (bvhTrace && bvhTrace(q.L.x, q.L.y, q.L.z, dx, dy, dz, 1e-3, 1 - 0.02 / dist, true)) continue;
+        // before people: a blended projector stays faded where someone blocks its neighbour, as it would in the room
+        if (blending && q.blend) {
+          depth[k] = blendDepth(X / hw, Y / hh);
+          if (out) beside += depth[k];
+          else inside += depth[k];
+        }
         let hit = -1;
         for (let j = 0; j < caps.length; j++) {
           if (segCap(q.L.x, q.L.y, q.L.z, dx, dy, dz, caps[j])) {
@@ -104,7 +131,18 @@ export function illuminate(surfaces, PJ, occ, opts, onSurfaceDone) {
         // vig: edge falloff from the uniformity %, normalised so the picture's average is unchanged
         const vig = (1 - (1 - q.un) * rr) * q.vn;
         // ek: lux on this point = lumens per m² of picture at 1 m × incidence ÷ distance² (inverse square), with falloff
-        const ek = ((q.sigma * ci) / (ca * z * z)) * vig;
+        lux[k] = ((q.sigma * ci) / (ca * z * z)) * vig;
+        past[k] = out ? 1 : 0;
+      }
+      for (let k = 0; k < nP; k++) {
+        if (lux[k] < 0) continue;
+        const out = past[k],
+          sl = slotOf[k];
+        // past its own edge a picture gives way to one that covers the point
+        const share = !depth[k] ? 1 : !out ? depth[k] / inside : inside ? 0 : depth[k] / beside;
+        // shortcut: the Artwork view fades between grid points, so a line of a few % can show at a blend's edges; work the
+        // share out in the shader (scene/look.js) if that is ever noticeable
+        const ek = lux[k] * share;
         if (sl >= 0) (sl < 4 ? sf.W0 : sf.W1)[i * 4 + (sl & 3)] = ek * wg;
         if (out) continue;
         e += ek;

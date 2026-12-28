@@ -488,6 +488,21 @@ export function renderProj() {
     btn('Place level', () => fitProj(p, 'place')),
   );
   fit.append(r);
+  /* blending is a matter for all the pictures on a surface, so one tick sets every projector lighting the same one */
+  if (S.projectors.length > 1)
+    fit.append(
+      chk(p, 'blend', 'Blend where pictures overlap', {
+        after: () => {
+          const at = (x) => stats.proj[x.id] && stats.proj[x.id].tgt;
+          if (at(p)) S.projectors.forEach((x) => at(x) === at(p) && (x.blend = p.blend));
+        },
+      }),
+      el(
+        'p',
+        'note',
+        'Fades side-by-side pictures into each other so the join doesn’t show, on every projector lighting this surface. The projectors or the media player must be able to do edge blending. Leave it off for projectors stacked for extra brightness.',
+      ),
+    );
   fit.append(
     el(
       'p',

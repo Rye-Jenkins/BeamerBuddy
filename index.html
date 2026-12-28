@@ -3263,11 +3263,16 @@ table.keys td {
   }
 
   // src/core/light.js
+  function blendDepth(x, y) {
+    return Math.max(1e-6, 1 - Math.abs(x)) * Math.max(1e-6, 1 - Math.abs(y));
+  }
   function illuminate(surfaces2, PJ2, occ, opts, onSurfaceDone) {
     const { quads: quads2, caps, bvhTrace: bvhTrace2 } = occ, { target: target2, peopleCount, slotOf, contentView } = opts;
     const nP = PJ2.length;
     const pAcc = PJ2.map(() => ({}));
     const shadowBy = {};
+    const lux = new Float64Array(nP), past = new Uint8Array(nP), depth = new Float64Array(nP);
+    const blending = PJ2.filter((q) => q.on && q.blend).length > 1;
     for (const sf of surfaces2) {
       const P = sf.P, Nn = sf.N3, E = sf.E, cnt = sf.cnt, src = sf.src, sh = sf.sh;
       const isScr = sf.kind === "screen";
@@ -3286,8 +3291,10 @@ table.keys td {
       for (let i = 0; i < sf.N; i++) {
         if (sf.hole && sf.hole[i]) continue;
         const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2], nx = Nn[i * 3], ny = Nn[i * 3 + 1], nz = Nn[i * 3 + 2];
-        let e = 0, c = 0, best = -1, bestE = 0, s = 0;
+        let e = 0, c = 0, best = -1, bestE = 0, s = 0, inside2 = 0, beside = 0;
         for (let k = 0; k < nP; k++) {
+          lux[k] = -1;
+          depth[k] = 0;
           const q = PJ2[k];
           if (!q.on) continue;
           const dx = px - q.L.x, dy = py - q.L.y, dz = pz - q.L.z;
@@ -3297,8 +3304,11 @@ table.keys td {
           const hw = q.Wc / 2, hh = q.Hc / 2;
           let out = xn < -hw || xn > hw || yn < -hh || yn > hh;
           const sl = slotOf[k];
+          let X = xn, Y = yn;
           if (q.H && !out) {
-            const H = q.H, w = H[6] * xn + H[7] * yn + H[8], X = (H[0] * xn + H[1] * yn + H[2]) / w, Y = (H[3] * xn + H[4] * yn + H[5]) / w;
+            const H = q.H, w = H[6] * xn + H[7] * yn + H[8];
+            X = (H[0] * xn + H[1] * yn + H[2]) / w;
+            Y = (H[3] * xn + H[4] * yn + H[5]) / w;
             out = !(w > 0) || X < -hw || X > hw || Y < -hh || Y > hh;
           }
           if (out && (sl < 0 || Math.abs(xn) > hw * 1.25 || Math.abs(yn) > hh * 1.25)) continue;
@@ -3310,6 +3320,11 @@ table.keys td {
           }
           if (quads2.length && blockedByQuads(quads2, q.L.x, q.L.y, q.L.z, dx, dy, dz, sf.owner)) continue;
           if (bvhTrace2 && bvhTrace2(q.L.x, q.L.y, q.L.z, dx, dy, dz, 1e-3, 1 - 0.02 / dist, true)) continue;
+          if (blending && q.blend) {
+            depth[k] = blendDepth(X / hw, Y / hh);
+            if (out) beside += depth[k];
+            else inside2 += depth[k];
+          }
           let hit = -1;
           for (let j = 0; j < caps.length; j++) {
             if (segCap(q.L.x, q.L.y, q.L.z, dx, dy, dz, caps[j])) {
@@ -3327,7 +3342,14 @@ table.keys td {
           const ca = z / dist;
           const rr = 0.5 * (xn / hw) * (xn / hw) + 0.5 * (yn / hh) * (yn / hh);
           const vig = (1 - (1 - q.un) * rr) * q.vn;
-          const ek = q.sigma * ci / (ca * z * z) * vig;
+          lux[k] = q.sigma * ci / (ca * z * z) * vig;
+          past[k] = out ? 1 : 0;
+        }
+        for (let k = 0; k < nP; k++) {
+          if (lux[k] < 0) continue;
+          const out = past[k], sl = slotOf[k];
+          const share = !depth[k] ? 1 : !out ? depth[k] / inside2 : inside2 ? 0 : depth[k] / beside;
+          const ek = lux[k] * share;
           if (sl >= 0) (sl < 4 ? sf.W0 : sf.W1)[i * 4 + (sl & 3)] = ek * wg;
           if (out) continue;
           e += ek;
@@ -3544,7 +3566,8 @@ table.keys td {
       sigma: lumensOut / (imageWidthAt1m * imageHeightAt1m),
       un: uniformity,
       vn: 1 / (1 - (1 - uniformity) / 3),
-      on: p.on !== false
+      on: p.on !== false,
+      blend: !!p.blend
     };
   }
 
@@ -11020,6 +11043,7 @@ table.keys td {
         img: null,
         cost: null,
         ks: false,
+        blend: false,
         pastWalls: false,
         color: COLORS[(S ? S.projectors.length : 0) % COLORS.length]
       },
@@ -12954,6 +12978,9 @@ table.keys td {
     }
     alt.sort((a, b) => a.d - b.d);
     return { fits, near, k, alt };
+  }
+  function hungLevelScale(elev, h, base, maxLens) {
+    return Math.min(1, Math.max(0, (maxLens - elev) / (h * (0.5 + base / 100))));
   }
   function pickWithAlternatives(list2) {
     if (!list2.length) return [];
@@ -15371,6 +15398,7 @@ table.keys td {
         autoMount: true,
         roll: 0,
         content: contentOf(part),
+        blend: !!cut,
         ...ch.m.custom ? a.own : {}
       });
       if (a.art) p.img = { ...a.art, ...cut ? { part: cut } : {} };
@@ -15440,6 +15468,14 @@ table.keys td {
         if (fits < 1 && fits > 0.5) again(fits);
         if (one && !belowFloor(m, one.l, sc)) one.level = true;
       }
+      if (one && a.place === "ceiling" && a.surface !== "floor" && mountOK(orientOf(m), "ceiling")) {
+        const base = restShift(m, one.l);
+        if (base >= 25 && one.at < chordOf(wzParts(a, sc)[0].sc)) {
+          const bottom = screenWorld(sc, 0.5, 0).p.y, top = baseAt(spot2.x, spot2.z, spot2.lvl) + spot2.h, full = Math.max(1, contentOf(wzParts(a, sc)[0].sc) * m.rh / m.rw), fits = hungLevelScale(bottom, sc.h * 1.02, base * full, top);
+          if (fits < 1 && fits > 0.5) again(fits);
+          if (one && fits > 0.5) Object.assign(one, { level: true, low: fits < 0.97 });
+        }
+      }
       if (one)
         ch = [{ ...one, lm: m.lm, req: wzLumens(wzParts(a, sc)[0].sc, S.target, m, contentOf(wzParts(a, sc)[0].sc)) }];
     } else {
@@ -15481,11 +15517,15 @@ table.keys td {
     const flags = [];
     if (WZ.asked && chordOf(sc) < WZ.asked * 0.97)
       flags.push(
-        a.kind === "own" ? `You asked for ${fmtLen(WZ.asked)} wide. About the biggest this projector can make cleanly in this room is ${fmtLen(chordOf(sc))}, so we made it that.` : a.kind === "any" || WZ.rental ? `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest ${two ? "two of the projectors" : "one projector"} in our list can light well here.` : `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest an everyday projector can light well here. For the full size, choose “Any, including rental” in step 4${!two && shapeOf(a) >= 2.2 ? ", or use two projectors" : ""}.`
+        ch.low ? `You asked for ${fmtLen(WZ.asked)} wide. This projector has to hang well above its image, and the ceiling is too low for that size, so we made it ${fmtLen(chordOf(sc))}.` : a.kind === "own" ? `You asked for ${fmtLen(WZ.asked)} wide. About the biggest this projector can make cleanly in this room is ${fmtLen(chordOf(sc))}, so we made it that.` : a.kind === "any" || WZ.rental ? `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest ${two ? "two of the projectors" : "one projector"} in our list can light well here.` : `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest an everyday projector can light well here. For the full size, choose “Any, including rental” in step 4${!two && shapeOf(a) >= 2.2 ? ", or use two projectors" : ""}.`
       );
     if (WZ.rental)
       flags.push("No everyday projector suits this space, so this is a larger model you would usually rent.");
-    if (ch.spot && a.place !== "close" && a.place !== "down" && ch.gap > 1)
+    if (ch.level && a.place === "ceiling")
+      flags.push(
+        `Hang ${two ? "both" : "it"} level and square to the wall, not tilted, with the lens ${fmtLen(p.h)} above the floor and ${fmtLen(Math.abs(p.z - sc.z))} out from the image. The lens throws the picture down from there, so the height matters.`
+      );
+    else if (ch.spot && a.place !== "close" && a.place !== "down" && ch.gap > 1)
       flags.push(
         ch.level ? "Its lens needs it near the wall, standing level and square to it, in front of visitors. Keep people from walking between it and the image." : a.place === "back" ? `Its lens needs it closer than the back of the ${a.space === "outdoor" ? "site, so it needs a stand" : "room, so it needs a stand, a shelf or a ceiling mount"} there, clear of heads.` : "Its lens sets how far from the image it has to hang."
       );
@@ -15495,7 +15535,7 @@ table.keys td {
       );
     if (two)
       flags.push(
-        "The two pictures overlap in the middle, which shows as a brighter strip here. Blending in the projectors or the media player evens it out."
+        "The two pictures overlap in the middle and fade into each other, so the join doesn’t show. That needs edge blending, which most everyday projectors don’t have: plan on a media player or computer that does it."
       );
     if (scr && scr.cov < 0.9)
       flags.push(`It lights only ${pct(scr.cov)} of the image from there. Try another place for it, or a smaller image.`);
@@ -15518,7 +15558,7 @@ table.keys td {
     const bright = !got ? "" : k >= 0.97 ? `The image should reach about <b>${fmtL(got, sc.gain)}</b>. We aimed for ${fmtL(S.target, sc.gain)}, so it is <span class="ok">bright enough</span>.` : `The image should reach about <b>${fmtL(got, sc.gain)}</b>, and this light needs about ${fmtL(S.target, sc.gain)}, so it will look <span class="${k > 0.75 ? "warn" : "bad"}">${k > 0.75 ? "a little dim" : "dim"}</span>. An image about ${fmtLen(chordOf(sc) * Math.sqrt(k))} wide would be bright enough, or make the room darker.`;
     return `<p>${two ? "Two of the" : a.kind === "own" ? "" : "We chose the"} <b>${esc(name)}</b> (${(+ch.m.lm).toLocaleString()} lumens${two ? " each" : ""})${lens}${a.kind === "own" ? ` can fill an image` : " for an image"} <b>${img}</b>.</p>
     <p>${bright}</p>
-    <p>${two ? "Each stands" : "It stands"} <b>${dist ? fmtLen(dist) : "—"}</b> from the middle of the image, with the lens ${fmtLen(p.h)} up${q ? ` (throw ratio ${q.tr.toFixed(2)}:1)` : ""}.</p>
+    <p>${two ? "Each" : "It"} ${mk === "ceiling" ? "hangs" : "stands"} <b>${dist ? fmtLen(dist) : "—"}</b> from the middle of the image, with the lens ${fmtLen(p.h)} up${q ? ` (throw ratio ${q.tr.toFixed(2)}:1)` : ""}.</p>
     ${flags.length ? `<ul class="wzflags">${flags.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
     <p class="note">These are planning estimates. Confirm the lens and distance with the maker’s calculator before you buy or rent.</p>`;
   }
@@ -16200,6 +16240,7 @@ ${row("Tilt", turn2(p.pitch, "down", "up"))}
 ${row("Lens shift", `${pctS(p.shiftV)} up or down, ${pctS(p.shiftH)} sideways`)}
 ${row("Light output", `${p.out}%`)}
 ${p.ks ? row("Keystone correction", "on") : ""}
+${p.blend ? row("Edge blending", "on: fade this picture where it overlaps its neighbour") : ""}
 </tbody></table></div>
 ${bad.length ? `<ul class="sh-warn">${bad.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join("")}</ul>` : ""}</section>`;
   }
@@ -17049,6 +17090,20 @@ ${S.projectors.filter((p) => p.on !== false).map(projHTML).join("")}
       btn("Place level", () => fitProj(p, "place"))
     );
     fit.append(r);
+    if (S.projectors.length > 1)
+      fit.append(
+        chk(p, "blend", "Blend where pictures overlap", {
+          after: () => {
+            const at = (x) => stats.proj[x.id] && stats.proj[x.id].tgt;
+            if (at(p)) S.projectors.forEach((x) => at(x) === at(p) && (x.blend = p.blend));
+          }
+        }),
+        el(
+          "p",
+          "note",
+          "Fades side-by-side pictures into each other so the join doesn’t show, on every projector lighting this surface. The projectors or the media player must be able to do edge blending. Leave it off for projectors stacked for extra brightness."
+        )
+      );
     fit.append(
       el(
         "p",
@@ -17713,7 +17768,7 @@ ${S.projectors.filter((p) => p.on !== false).map(projHTML).join("")}
     },
     blend: {
       t: "Overlap and blending",
-      d: () => "Where two projectors overlap, their light adds up. Media servers fade each edge so the join is invisible; the overlap view shows where that happens."
+      d: () => "Where two projectors overlap, their light adds up. Edge blending, in some projectors and media players, fades each picture so the join doesn’t show: tick “Blend where pictures overlap” under Aim and size to plan with it. The overlap view shows where pictures meet."
     },
     shadow: {
       t: "Shadows",

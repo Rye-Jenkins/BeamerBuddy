@@ -130,6 +130,7 @@ ${row('Tilt', turn(p.pitch, 'down', 'up'))}
 ${row('Lens shift', `${pctS(p.shiftV)} up or down, ${pctS(p.shiftH)} sideways`)}
 ${row('Light output', `${p.out}%`)}
 ${p.ks ? row('Keystone correction', 'on') : ''}
+${p.blend ? row('Edge blending', 'on: fade this picture where it overlaps its neighbour') : ''}
 </tbody></table></div>
 ${bad.length ? `<ul class="sh-warn">${bad.map((w) => `<li class="${w.lvl}">${esc(w.t)}</li>`).join('')}</ul>` : ''}</section>`;
 }

@@ -109,7 +109,7 @@ export const HELP = {
   blend: {
     t: 'Overlap and blending',
     d: () =>
-      'Where two projectors overlap, their light adds up. Media servers fade each edge so the join is invisible; the overlap view shows where that happens.',
+      'Where two projectors overlap, their light adds up. Edge blending, in some projectors and media players, fades each picture so the join doesn’t show: tick “Blend where pictures overlap” under Aim and size to plan with it. The overlap view shows where pictures meet.',
   },
   shadow: {
     t: 'Shadows',

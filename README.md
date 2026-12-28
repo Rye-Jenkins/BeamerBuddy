@@ -15,6 +15,7 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 - Christie, Barco, BenQ, Epson, Optoma, Panasonic, NEC and other projectors and lenses, with a search box (including BenQ short throw, ultra short throw and portable
   models with their built-in lens offsets), plus your own custom projectors and lenses
 - Throw distance, zoom fitting, lens shift and content aspect
+- Edge blending: side-by-side pictures fade into each other where they overlap, in the picture and in the brightness figures
 - Keystone correction per projector, limited to each model's published range (1D vertical, 2D, or built-in warp),
   with the source linked. Applying it squares the picture on flat surfaces in every view and shows how much of the
   chip (and so how much resolution) is left; the far side stays dimmer, as it does in reality

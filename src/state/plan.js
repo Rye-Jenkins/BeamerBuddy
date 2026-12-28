@@ -134,6 +134,7 @@ export function newProjector(over = {}) {
       img: null,
       cost: null,
       ks: false,
+      blend: false,
       pastWalls: false,
       color: COLORS[(S ? S.projectors.length : 0) % COLORS.length],
     },

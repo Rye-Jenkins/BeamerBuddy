@@ -79,6 +79,13 @@ export function lensFit({ m, own, need, dist, models, needForBody, lensesForBody
   return { fits, near, k, alt };
 }
 
+/** How much of an image's size can be kept (1 = all of it) when the projector hangs level and upside down with its lens
+ *  no higher than maxLens (m). A lens offset of `base` % puts the lens that share of the image height above the image's
+ *  middle; elev and h are the image's bottom edge and height (m), and the bottom edge stays where it is. */
+export function hungLevelScale(elev, h, base, maxLens) {
+  return Math.min(1, Math.max(0, (maxLens - elev) / (h * (0.5 + base / 100))));
+}
+
 /** The wizard's pick plus up to three alternatives from other makers, then other series. */
 export function pickWithAlternatives(list) {
   if (!list.length) return [];

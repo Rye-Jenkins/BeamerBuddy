@@ -2,7 +2,15 @@
 // projectors that would, and the lumens a body needs to hit the brightness target.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUG_TOL, reaches, throwNeeded, lumensNeeded, lensFit, pickWithAlternatives } from '../../src/core/suggest.js';
+import {
+  hungLevelScale,
+  SUG_TOL,
+  reaches,
+  throwNeeded,
+  lumensNeeded,
+  lensFit,
+  pickWithAlternatives,
+} from '../../src/core/suggest.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} ≈ ${b}`);
 const body = { id: 'b1', mfr: 'Barco', series: 'G', name: 'G62-W9', lm: 9000, rw: 1920, rh: 1200 };
@@ -75,4 +83,12 @@ test('the wizard keeps the best pick plus up to three from other makers', () => 
     pickWithAlternatives([c('A', '1'), c('A', '1'), c('A', '2')]).map((x) => x.m.series),
     ['1', '2'],
   );
+});
+
+test('hung level: the image shrinks until the lens fits under the ceiling', () => {
+  // 116% projection offset (66% above the middle), image 0.5 m up: a 3.2 m tall image needs the lens at 4.212 m
+  const k = hungLevelScale(0.5, 3.2, 66, 3.65);
+  assert.ok(Math.abs(0.5 + 3.2 * k * 1.16 - 3.65) < 1e-9);
+  assert.equal(hungLevelScale(0.5, 3.2, 66, 4.5), 1);
+  assert.equal(hungLevelScale(4, 3.2, 66, 3.65), 0);
 });

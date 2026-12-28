@@ -5,7 +5,7 @@
 import { clamp } from './units.js';
 
 /**
- * @param p   the plan projector (zoom 0–1, out %, shiftV/shiftH %, on)
+ * @param p   the plan projector (zoom 0–1, out %, shiftV/shiftH %, on, blend)
  * @param k   its index in the plan
  * @param ctx { model, lens, range:[min,max] throw ratio, contentAspect (null = the chip's own), L (lens position),
  *            basis:{r,u,f} (right, up, forward), derate %, uniformity % }
@@ -64,5 +64,6 @@ export function projectorOptics(p, k, ctx) {
     un: uniformity,
     vn: 1 / (1 - (1 - uniformity) / 3),
     on: p.on !== false,
+    blend: !!p.blend,
   };
 }

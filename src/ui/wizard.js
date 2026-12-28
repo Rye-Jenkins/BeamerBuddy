@@ -2,7 +2,7 @@
 import { lensRangeFor } from '../core/catalog/library.js';
 import { MODELS, orientOf } from '../core/catalog/projectors.js';
 import { restShift } from '../core/catalog/shift.js';
-import { lumensNeeded, pickWithAlternatives, reaches } from '../core/suggest.js';
+import { hungLevelScale, lumensNeeded, pickWithAlternatives, reaches } from '../core/suggest.js';
 import { D2R, FT, pct } from '../core/units.js';
 import { IMGS, IMG_ACCEPT, addArtwork, badArtwork } from '../scene/content.js';
 import { compute, stats } from '../scene/compute.js';
@@ -320,6 +320,7 @@ export function wzBuild(a, sc, spot, ch) {
       autoMount: true,
       roll: 0,
       content: contentOf(part),
+      blend: !!cut,
       ...(ch.m.custom ? a.own : {}),
     });
     if (a.art) p.img = { ...a.art, ...(cut ? { part: cut } : {}) };
@@ -401,6 +402,21 @@ export function wzRun(a) {
       if (fits < 1 && fits > 0.5) again(fits);
       if (one && !belowFloor(m, one.l, sc)) one.level = true;
     }
+    /* the same on the ceiling: hung level and upside down at the height its offset needs, tilting being no use to a
+       short-throw lens that throws its picture well below itself. The image shrinks if that is above the ceiling.
+       An offset under 25% would leave it hanging in front of the image, so those still tilt */
+    if (one && a.place === 'ceiling' && a.surface !== 'floor' && mountOK(orientOf(m), 'ceiling')) {
+      const base = restShift(m, one.l);
+      if (base >= 25 && one.at < chordOf(wzParts(a, sc)[0].sc)) {
+        const bottom = screenWorld(sc, 0.5, 0).p.y,
+          top = baseAt(spot.x, spot.z, spot.lvl) + spot.h,
+          /* the offset is a share of the chip's full height, which a picture wider than the chip doesn't fill */
+          full = Math.max(1, (contentOf(wzParts(a, sc)[0].sc) * m.rh) / m.rw),
+          fits = hungLevelScale(bottom, sc.h * 1.02, base * full, top);
+        if (fits < 1 && fits > 0.5) again(fits);
+        if (one && fits > 0.5) Object.assign(one, { level: true, low: fits < 0.97 });
+      }
+    }
     if (one)
       ch = [{ ...one, lm: m.lm, req: wzLumens(wzParts(a, sc)[0].sc, S.target, m, contentOf(wzParts(a, sc)[0].sc)) }];
   } else {
@@ -457,15 +473,21 @@ export function wzWhy(a) {
   const flags = [];
   if (WZ.asked && chordOf(sc) < WZ.asked * 0.97)
     flags.push(
-      a.kind === 'own'
-        ? `You asked for ${fmtLen(WZ.asked)} wide. About the biggest this projector can make cleanly in this room is ${fmtLen(chordOf(sc))}, so we made it that.`
-        : a.kind === 'any' || WZ.rental
-          ? `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest ${two ? 'two of the projectors' : 'one projector'} in our list can light well here.`
-          : `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest an everyday projector can light well here. For the full size, choose “Any, including rental” in step 4${!two && shapeOf(a) >= 2.2 ? ', or use two projectors' : ''}.`,
+      ch.low
+        ? `You asked for ${fmtLen(WZ.asked)} wide. This projector has to hang well above its image, and the ceiling is too low for that size, so we made it ${fmtLen(chordOf(sc))}.`
+        : a.kind === 'own'
+          ? `You asked for ${fmtLen(WZ.asked)} wide. About the biggest this projector can make cleanly in this room is ${fmtLen(chordOf(sc))}, so we made it that.`
+          : a.kind === 'any' || WZ.rental
+            ? `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest ${two ? 'two of the projectors' : 'one projector'} in our list can light well here.`
+            : `You asked for ${fmtLen(WZ.asked)} wide. We made it ${fmtLen(chordOf(sc))}, about the biggest an everyday projector can light well here. For the full size, choose “Any, including rental” in step 4${!two && shapeOf(a) >= 2.2 ? ', or use two projectors' : ''}.`,
     );
   if (WZ.rental)
     flags.push('No everyday projector suits this space, so this is a larger model you would usually rent.');
-  if (ch.spot && a.place !== 'close' && a.place !== 'down' && ch.gap > 1)
+  if (ch.level && a.place === 'ceiling')
+    flags.push(
+      `Hang ${two ? 'both' : 'it'} level and square to the wall, not tilted, with the lens ${fmtLen(p.h)} above the floor and ${fmtLen(Math.abs(p.z - sc.z))} out from the image. The lens throws the picture down from there, so the height matters.`,
+    );
+  else if (ch.spot && a.place !== 'close' && a.place !== 'down' && ch.gap > 1)
     flags.push(
       ch.level
         ? 'Its lens needs it near the wall, standing level and square to it, in front of visitors. Keep people from walking between it and the image.'
@@ -479,7 +501,7 @@ export function wzWhy(a) {
     );
   if (two)
     flags.push(
-      'The two pictures overlap in the middle, which shows as a brighter strip here. Blending in the projectors or the media player evens it out.',
+      'The two pictures overlap in the middle and fade into each other, so the join doesn’t show. That needs edge blending, which most everyday projectors don’t have: plan on a media player or computer that does it.',
     );
   if (scr && scr.cov < 0.9)
     flags.push(`It lights only ${pct(scr.cov)} of the image from there. Try another place for it, or a smaller image.`);
@@ -511,7 +533,7 @@ export function wzWhy(a) {
       : `The image should reach about <b>${fmtL(got, sc.gain)}</b>, and this light needs about ${fmtL(S.target, sc.gain)}, so it will look <span class="${k > 0.75 ? 'warn' : 'bad'}">${k > 0.75 ? 'a little dim' : 'dim'}</span>. An image about ${fmtLen(chordOf(sc) * Math.sqrt(k))} wide would be bright enough, or make the room darker.`;
   return `<p>${two ? 'Two of the' : a.kind === 'own' ? '' : 'We chose the'} <b>${esc(name)}</b> (${(+ch.m.lm).toLocaleString()} lumens${two ? ' each' : ''})${lens}${a.kind === 'own' ? ` can fill an image` : ' for an image'} <b>${img}</b>.</p>
     <p>${bright}</p>
-    <p>${two ? 'Each stands' : 'It stands'} <b>${dist ? fmtLen(dist) : '—'}</b> from the middle of the image, with the lens ${fmtLen(p.h)} up${q ? ` (throw ratio ${q.tr.toFixed(2)}:1)` : ''}.</p>
+    <p>${two ? 'Each' : 'It'} ${mk === 'ceiling' ? 'hangs' : 'stands'} <b>${dist ? fmtLen(dist) : '—'}</b> from the middle of the image, with the lens ${fmtLen(p.h)} up${q ? ` (throw ratio ${q.tr.toFixed(2)}:1)` : ''}.</p>
     ${flags.length ? `<ul class="wzflags">${flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
     <p class="note">These are planning estimates. Confirm the lens and distance with the maker’s calculator before you buy or rent.</p>`;
 }
