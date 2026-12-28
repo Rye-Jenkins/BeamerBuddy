@@ -49,9 +49,9 @@ For refactors and anything that should not change results, compare the app again
 4. `sh tests/parity/wait-compare.sh` compares every case (each example plan, old saved plans, My equipment,
    keystone, options) at both quality settings, figures and on-screen text, against `tests/parity/golden/`.
 
-The golden results were recorded from the app before the module split (`npm run parity:baseline` rebuilds that
-version). If a change is meant to move a number, say so in the commit and re-record the golden from the new
-version deliberately. Details: `tests/parity/README.md`.
+The golden results were recorded on 2026-12-28, with every figure still identical to the app before the module split
+(`npm run parity:baseline` rebuilds that version). If a change is meant to move a number or reword the page, say so in
+the commit and re-record the golden from the new version deliberately. Details: `tests/parity/README.md`.
 
 `tests/parity/fixtures/` holds venue models people have shared for testing (for example an imported SketchUp
 chapel). It is git-ignored: those files stay on the machine they were shared to and are never published.
