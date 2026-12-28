@@ -279,6 +279,15 @@ export function sec(title, actions) {
   s.append(h);
   return s;
 }
+/* a section that opens on a click and stays as the person left it while the panel redraws */
+const opened = new Set();
+export function fold(title, ...parts) {
+  const d = el('details', 'fold');
+  d.open = opened.has(title);
+  d.append(el('summary', '', title), ...parts);
+  d.addEventListener('toggle', () => (d.open ? opened.add(title) : opened.delete(title)));
+  return d;
+}
 export function btn(t, fn, cls = 'btn sm') {
   const b = el('button', cls);
   b.type = 'button';

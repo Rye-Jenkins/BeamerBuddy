@@ -7,7 +7,7 @@ import { CMAT, CONTENT_BASE, VMAT, applyLook, isDark, isVenueSurf, ramp, tFor } 
 import { MODELGEO } from './model.js';
 import { TC, renderer } from './three.js';
 import { uid } from '../state/plan.js';
-import { idbDel, idbGet, idbPut } from '../state/storage.js';
+import { idbGet, idbPut } from '../state/storage.js';
 import { CSLOT, S, surfaces, tab } from '../state/live.js';
 import { toast } from '../ui/dom.js';
 import { setView } from '../ui/header.js';
@@ -29,10 +29,12 @@ export function initContent() {
     PG: { value: [] },
     PA: { value: [] },
     PH: { value: [] },
+    PC: { value: [] },
   };
   for (let k = 0; k < CMAX; k++) {
     ['PL', 'PR', 'PU', 'PF'].forEach((n) => CUNI[n].value.push(V(0, 0, 1)));
     CUNI.PH.value.push(new THREE.Matrix3());
+    CUNI.PC.value.push(new THREE.Vector2(0, 1));
     CUNI.PG.value.push(new THREE.Vector4(0, 0, 1, 1));
     CUNI.PA.value.push(new THREE.Vector4(1, 1, 1, 0));
   }
@@ -55,7 +57,10 @@ export function contentUniforms() {
     CUNI.PG.value[j].set(q.cx, q.cy, q.Wc, q.Hc);
     if (q.H) CUNI.PH.value[j].set(...q.H);
     else CUNI.PH.value[j].identity();
-    const ia = ci ? ci.w / ci.h : q.Wc / q.Hc,
+    /* side-by-side projectors each show their own stretch of one picture: part = [where it starts, how much], 0 to 1 */
+    const [from, share] = (ci && im.part) || [0, 1];
+    CUNI.PC.value[j].set(from, share);
+    const ia = ci ? (ci.w * share) / ci.h : q.Wc / q.Hc,
       ca = q.Wc / q.Hc;
     CUNI.T.value[j] = ci ? ci.tex : WHITE;
     CUNI.PA.value[j].set(ia > ca ? 1 : ca / ia, ia > ca ? ia / ca : 1, Math.cos(q.p.roll * D2R) < 0 ? -1 : 1, 0);
@@ -79,7 +84,8 @@ export function contentAttrs(sf) {
     else g.setAttribute(n, new THREE.BufferAttribute(a, 4));
   }
 }
-export const IMG_ACCEPT = 'image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp';
+export const IMG_ACCEPT =
+  'video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm,.m4v,image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp';
 export async function readImg(file) {
   if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name))
     throw new Error('not an image');
@@ -106,30 +112,42 @@ export function imgEntry(cv) {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return { tex: t, w: cv.width, h: cv.height, thumb: fitCanvas(cv, 240).toDataURL('image/jpeg', 0.8) };
 }
-export async function setContent(p, file) {
-  try {
-    const { cv, blob } = await readImg(file);
-    const key = uid('img');
-    IMGS[key] = imgEntry(cv);
-    idbPut({ name: file.name, blob }, 'img:' + key).catch(() => {});
-    const old = p.img;
-    p.img = { key, name: file.name, w: cv.width, h: cv.height };
-    dropImg(old);
-    changed();
-    if (S.view !== 'content') setView('content');
-    render();
-  } catch (e) {
-    toast('Could not read that file. Choose a JPG, PNG or WebP image.');
+/* a picture or video ready to show, and what the plan notes about it. Kept in this browser; throws when it can't be read */
+export async function addArtwork(file) {
+  const key = uid('img'),
+    video = isVideo(file);
+  let blob = file;
+  if (video) IMGS[key] = await videoEntry(file);
+  else {
+    const r = await readImg(file);
+    blob = r.blob;
+    IMGS[key] = imgEntry(r.cv);
   }
+  idbPut({ name: file.name, blob, at: Date.now() }, 'img:' + key).catch(() =>
+    toast('This browser had no room to keep that file. It shows now, but choose it again next time.'),
+  );
+  const { w, h } = IMGS[key];
+  return { key, name: file.name, w, h, ...(video ? { video: true } : {}) };
 }
-/* forget an image once no projector uses it */
-export function dropImg(im) {
-  const uses = (ps) => (ps || []).some((p) => p.img && p.img.key === im.key);
-  if (!im || uses(S.projectors) || (S.options || []).some((o) => uses(o.plan.projectors))) return;
-  const c = IMGS[im.key];
-  if (c) c.tex.dispose();
-  delete IMGS[im.key];
-  idbDel('img:' + im.key).catch(() => {});
+export const badArtwork = (file) =>
+  isVideo(file)
+    ? 'This browser can’t play that video. Export it as MP4 (H.264) and try again.'
+    : 'Could not read that file. Choose a JPG, PNG or WebP picture, or an MP4 video.';
+export async function setContent(p, file) {
+  let im;
+  try {
+    im = await addArtwork(file);
+  } catch (e) {
+    toast(badArtwork(file));
+    return;
+  }
+  /* projectors sharing one picture side by side change together, each keeping its own stretch of it */
+  const old = p.img,
+    all = old && old.part ? S.projectors.filter((q) => q.img && q.img.part && q.img.key === old.key) : [p];
+  all.forEach((q) => (q.img = { ...im, ...(q.img && q.img.part ? { part: q.img.part } : {}) }));
+  changed();
+  if (S.view !== 'content') setView('content');
+  render();
 }
 /* IMGS[key]: entry when loaded, null while loading, false when this browser doesn't have it */
 export async function loadContent() {
@@ -142,7 +160,7 @@ export async function loadContent() {
       if (!v) {
         IMGS[im.key] = false;
       } else {
-        IMGS[im.key] = imgEntry(fitCanvas(await createImageBitmap(v.blob), 2048));
+        IMGS[im.key] = im.video ? await videoEntry(v.blob) : imgEntry(fitCanvas(await createImageBitmap(v.blob), 2048));
       }
     } catch (e) {
       IMGS[im.key] = false;
@@ -150,6 +168,47 @@ export async function loadContent() {
     dirty.compute = true;
     if (tab === 'proj') render();
   }
+}
+/* ---------- video artwork: the file plays, silent and looping, wherever its picture lands ---------- */
+const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
+/* playing: chosen by the person, or by their system's reduced-motion setting to start with */
+export let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function setPlaying(on) {
+  playing = on;
+  syncVideos();
+  drawLegend();
+}
+export const hasVideo = () => S.projectors.some((p) => p.img && IMGS[p.img.key] && IMGS[p.img.key].video);
+/* only the videos on show run: those in this plan, in the Artwork view */
+function syncVideos() {
+  const used = new Set(S.view === 'content' && playing ? S.projectors.map((p) => p.img && p.img.key) : []);
+  for (const [k, c] of Object.entries(IMGS)) {
+    if (!c || !c.video) continue;
+    if (used.has(k) && c.video.paused) c.video.play().catch(() => {});
+    else if (!used.has(k) && !c.video.paused) c.video.pause();
+  }
+}
+async function videoEntry(blob) {
+  const v = document.createElement('video');
+  v.muted = v.loop = v.playsInline = true;
+  v.preload = 'auto';
+  v.src = URL.createObjectURL(blob);
+  try {
+    await new Promise((res, rej) => {
+      v.onloadeddata = res;
+      v.onerror = () => rej(new Error('video'));
+      setTimeout(() => rej(new Error('video')), 20000);
+    });
+    if (!v.videoWidth) throw new Error('video');
+  } catch (e) {
+    URL.revokeObjectURL(v.src);
+    throw e;
+  }
+  /* so it can be drawn and measured like a picture */
+  v.width = v.videoWidth;
+  v.height = v.videoHeight;
+  const t = new THREE.VideoTexture(v);
+  return { tex: t, w: v.width, h: v.height, thumb: fitCanvas(v, 240).toDataURL('image/jpeg', 0.8), video: v };
 }
 export let PCOL = [];
 const SCREEN = new THREE.Color(); // an unlit screen in the dark theme: white under the work light, like the walls
@@ -274,5 +333,6 @@ export function paint() {
         : mesh.userData.mat0;
   }
   applyLook();
+  syncVideos();
   drawLegend();
 }

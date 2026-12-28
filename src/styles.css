@@ -141,7 +141,12 @@ header {
   clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%);
   font-style: normal;
 }
+#sceneName {
+  flex: 0 1 220px;
+  min-width: 120px;
+}
 .tb {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -478,6 +483,7 @@ input:focus-visible,
 }
 select,
 input[type='number'],
+input[type='search'],
 input[type='text'] {
   background: var(--raise);
   border: 1px solid var(--line);
@@ -1106,13 +1112,14 @@ main {
 }
 .vmenu-pop {
   position: absolute;
+  min-width: 220px;
   right: 0;
   top: calc(100% + 4px);
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  gap: 8px;
+  padding: 10px;
   background: var(--raise);
   border: 1px solid var(--edge);
   border-radius: 6px;
@@ -1122,7 +1129,7 @@ main {
   text-align: left;
   white-space: nowrap;
 }
-.vmenu-pop .btn::before {
+.vmenu-pop .btn[aria-pressed]::before {
   content: '☐ ';
 }
 .vmenu-pop .btn[aria-pressed='true']::before {
@@ -1134,6 +1141,7 @@ main {
 /* on a phone, fingers orbit, pan and pinch: leave the room to the picture */
 @media (max-width: 600px) {
   #navSeg,
+  #moveTools > span,
   .viewbtns [data-nav='window'] {
     display: none;
   }
@@ -1153,15 +1161,15 @@ aside {
   overflow-x: auto;
 }
 .tab {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   border: 0;
   background: transparent;
-  padding: 9px 10px;
+  padding: 9px 6px;
   cursor: pointer;
   font-family: var(--f-disp);
   font-weight: 600;
   font-size: 14px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--muted);
   border-bottom: 2px solid transparent;
@@ -1223,6 +1231,10 @@ aside {
   display: flex;
   justify-content: space-between;
   gap: 6px;
+}
+.fld > span.row {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
 }
 .fld > span em {
   font-style: normal;
@@ -1832,4 +1844,168 @@ textarea.notes {
   * {
     transition: none !important;
   }
+}
+/* menus sit over the 3D view and its card; the one in the header over everything but dialogs */
+.vmenu[open] {
+  z-index: 6;
+}
+#moreMenu[open] {
+  z-index: 15;
+}
+.seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.modal .box:focus {
+  outline: none;
+}
+.hintrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.hintrow > * {
+  pointer-events: auto;
+}
+#view.seen #dimnote,
+#hint:empty,
+#perf:empty {
+  display: none;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 7;
+  max-width: 90%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  font: 13px/1.4 var(--f-body);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.toast .btn {
+  flex: none;
+}
+.subhead {
+  margin: 6px 0 0;
+  font-size: 14px;
+}
+.keptrow {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  cursor: default;
+}
+.sharerow {
+  flex-wrap: nowrap;
+}
+.sharerow input {
+  flex: 1;
+  min-width: 0;
+}
+table.keys th,
+table.keys td {
+  white-space: normal;
+}
+table.keys th {
+  position: static;
+  text-transform: none;
+  letter-spacing: 0;
+  font: 600 13px var(--f-body);
+  color: var(--ink);
+}
+table.keys td {
+  font-size: 13px;
+}
+/* sections of the side panel that open on a click */
+.fold > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-family: var(--f-disp);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+.fold > summary:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.fold[open] > :not(summary) {
+  margin-bottom: 14px;
+}
+/* looking at someone else's plan: the picture and the ways to look at it, nothing that edits */
+.viewonly .edit,
+.viewonly aside {
+  display: none !important;
+}
+.viewonly main {
+  grid-template-columns: 1fr;
+}
+#viewBar {
+  flex: 1 0 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+#viewBar[hidden] {
+  display: none;
+}
+#viewBar span {
+  flex: 1 1 260px;
+}
+.in-draw {
+  display: block;
+  width: 100%;
+  max-height: 6.5in;
+}
+.in-draw text {
+  font: 12px var(--f-body);
+  fill: var(--p-ink);
+}
+.in-draw .b {
+  font-weight: 700;
+}
+.in-draw .wall {
+  fill: none;
+  stroke: var(--p-ink);
+  stroke-width: 2;
+}
+.in-draw .scr {
+  fill: var(--p-accent);
+  stroke: var(--p-accent);
+  stroke-width: 4;
+  fill-opacity: 0.15;
+}
+.in-draw .beam {
+  stroke: var(--p-accent);
+  stroke-width: 1;
+}
+.in-draw .dim {
+  stroke: var(--p-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.in-draw .proj {
+  fill: var(--p-ink);
+}
+.in-proj .in-draw {
+  max-height: 2.6in;
+  margin-bottom: 8px;
+}
+.in-proj th {
+  width: 45%;
+}
+.viewonly .hintrow {
+  display: none;
+}
+#hintX {
+  flex: none;
+  white-space: nowrap;
 }

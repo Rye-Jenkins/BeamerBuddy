@@ -137,11 +137,14 @@ ${P.notes && P.notes.trim() ? `<section><h2>Notes</h2><p class="sh-notes">${esc(
 <footer class="sh-foot">Planning estimates made with BeamerBuddy. Lumens are rated values derated ${S.derate}% for calibration and ageing. Confirm lens choice and shift range with the manufacturers’ lens calculators before ordering.</footer>
 </article>`;
 }
-export function openSheet() {
+export const openSheet = () => showSheet(sheetHTML());
+/* a printable page over the app; Close and Escape put the app back */
+export function showSheet(html) {
   const sh = $('#sheet');
-  sh.innerHTML = sheetHTML();
+  sh.innerHTML = html;
   sh.hidden = false;
   sh.scrollTop = 0;
+  $('#app').inert = true;
   document.body.classList.add('printing');
   $('#modal').hidden = true;
   sh.querySelector('[data-sh="close"]').focus();
@@ -150,5 +153,6 @@ export function closeSheet() {
   const sh = $('#sheet');
   sh.hidden = true;
   sh.innerHTML = '';
+  $('#app').inert = false;
   document.body.classList.remove('printing');
 }

@@ -9,7 +9,7 @@ import { sweep } from '../core/collide.js';
 import { PROJ_CLR, SCR_CLR, dragPoints, startsInside, venueHit } from '../scene/collide.js';
 import { G, OCAM, PCAM, controls, fitCam, renderer, viewAspect } from '../scene/three.js';
 import { save } from '../state/storage.js';
-import { S, camera, pickables, setCamera, setDraft, setGuideSnap } from '../state/live.js';
+import { S, VIEWONLY, camera, pickables, setCamera, setDraft, setGuideSnap } from '../state/live.js';
 import { $, VIEW_HINT, toast } from './dom.js';
 import { grabGroup, sitePad, toggleGrouped } from './groups.js';
 import { guideDown, guideMove, guideTool, guideUp, setGuideTool, snapToGuides } from './guides.js';
@@ -45,6 +45,7 @@ export function initCamera() {
       return;
     }
     setMouse(e);
+    if (VIEWONLY) return;
     const hit = ray.intersectObjects(pickables, false)[0];
     if (!hit) {
       /* only the main button's click deselects: a right-click or a second touch on empty space does not */
@@ -164,16 +165,23 @@ export function initCamera() {
       localStorage.setItem('throwline:fastcam', fastCam ? '1' : '0');
     } catch (e) {}
   });
-  /* the View options menu closes on a click elsewhere, or Escape (focus goes back to its button) */
-  const vm = $('#viewMenu');
-  document.addEventListener('pointerdown', (e) => {
-    if (vm.open && !vm.contains(e.target)) vm.open = false;
-  });
-  vm.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !vm.open) return;
-    e.stopPropagation();
-    vm.open = false;
-    $('summary', vm).focus();
+  /* the drop-down menus (More, View options) close on a click elsewhere, or Escape (focus goes back to the button) */
+  document.querySelectorAll('.vmenu').forEach((vm) => {
+    document.addEventListener('pointerdown', (e) => {
+      if (vm.open && !vm.contains(e.target) && !e.target.closest('.helppop')) vm.open = false;
+    });
+    vm.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !vm.open) return;
+      e.stopPropagation();
+      vm.open = false;
+      $('summary', vm).focus();
+    });
+    /* an action closes its menu; switches and tools with a state leave it open */
+    vm.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || b.classList.contains('helpbtn')) return;
+      if (!b.hasAttribute('aria-pressed') || b.dataset.nav || b.id === 'guideBtn') vm.open = false;
+    });
   });
   $('#beamBtn').addEventListener('click', () => {
     S.beams = !S.beams;

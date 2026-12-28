@@ -149,7 +149,7 @@ export function renderScr() {
         },
       }),
     ),
-    fld('Screen gain', num(x, 'gain', { kind: 'n', step: 0.05, min: 0.05, max: 5, on: 'surf' })),
+    fld('Screen reflects (gain)', num(x, 'gain', { kind: 'n', step: 0.05, min: 0.05, max: 5, on: 'surf' })),
   );
   g.append(fld(`Cost (${S.currency || '$'}, optional)`, costIn(x)));
   if (x.type === 'curved') {
@@ -215,12 +215,12 @@ export function renderScr() {
   const pos = sec('Placement');
   const g2 = el('div', 'grid3');
   g2.append(
-    fld('X (centre)', num(x, 'x', { min: -500, max: 1500, on: 'surf' })),
-    fld('Z', num(x, 'z', { min: -500, max: 1500, on: 'surf' })),
+    fld('Left to right (X, centre)', num(x, 'x', { min: -500, max: 1500, on: 'surf' })),
+    fld('Front to back (Z)', num(x, 'z', { min: -500, max: 1500, on: 'surf' })),
     fld('Bottom above ground', num(x, 'elev', { min: -10, max: 200, on: 'surf' })),
   );
   g2.append(
-    fld('Facing (yaw °)', num(x, 'yaw', { kind: 'n', step: 1, min: -360, max: 360, on: 'surf' })),
+    fld('Turn (yaw) °', num(x, 'yaw', { kind: 'n', step: 1, min: -360, max: 360, on: 'surf' })),
     fld('Tilt °', num(x, 'tilt', { kind: 'n', step: 1, min: -90, max: 90, on: 'surf' })),
   );
   pos.append(g2);

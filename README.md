@@ -4,7 +4,15 @@
 
 A browser-based 3D planner for projection in galleries, theatres and outdoor sites.
 
-- Christie, Barco and BenQ projector and lens catalog (including BenQ short throw, ultra short throw and portable
+- **Start here**: a few plain questions, your own picture or video, and a working mockup. It suggests an everyday
+  projector, considers rental ones too, or shows what the projector you already have can do in the room; one projector
+  or two side by side
+- **Undo and redo** for every change. Plans save themselves in your browser, download as a file, and are kept for you
+  when an example or another plan takes their place
+- **Share a link**: someone else can look around your plan in their browser without changing it. The plan is packed into
+  the link itself and isn't uploaded anywhere. Artwork, costs, notes and saved options are left out
+- **Install sheet**: a printable drawing with heights and distances for whoever hangs the projectors
+- Christie, Barco, BenQ, Epson, Optoma, Panasonic, NEC and other projectors and lenses, with a search box (including BenQ short throw, ultra short throw and portable
   models with their built-in lens offsets), plus your own custom projectors and lenses
 - Throw distance, zoom fitting, lens shift and content aspect
 - Keystone correction per projector, limited to each model's published range (1D vertical, 2D, or built-in warp),
@@ -24,7 +32,7 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
   checker pattern, see-through, or as lines only, so beams, screens and equipment stand out (display only; light
   readings don't change). Presets: Plain, Clay, Blueprint, See-through, Lines only
 - Brightness heatmaps in nits, foot-lamberts or lux, image-edge coverage view, blend overlap
-- Artwork preview: give each projector an image (JPG, PNG or WebP; drop it on the Artwork section) and see it
+- Artwork preview: give each projector a picture or a video (JPG, PNG, WebP or MP4; drop it on the Artwork section) and see it
   projected on every surface, with falloff, overlap and shadows (images are kept in the browser, not in the plan code)
 - Options: save versions of a plan (different projectors, screens or positions) and compare them side by side:
   brightness against target, coverage, uniformity, contrast, shadows, pixel size, problems and cost
@@ -58,17 +66,17 @@ A browser-based 3D planner for projection in galleries, theatres and outdoor sit
 
 The mouse, trackpad and keys work as they do in SketchUp.
 
-| To                          | Do this                                                                                       | Or with the toolbar                                                                   |
-| --------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Orbit                       | Drag with the middle button, or drag empty space. On a Mac trackpad: Control + Command + drag | Orbit (`O`), then drag                                                                |
-| Pan                         | Shift + either orbit drag, or drag with the right button                                      | Pan (`H`), then drag                                                                  |
-| Zoom at the pointer         | Scroll, or pinch on a trackpad                                                                | Zoom (`Z`), then drag up or down (Shift + drag changes the lens angle)                |
-| Centre a spot               | Double-click it with the middle button                                                        | Double-click it with Orbit, Pan or Zoom on                                            |
-| Fill the view with one part |                                                                                               | Zoom window, then drag a box                                                          |
-| See the whole venue         | `Shift` + `Z`                                                                                 | Zoom extents                                                                          |
-| See it from one side        |                                                                                               | View options: Iso, Front, Back, Left, Right                                           |
-| Stand somewhere             |                                                                                               | Stand here, then click the floor, or press there and drag to what you want to look at |
-| Go back to selecting        | `Space` (`Esc` goes back to the tool you were using)                                          | Select                                                                                |
+| To                          | Do this                                                                                       | Or with the toolbar                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Orbit                       | Drag with the middle button, or drag empty space. On a Mac trackpad: Control + Command + drag | Orbit (`O`), then drag                                                                              |
+| Pan                         | Shift + either orbit drag, or drag with the right button                                      | Pan (`H`), then drag                                                                                |
+| Zoom at the pointer         | Scroll, or pinch on a trackpad                                                                | Zoom (`Z`), then drag up or down (Shift + drag changes the lens angle)                              |
+| Centre a spot               | Double-click it with the middle button                                                        | Double-click it with Orbit, Pan or Zoom on                                                          |
+| Fill the view with one part |                                                                                               | View options: Zoom window, then drag a box                                                          |
+| See the whole venue         | `Shift` + `Z`                                                                                 | Show all                                                                                            |
+| See it from one side        |                                                                                               | View options: Iso, Front, Back, Left, Right                                                         |
+| Stand somewhere             |                                                                                               | View options: Stand here, then click the floor, or press there and drag to what you want to look at |
+| Go back to selecting        | `Space` (`Esc` goes back to the tool you were using)                                          | Select                                                                                              |
 
 With Orbit, Pan or Zoom on, the arrow keys do the same as dragging. The middle button and the wheel also work while you
 measure, place guides or draw. In Top view an orbit drag slides the plan instead, so it stays square; Lens view stays at
@@ -91,7 +99,7 @@ An internet connection is needed: three.js and fonts load from public CDNs.
 
 ## Notes
 
-Plans, custom equipment and imported models are saved in the browser you use. Use **Save / load** and
+Plans, custom equipment and imported models are saved in the browser you use. Use **Save and open** and
 **Catalog → My equipment → Import / export** to move them between browsers.
 
 Throw ratios and lumen figures are planning estimates. Confirm lens choice and shift range with the

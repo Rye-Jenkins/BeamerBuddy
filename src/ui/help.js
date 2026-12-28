@@ -47,17 +47,17 @@ export const HELP = {
       'Light in the room that isn’t from the projector: spotlights, exit signs, daylight. It doesn’t make the image dimmer, but it lifts the blacks to grey, so the image looks washed out. Less room light = more contrast.',
   },
   derate: {
-    t: 'Lumen derate',
+    t: 'Real-world light (derate)',
     d: () =>
-      'Projectors rarely reach their spec-sheet lumens once colour is calibrated and the lamp or laser ages. The derate scales every projector down to a realistic figure; 80–85% is a common planning number.',
+      'Projectors rarely reach their spec-sheet lumens once colour is calibrated and the lamp or laser ages. This counts only part of the spec-sheet light; 80–85% is a common planning number.',
   },
   uniformity: {
-    t: 'Uniformity',
+    t: 'Brightness at the corners (uniformity)',
     d: () =>
       'Images are brighter in the middle than at the corners. 90% means the corners get about 90% of the centre’s light.',
   },
   gain: {
-    t: 'Surface gain',
+    t: 'How much a surface reflects (gain)',
     d: () =>
       'How much light a surface reflects back toward the audience, compared with a matte white screen (1.0). White paint is about 0.8–0.9, grey 0.3–0.5, black about 0.05. Higher gain looks brighter.',
   },
@@ -97,7 +97,7 @@ export const HELP = {
       'When a projector isn’t square to the surface the picture becomes a trapezoid ("keystone") and one side is dimmer. Small angles can be corrected digitally; big ones lose resolution and brightness.',
   },
   content: {
-    t: 'Content aspect',
+    t: 'Artwork shape',
     d: () =>
       'The shape of your artwork. If it doesn’t match the projector’s chip, the picture uses part of the frame (with black bars) and the rest of the light is wasted.',
   },
@@ -117,7 +117,7 @@ export const HELP = {
       'People and objects between a projector and the image block the light. The app checks every person and instrument you place and darkens the patches they shadow.',
   },
   quality: {
-    t: 'Resolution (sample density)',
+    t: 'Accuracy',
     d: () =>
       'How finely the app measures light across surfaces. Fine is more accurate; Draft is faster on slow computers. It doesn’t change the projector.',
   },
@@ -127,7 +127,7 @@ export const HELP = {
       'Dotted lines on the floor at set distances from the walls, like tape on the floor of the space. Dragged objects snap onto them.',
   },
   heat: {
-    t: 'Reading the heatmap',
+    t: 'Reading the brightness colours',
     d: () =>
       'Colours show how bright each spot looks: dark purple is dim, orange to pale yellow is bright. The ▼ on the scale marks your target; you want the image at or a little above it, and as even as possible.',
   },
@@ -135,17 +135,17 @@ export const HELP = {
 /* fields get their ⓘ from their label */
 export const HELP_BY_LABEL = [
   [/^Lumens/, 'lumens'],
-  [/^Target \(nits\)/, 'target'],
-  [/^Ambient/, 'ambient'],
-  [/^Lumen derate/, 'derate'],
-  [/^Uniformity/, 'uniformity'],
-  [/gain$/i, 'gain'],
+  [/^Brightness to aim for/, 'target'],
+  [/^Room light/, 'ambient'],
+  [/^Real-world light/, 'derate'],
+  [/^Brightness at the corners/, 'uniformity'],
+  [/\(gain\)$/, 'gain'],
   [/^Zoom/, 'throw'],
   [/^Lens shift/, 'shift'],
   [/^Mounting$/, 'mount'],
   [/^Light output/, 'output'],
-  [/^Content aspect/, 'content'],
-  [/^Resolution/, 'quality'],
+  [/^Artwork shape/, 'content'],
+  [/^Accuracy/, 'quality'],
 ];
 export let helpFor = null;
 export function closeHelp() {
@@ -186,7 +186,7 @@ export function projVerdict(p) {
   const st = stats.proj[p.id];
   if (!st) return '';
   if (!st.q.on) return '<span class="muted">Switched off.</span>';
-  if (!st.tgt) return '<span class="bad">Not hitting a surface yet.</span> Use “Aim at target”.';
+  if (!st.tgt) return '<span class="bad">Not hitting a surface yet.</span> Use “Fill the screen”.';
   if (st.back) return `<span class="bad">No picture.</span> ${esc(backText(p, st.back))}`;
   const k = st.avg / S.target,
     b =
