@@ -8,8 +8,8 @@ import { V } from '../scene/geometry.js';
 import { TC, renderer } from '../scene/three.js';
 import { fmtLen } from '../state/bound.js';
 import { S, camera, tab } from '../state/live.js';
-import { camMode, ray, setCam, setMouse } from './camera.js';
-import { $, VIEW_HINT, toast } from './dom.js';
+import { camMode, ray, setCam, setMouse, slop } from './camera.js';
+import { $, VIEW_HINT, say, toast } from './dom.js';
 import { setNavTool } from './navigate.js';
 import { guideTool, setGuideTool } from './guides.js';
 import { typing } from './loop.js';
@@ -19,7 +19,7 @@ import { crowdTool, setCrowdTool } from './panels/crowds.js';
 import { syncRoom } from './panels/venue.js';
 
 const HINT =
-  'Draw room: click each corner in turn · click the first corner or press Enter to close · Backspace undoes a corner · Alt: no snapping · Esc to stop';
+  'Draw room: click each corner in turn · click the first corner again to close · Enter closes too · Backspace undoes a corner · Alt: no snapping · Esc to stop';
 /* within this many pixels of the first corner, a click closes the room */
 const CLOSE_PX = 14;
 /* the floor lines are drawn this far above it, so they show over the floor's own colour */
@@ -56,7 +56,7 @@ export function setDrawTool(on) {
     if (camMode !== 'top') setCam('top');
   }
   renderer.domElement.style.cursor = on ? 'crosshair' : '';
-  $('#hint').textContent = on ? HINT : VIEW_HINT;
+  $('#hint').textContent = on ? say(HINT) : VIEW_HINT;
   const b = $('#drawRoomBtn');
   if (b) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -79,7 +79,7 @@ function pick(e) {
       ((v.x + 1) / 2) * r.width - (e.clientX - r.left),
       ((1 - v.y) / 2) * r.height - (e.clientY - r.top),
     );
-    if (d < CLOSE_PX) return { at: pts[0], close: true };
+    if (d < CLOSE_PX * (e.pointerType === 'touch' ? 2 : 1)) return { at: pts[0], close: true };
   }
   if (e.altKey) return { at: [p.x, p.z] };
   const last = pts[pts.length - 1];
@@ -94,7 +94,7 @@ export function drawDown(e) {
 }
 export function drawUp(e) {
   if (!drawTool || !down) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > slop(e);
   down = null;
   if (moved) return;
   const h = pick(e);
@@ -106,6 +106,7 @@ export function drawUp(e) {
   const last = pts[pts.length - 1];
   if (last && Math.hypot(h.at[0] - last[0], h.at[1] - last[1]) < 0.05) return;
   pts.push(h.at);
+  hover = h;
 }
 export function drawMove(e) {
   if (!drawTool || e.buttons) return;
@@ -132,11 +133,11 @@ function shiftPlan(dx, dz) {
 }
 function finish() {
   if (pts.length < 3) {
-    toast('Click at least three corners to make a room.');
+    toast(say('Click at least three corners to make a room.'));
     return;
   }
   if (Math.abs(area(pts)) < 1) {
-    toast('That room is less than 1 m² of floor: keep clicking corners.');
+    toast(say('That room is less than 1 m² of floor: keep clicking corners.'));
     return;
   }
   const walls = cornersToWalls(pts),

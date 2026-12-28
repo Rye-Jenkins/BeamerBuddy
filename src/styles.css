@@ -445,6 +445,10 @@ input:focus-visible,
   color: var(--ink);
   border-bottom: 1px dashed var(--accent);
 }
+/* while a tool is on, a press on a distance goes to the tool */
+#view.tool .dtag .ed {
+  pointer-events: none;
+}
 .dtag .ed:hover {
   background: var(--accent-soft);
 }
@@ -697,6 +701,13 @@ main {
   width: auto;
   max-width: 264px;
   padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+}
+#card.dock.folded {
+  right: auto;
+  max-width: 100%;
+  margin-left: 8px;
+  padding: 2px 6px 2px 12px;
   border-radius: 999px;
 }
 #card:not(.dock) {
@@ -1656,6 +1667,9 @@ textarea.notes {
   font-family: var(--f-mono);
   font-size: 10px;
 }
+.sh-ticks span:first-child {
+  transform: none;
+}
 .sh-page section {
   margin-top: 18px;
   break-inside: avoid;
@@ -1730,6 +1744,12 @@ textarea.notes {
   font-size: 11px;
   color: var(--p-muted);
 }
+.sh-page th.n {
+  text-align: right;
+}
+.sh-page tr:last-child th[scope='row'] {
+  border-bottom: 0;
+}
 .sh-page td.n {
   font-family: var(--f-mono);
   text-align: right;
@@ -1791,7 +1811,17 @@ textarea.notes {
   font-size: 10.5px;
   color: var(--p-muted);
 }
-@media (max-width: 700px) {
+@media screen and (max-width: 700px) {
+  /* the drawings shrink with the page: keep their figures readable */
+  .in-draw {
+    overflow: visible;
+  }
+  .sh-page .in-draw text {
+    font-size: 17px;
+  }
+  .sh-bar > span:not(.sp) {
+    display: none;
+  }
   .sh-page {
     padding: 20px 16px;
   }
@@ -1804,7 +1834,6 @@ textarea.notes {
 }
 @media print {
   @page {
-    size: letter;
     margin: 12mm;
   }
   body.printing #app,
@@ -1835,9 +1864,17 @@ textarea.notes {
     print-color-adjust: exact;
   }
   .sh-two,
-  .sh-hero,
+  .sh-page figure,
+  .sh-legend,
+  .sh-warn li,
   tr {
     break-inside: avoid;
+  }
+  .sh-page h2 {
+    break-after: avoid;
+  }
+  body.printing #toasts {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1874,13 +1911,23 @@ textarea.notes {
 #perf:empty {
   display: none;
 }
+#toasts {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+/* over a dialog, at the top: its own buttons are at the bottom */
+#modal:not([hidden]) ~ #toasts {
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
 .toast {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  z-index: 7;
-  max-width: 90%;
+  pointer-events: auto;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -1913,6 +1960,7 @@ table.keys td {
   white-space: normal;
 }
 table.keys th {
+  background: none;
   position: static;
   text-transform: none;
   letter-spacing: 0;
@@ -2008,4 +2056,132 @@ table.keys td {
 #hintX {
   flex: none;
   white-space: nowrap;
+}
+/* the way on stays in reach while a long page of choices scrolls */
+.modal .box.wzbox {
+  scroll-padding-bottom: 80px;
+}
+.wznav {
+  position: sticky;
+  bottom: -16px;
+  margin: 0 -16px -16px;
+  padding: 10px 16px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.panel:focus {
+  outline: none;
+}
+.vmenu > summary:focus-visible,
+.wzcard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+#walkBar [data-k] {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* phones: the 3D view keeps to the picture */
+@media (max-width: 600px) {
+  #sceneName {
+    flex: 1 1 120px;
+  }
+  header {
+    gap: 8px;
+  }
+  .tb {
+    margin-left: 0;
+  }
+  #dimnote {
+    display: none;
+  }
+  #view {
+    height: 70vh;
+  }
+}
+/* a small screen: the menu is taller than the view, which would cut it off. At the foot of the screen instead */
+@media (max-width: 600px), (max-height: 500px) {
+  #viewMenu > .vmenu-pop {
+    position: fixed;
+    inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    max-height: 75vh;
+    overflow: auto;
+  }
+}
+/* fingers: bigger things to press, and fields at the size below which iPhones zoom the page in */
+@media (pointer: coarse) {
+  .btn,
+  .btn.sm,
+  .seg button,
+  .tab {
+    min-height: 40px;
+    padding-inline: 11px;
+  }
+  .btn:not(summary) {
+    min-width: 40px;
+  }
+  summary.btn {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .viewtop .btn,
+  .viewtop .seg button {
+    min-height: 36px;
+  }
+  .wznav .btn {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+  .tab {
+    padding-inline: 6px;
+  }
+  select,
+  textarea,
+  input[type='number'],
+  input[type='search'],
+  input[type='text'] {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  input[type='range'],
+  input[type='file'],
+  .check,
+  .linkbtn,
+  .fold > summary {
+    min-height: 40px;
+  }
+  .check input {
+    width: 20px;
+    height: 20px;
+  }
+  .helpbtn {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+  /* a bigger place to press than there is to see */
+  .helpbtn::after,
+  .aimdot::after,
+  .hhandle::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+  .tag .gx {
+    padding: 8px 10px;
+  }
+  .dtag .ed {
+    padding: 6px 2px;
+  }
+  .ghelp dt:has(kbd),
+  .ghelp dt:has(kbd) + dd {
+    display: none;
+  }
 }

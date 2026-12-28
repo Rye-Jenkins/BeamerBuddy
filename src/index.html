@@ -18,7 +18,7 @@
 
 <div id="app">
   <header>
-    <div class="brand"><i aria-hidden="true"></i>BeamerBuddy</div>
+    <div class="brand" role="heading" aria-level="1"><i aria-hidden="true"></i>BeamerBuddy</div>
     <input id="sceneName" type="text" aria-label="Plan name" title="Plan name">
     <div class="tb">
       <div class="seg edit" role="group" aria-label="Undo and redo"><button id="undoBtn" disabled title="Undo (Ctrl or Command + Z)">Undo</button><button id="redoBtn" disabled title="Redo (Shift + Ctrl or Command + Z)">Redo</button></div>
@@ -126,20 +126,21 @@
       </div>
     </section>
     <aside>
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-t="venue">Venue</button>
-        <button class="tab" role="tab" data-t="proj">Projectors</button>
-        <button class="tab" role="tab" data-t="scr">Screens</button>
-        <button class="tab" role="tab" data-t="ppl">People</button>
-        <button class="tab" role="tab" data-t="rep">Report</button>
-        <button class="tab" role="tab" data-t="cat">Catalog</button>
+      <div class="tabs" role="tablist" aria-label="Plan settings">
+        <button class="tab" role="tab" id="tab-venue" aria-controls="panel" data-t="venue">Venue</button>
+        <button class="tab" role="tab" id="tab-proj" aria-controls="panel" data-t="proj">Projectors</button>
+        <button class="tab" role="tab" id="tab-scr" aria-controls="panel" data-t="scr">Screens</button>
+        <button class="tab" role="tab" id="tab-ppl" aria-controls="panel" data-t="ppl">People</button>
+        <button class="tab" role="tab" id="tab-rep" aria-controls="panel" data-t="rep">Report</button>
+        <button class="tab" role="tab" id="tab-cat" aria-controls="panel" data-t="cat">Catalog</button>
       </div>
-      <div class="panel" id="panel"></div>
+      <div class="panel" id="panel" role="tabpanel" tabindex="-1"></div>
     </aside>
   </main>
 </div>
 <div class="modal" id="modal" hidden></div>
-<div id="sheet" hidden></div>
+<div id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div id="toasts" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>

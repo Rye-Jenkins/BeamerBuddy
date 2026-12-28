@@ -1,5 +1,9 @@
 // The card over the 3D view: the everyday settings of the selected projector or screen, right beside it.
 // Its fields are the panel's own num/sel builders with ids of their own (c-…), so refreshBound keeps both in step.
+import { guideTool } from './guides.js';
+import { measTool } from './measure.js';
+import { crowdTool } from './panels/crowds.js';
+import { drawTool } from './roomdraw.js';
 import { boxOf, cardPos, clampCard, cornerPos, dockHeight, dockInset, dockTop } from '../core/cardpos.js';
 import { aspectVal, bendOf, lensPos, screenWorld } from '../scene/geometry.js';
 import { renderer, view } from '../scene/three.js';
@@ -77,8 +81,10 @@ function close() {
 }
 /* the selected projector or screen the card is for, or null when it has none: nothing selected, the object is gone,
    eye-level view, or Lens view of anything but the projector being looked through */
+/* a tool that takes presses in the view (as the handles do, the card makes way for it) */
+const toolOn = () => !!(guideTool || measTool || crowdTool || drawTool);
 function target() {
-  if (!S.sel || camMode === 'person') return null;
+  if (!S.sel || camMode === 'person' || toolOn()) return null;
   const { kind, id } = S.sel;
   if (kind !== 'proj' && kind !== 'scr') return null;
   if (camMode === 'pov' && !(kind === 'proj' && id === povId)) return null;
@@ -252,6 +258,7 @@ function floatSize(cap) {
    changes */
 export function placeCard() {
   if (!card) return;
+  view.classList.toggle('tool', toolOn());
   const t = target();
   if ((t ? t.kind + ':' + t.obj.id : '') !== built) buildCard();
   if (card.hidden) return;

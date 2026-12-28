@@ -95,12 +95,18 @@ export function save() {
   if (VIEWONLY) return;
   S.lib = LIB;
   clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    noteChange();
-    try {
-      localStorage.setItem('throwline:plan', JSON.stringify(S));
-    } catch (e) {}
-  }, 400);
+  saveT = setTimeout(saveNow, 400);
+}
+/* a change still waiting is saved at once: the page may be about to close. Nothing waiting, nothing written, so this tab
+   can't put an old plan over another tab's */
+export function saveNow() {
+  if (saveT === null) return;
+  clearTimeout(saveT);
+  saveT = null;
+  noteChange();
+  try {
+    localStorage.setItem('throwline:plan', JSON.stringify(S));
+  } catch (e) {}
 }
 export function load() {
   try {

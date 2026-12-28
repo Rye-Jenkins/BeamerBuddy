@@ -19,7 +19,7 @@ import { PT, RISER_H, RISER_SIZES, newPerson, uid } from '../../state/plan.js';
 import { save } from '../../state/storage.js';
 import { S, surfaces, tab } from '../../state/live.js';
 import { camMode, groundPlane, ray, setCam, setMouse } from '../camera.js';
-import { $, VIEW_HINT, el, esc, toast } from '../dom.js';
+import { $, VIEW_HINT, el, esc, say, toast } from '../dom.js';
 import { groupSec } from '../groups.js';
 import { guideTool, setGuideTool, wallNames } from '../guides.js';
 import { typing } from '../loop.js';
@@ -219,7 +219,7 @@ export function setCrowdTool(kind) {
     if (drawTool) setDrawTool(false);
   }
   renderer.domElement.style.cursor = kind ? 'crosshair' : '';
-  $('#hint').textContent = kind ? CROWD_HINT(kind) : VIEW_HINT;
+  $('#hint').textContent = kind ? say(CROWD_HINT(kind)) : VIEW_HINT;
 }
 export function crowdRect(d) {
   const { W, L } = siteDims(),
@@ -358,7 +358,8 @@ export function renderCrowds() {
     el(
       'p',
       'note',
-      'Click a button, then drag a rectangle on the floor. It fills with people at the occupant load allowed by the building code (IBC Table 1004.5, net floor area): 5 sq ft each standing, 7 sq ft each on chairs, 15 sq ft at tables and chairs. Heights vary across adult sizes. Everyone faces the nearest screen unless you pick a compass direction (north is the top of the Top view) or Random, where each person faces their own way, as in an installation. Check your local code and fire marshal for the real limit.',
+      say('Click a button, then drag') +
+        ' a rectangle on the floor. It fills with people at the occupant load allowed by the building code (IBC Table 1004.5, net floor area): 5 sq ft each standing, 7 sq ft each on chairs, 15 sq ft at tables and chairs. Heights vary across adult sizes. Everyone faces the nearest screen unless you pick a compass direction (north is the top of the Top view) or Random, where each person faces their own way, as in an installation. Check your local code and fire marshal for the real limit.',
     ),
   );
   const list = el('div', 'list');
@@ -467,6 +468,7 @@ export function renderPpl() {
   const g = el('div', 'row');
   const ty = el('select');
   ty.id = 'f-ppl-newtype';
+  ty.setAttribute('aria-label', 'Kind of person to add');
   typeOptions().forEach((o) => {
     const og = el('optgroup');
     og.label = o.group;

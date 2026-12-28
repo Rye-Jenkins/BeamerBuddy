@@ -23,7 +23,7 @@ import { clampShift, defaultLens, fmtLen, lensOf, lensRange, lensesFor, modelOf 
 import { COLORS, newProjector, uid } from '../../state/plan.js';
 import { saveLib } from '../../state/storage.js';
 import { LIB, S } from '../../state/live.js';
-import { el, esc, toast } from '../dom.js';
+import { el, esc, toast, touch } from '../dom.js';
 import { MOUNTS, applyAutoMount, mountOK, mountOf, setMount } from '../mounting.js';
 import { btn, changed, chk, fld, fold, num, panel, render, sec, sel, select } from '../panel.js';
 import { groupSec } from '../groups.js';
@@ -52,7 +52,28 @@ export function modelSearch(list, id) {
   q.type = 'search';
   q.id = id;
   q.placeholder = 'Type a maker or model, like Epson';
-  q.setAttribute('aria-label', 'Search projectors');
+  /* how many are left, under the field: read out, and the only sign of a match on phones, where the list stays shut */
+  const found = el('div', 'fld wide note');
+  found.setAttribute('role', 'status');
+  q.addEventListener('focus', () => found.isConnected || q.closest('label').after(found));
+  /* arrows move through the open list; Enter chooses. A mouse press still chooses straight away */
+  let by = '';
+  list.addEventListener('pointerdown', () => (by = ''));
+  list.addEventListener('keydown', (e) => {
+    if (list.size < 2) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      by = '';
+      list.dispatchEvent(new Event('change'));
+    } else by = 'keys';
+  });
+  list.addEventListener(
+    'change',
+    (e) => {
+      if (by === 'keys' && list.size > 1) e.stopImmediatePropagation();
+    },
+    true,
+  );
   const all = [...list.children],
     none = el('option');
   none.disabled = true;
@@ -77,6 +98,11 @@ export function modelSearch(list, id) {
     if (!n) list.append(none);
     list.size = words.length ? Math.min(8, Math.max(3, n + list.children.length)) : 0;
     list.value = keep;
+    found.textContent = !words.length
+      ? ''
+      : n
+        ? `${n} ${n === 1 ? 'match' : 'matches'}. ${touch() ? 'Tap the list below to choose.' : 'Choose one below.'}`
+        : 'No match. Try fewer letters.';
   });
   q.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;

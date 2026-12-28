@@ -54,6 +54,19 @@ function planSVG() {
       [x, y] = at(c.x, c.z);
     b += text(x, y + 16, s.name);
   });
+  /* the name sits beside its dot; where lenses crowd together, on the side away from the others */
+  const nameAt = (p, o, a) => {
+    const near = S.projectors
+      .filter((q) => q !== p)
+      .map(lensPos)
+      .filter((l) => Math.hypot(l.x - o.x, l.z - o.z) * k < 44);
+    const dx = near.reduce((n, l) => n + o.x - l.x, 0),
+      dz = near.reduce((n, l) => n + o.z - l.z, 0),
+      far = Math.hypot(dx, dz);
+    return far > 0.01
+      ? text(a[0] + (dx / far) * 22, a[1] + (dz / far) * 22 + 4, p.name, 'middle', 'b')
+      : text(a[0] + 10, a[1] + 16, p.name, 'start', 'b');
+  };
   S.projectors.forEach((p) => {
     const st = stats.proj[p.id],
       o = lensPos(p),
@@ -70,9 +83,7 @@ function planSVG() {
       b += line(a, end(-0.5), 'beam') + line(a, end(0.5), 'beam');
     }
     b += line(a, at(0, o.z), 'dim') + line(a, at(o.x, 0), 'dim');
-    b +=
-      `<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="6" class="proj"/>` +
-      text(a[0] + 10, a[1] + 16, p.name, 'start', 'b');
+    b += `<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="6" class="proj"/>` + nameAt(p, o, a);
   });
   return svg(W * k + pad * 2, L * k + pad * 2, b, 'Floor plan with the position of each projector and screen');
 }

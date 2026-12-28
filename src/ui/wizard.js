@@ -577,18 +577,24 @@ function ownFields(a) {
 export function wzRender() {
   const a = WZ;
   const steps = ['Space', 'Surface', 'Light', 'Projector', 'Result'];
-  openModal('Start here', (b) => {
+  openModal(['Start here', `step ${a.step + 1} of ${steps.length}: ${steps[a.step]}`], (b) => {
     b.classList.add('wzbox');
     const ind = el('div', 'wzsteps');
+    ind.setAttribute('role', 'list');
     steps.forEach((t, i) => {
       const s = el('span', i === a.step ? 'on' : i < a.step ? 'done' : '', `${i + 1}. ${t}`);
+      s.setAttribute('role', 'listitem');
+      if (i === a.step) s.setAttribute('aria-current', 'step');
       ind.append(s);
     });
     b.append(ind);
     const body = el('div', 'wzbody');
     b.append(body);
     const grid = () => {
-      const g = el('div', 'wzgrid');
+      const g = el('div', 'wzgrid'),
+        q = body.querySelectorAll('.wzq');
+      g.setAttribute('role', 'group');
+      g.setAttribute('aria-label', q[q.length - 1].textContent);
       body.append(g);
       return g;
     };

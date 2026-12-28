@@ -6,7 +6,7 @@ import { preset } from '../state/presets.js';
 import { idbGet, loadUnits, mergeLib, save, saveUnits } from '../state/storage.js';
 import { S, setMODELMSG } from '../state/live.js';
 import { setCam } from './camera.js';
-import { $, el, openModal } from './dom.js';
+import { $, el, openModal, touch } from './dom.js';
 import { help } from './help.js';
 import { dirty } from './loop.js';
 import { render } from './panel.js';
@@ -19,6 +19,7 @@ export function initHeader() {
   });
   $('#wizBtn').addEventListener('click', () => openWizard());
   $('#keysBtn').addEventListener('click', openKeys);
+  if (touch()) $('#keysBtn').textContent = 'Touch controls';
   $('#viewMode').after(help('heat'));
   $('#lumUnit').after(help('nits'));
   $('#fileBtn').addEventListener('click', openFiles);
@@ -58,6 +59,8 @@ export function initHeader() {
     render();
   });
 }
+const controlsTable = (rows) =>
+  el('table', 'keys', rows.map(([a, k]) => `<tr><th scope="row">${a}</th><td>${k}</td></tr>`).join(''));
 /* the README's table of controls, for the More menu */
 const CONTROLS = [
   ['Look around', 'Drag empty space'],
@@ -71,10 +74,22 @@ const CONTROLS = [
   ['Undo, redo', 'Ctrl or Command + Z, and with Shift to redo'],
   ['Cancel a drag or a tool', 'Escape'],
 ];
+const FINGERS = [
+  ['Look around', 'Drag with one finger'],
+  ['Slide the view', 'Drag with two fingers'],
+  ['Zoom', 'Pinch'],
+  ['See everything', 'Show all'],
+  ['Change something', 'Tap it. Drag to move it'],
+  ['Let go of the selection', 'Tap empty space'],
+];
 function openKeys() {
+  if (touch()) {
+    openModal('Touch controls', (b) => b.append(controlsTable(FINGERS)));
+    return;
+  }
   openModal('Mouse and keyboard', (b) =>
     b.append(
-      el('table', 'keys', CONTROLS.map(([a, k]) => `<tr><th scope="row">${a}</th><td>${k}</td></tr>`).join('')),
+      controlsTable(CONTROLS),
       el(
         'p',
         'note',

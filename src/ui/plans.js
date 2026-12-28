@@ -3,7 +3,7 @@ import { readPlan, sharedPlan } from '../core/share.js';
 import { downloadBlob } from '../export/zip.js';
 import { S, VIEWONLY, setS, setVIEWONLY } from '../state/live.js';
 import { baseState, freshState } from '../state/plan.js';
-import { dropPlan, keepPlan, keptPlans, load, markWizardSeen, save, saveLib } from '../state/storage.js';
+import { dropPlan, keepPlan, keptPlans, load, markWizardSeen, saveLib, saveNow } from '../state/storage.js';
 import { canRedo, canUndo, noteChange, onHistory, resetHistory, snap, stepHistory } from '../state/undo.js';
 import { $, copyText, el, esc, openModal, toast } from './dom.js';
 import { afterLoad, setView } from './header.js';
@@ -26,6 +26,9 @@ export function initPlans() {
     e.preventDefault();
     undo(k === 'y' || e.shiftKey ? 1 : -1);
   });
+  /* phones often close a page without pagehide, once it is out of sight */
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => document.hidden && saveNow());
   window.addEventListener('hashchange', () => linkedPlan() && location.reload());
 }
 export function undo(dir) {
