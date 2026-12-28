@@ -10,7 +10,7 @@ import { afterLoad, setView } from './header.js';
 import { typing } from './loop.js';
 import { btn } from './panel.js';
 
-const LIVE = 'https://on-a-scale-of-1-to-10.github.io/BeamerBuddy/';
+const LIVE = 'https://rye-jenkins.github.io/BeamerBuddy/';
 const MAX_PLAN = 8e6; // characters of plan text a link may unpack to
 
 /* runs last at start-up (called from main.js) */
